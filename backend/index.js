@@ -33616,7 +33616,29 @@ function v3545SemanticVettedMoralRule(raw){
     }else secondScore=Math.max(secondScore,score);
   }
   if(!best||best.score<3||best.ratio<0.34||best.score-secondScore<1)return null;
+  // v5102: a rule written for a specific situation (for example a parent apologizing to a child) must not be chosen
+  // by shared bullet words alone. The question must also cover all but one of the rule's own pattern parts.
+  if(!v5102RulePatternCovered(best.rule,queryTokens))return null;
   return best.rule;
+}
+function v5102PatternBranches(p){
+  const out=[];let depth=0,cur='';
+  for(let i=0;i<p.length;i++){const c=p[i];
+    if(c==='\\'){cur+=c+(p[i+1]||'');i++;continue;}
+    if(c==='(')depth++;else if(c===')')depth--;
+    if(c==='|'&&depth===0){out.push(cur);cur='';continue;}
+    cur+=c;}
+  out.push(cur);return out;
+}
+function v5102RulePatternCovered(rule,queryTokens){
+  const p=String(rule&&rule.pattern||'');
+  if(!p)return true;
+  return v5102PatternBranches(p).some(function(branch){
+    const parts=branch.split('.*').map(function(g){return v3545MoralMatchTokens(g);}).filter(function(t){return t.length;});
+    if(parts.length<2)return true;
+    const hit=parts.filter(function(t){return t.some(function(r){return queryTokens.some(function(q){return v3545MoralTokenEquivalent(q,r);});});}).length;
+    return hit>=parts.length-1;
+  });
 }
 function v3545SemanticVettedMoralResponse(raw){
   const normalized=v2672NormalizeQuestion(raw);
