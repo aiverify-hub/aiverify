@@ -38668,6 +38668,9 @@ function v3267BroadBestPlaceQuestion(raw){
   const asksBest=/\b(?:best|greatest|top)\b/.test(s);
   const place=/\b(?:city|cities|town|towns|place|places|state|states|neighborhood|neighbourhood|area|areas|location|locations)\b/.test(s);
   if(!asksBest||!place)return false;
+  // v5102 (Cary): "best place to buy/purchase/get X" asks for a store or business, not a city; let the normal
+  // shopping route answer it.
+  if(/\bplaces?\s+(?:to|where\s+(?:i|you|we)\s+(?:can|could|should)?\s*)\s*(?:buy|purchase|shop|order|get|find|rent|sell|pick\s+up)\b/.test(s)||/\b(?:buy|purchase|shop\s+for|order)\b/.test(s))return false;
 
   // If the user supplies an actual decision criterion, let the existing research/recommendation
   // paths compare places using that criterion instead of intercepting the request here.
