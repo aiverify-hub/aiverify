@@ -108,7 +108,7 @@
   /* Cartoons while a check runs (3-second fades, 10 seconds each; the last stays until the answer is ready). */
   .cartoon { text-align:center; }
   .frame { position:relative; width:min(640px,100%); margin:0 auto; aspect-ratio:1672/941; background:transparent; border-radius:0; overflow:hidden; }
-  .frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity 3s ease; }
+  .frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; -webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);mask-composite:intersect; opacity:0; transition:opacity 3s ease; }
   .frame img.on { opacity:1; }
   .cap { margin:10px 0 0; font-weight:700; color:var(--headInk); min-height:1.3em; }
   /* Local review tab (not shown in the public beta) */

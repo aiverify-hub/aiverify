@@ -404,7 +404,7 @@ button:active{transform:translateY(1px)}
 .aivScanCartoon{max-width:600px;margin:10px auto 0;text-align:center;background:transparent;opacity:1;transition:opacity 1.05s ease-in-out}
 .aivScanCartoon.isPending{opacity:0}
 .aivScanCartoonFrame{position:relative;width:100%;aspect-ratio:1672/941;overflow:hidden;border-radius:0;background:transparent;box-shadow:none;border:0}
-.aivScanCartoonFrame img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;opacity:0;transition:opacity 1.05s ease-in-out}
+.aivScanCartoonFrame img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);mask-composite:intersect;background:transparent;opacity:0;transition:opacity 1.05s ease-in-out}
 .aivScanCartoonFrame img.aivScanCartoonOverlay{position:absolute;inset:0}
 .aivScanCartoonFrame img.isActive{opacity:1}
 .aivScanCartoonCaption{display:grid;position:relative;margin:16px auto 0;font-size:21px;line-height:1.15;font-weight:900;color:#17324b;min-height:25px;transform-origin:center}
