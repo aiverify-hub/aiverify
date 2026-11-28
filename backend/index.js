@@ -53167,7 +53167,7 @@ function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(
 function checkVideoPublicResultPh1(r){const pub=Object.assign({},r);delete pub.cost;delete pub.timings;return pub;}
 // Cartoons shown while a check runs (Cary, November 24, 2026): four fixed files, served by name only.
 function checkVideoImagePh1(res,u,H){
-  const m=u.pathname.match(/^\/check-video\/img\/scene-([1-4])\.webp$/);if(!m)return false;
+  const m=u.pathname.match(/^\/check-video\/img\/scene-([1-5])\.webp$/);if(!m)return false;
   let buf;try{buf=fs.readFileSync(path.join(__dirname,'modules','check-video','img','scene-'+m[1]+'.webp'));}catch(_e){sendJson(res,404,{ok:false,error:'Not found'},H);return true;}
   res.setHeader('Cache-Control','public, max-age=86400');
   send(res,200,'image/webp',buf,Object.assign({'x-content-type-options':'nosniff'},H));return true;
