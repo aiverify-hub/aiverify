@@ -32841,7 +32841,7 @@ function v5001AdministrativeIntent(raw){
   if(/\b(?:do\s+not|don't|never|not\s+to)\b[\s\S]{0,55}\b(?:apply|replace|renew|request|want|need)\b/i.test(s))return null;
   const request=/^(?:(?:please\s+)?(?:help\s+me\s+)?(?:find|show|give|provide|locate|request|apply|replace|renew)|i\s+(?:need|want|would\s+like)|(?:how|where)\s+(?:do|can|could|should)\s+(?:i|we)|(?:can|could)\s+(?:i|we)\s+(?:apply|request|obtain|renew|replace|get))\b/i.test(s);
   if(!request&&!/^(?:(?:i|we)\s+)?(?:need|want|would\s+like)\b/i.test(v5002AdministrativeClause(s)))return null;
-  const topic=s.match(/\b(?:passport|(?:birth|death|marriage|divorce)\s+certificate|(?:social\s+security|ss)\s+card|driver'?s?\s+licen[cs]e|identity\s+card|residence\s+permit|(?:food|housing|cash|medical)\s+assistance|unemployment\s+benefits?)\b/i);
+  const topic=s.match(/\b(?:passport|(?:birth|death|marriage|divorce)\s+certificate|(?:social\s+security|ss)\s+card|medicare\s+card|driver'?s?\s+licen[cs]e|identity\s+card|residence\s+permit|(?:food|housing|cash|medical)\s+assistance|unemployment\s+benefits?)\b/i);
   if(!topic||!(/\b(?:apply|application|replace|replacement|renew|renewal|request|obtain|get|need|want)\b/i.test(s)))return null;
   const target=topic[0],record=/\bcertificate\b/i.test(target),benefit=/\b(?:assistance|benefits?)\b/i.test(target);
   return {target:target,record:record,benefit:benefit,ambiguous:/^ss\s+card$/i.test(target),action:/\breplac/i.test(s)?'replace':/\brenew/i.test(s)?'renew':'apply',raw:s};
@@ -32860,6 +32860,8 @@ const V5100_US_DEFAULT_SERVICES=[
   {test:/\bpassport\b/i,answer:'Apply for or renew a U.S. passport through the U.S. Department of State.',why:'The State Department’s passport site has the application forms, renewal steps, fees, and where to apply in person. Not a U.S. citizen? Use your own country’s passport office.',source:'U.S. Department of State — Passports',url:'https://travel.state.gov/content/travel/en/passports.html',label:'Open U.S. Passports'},
   {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Replace your Social Security card through the Social Security Administration.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
   {test:/\bfood\s+assistance\b/i,answer:'Apply for food assistance (SNAP) through your state’s office; the U.S. Department of Agriculture lists every state’s application page.',why:'SNAP (Supplemental Nutrition Assistance Program) is run by each state. Choose your state on the directory to reach its official application, including online applications where offered.',source:'U.S. Department of Agriculture — SNAP State Directory',url:'https://www.fna.usda.gov/snap/state-directory',label:'Open SNAP State Directory'},
+  {test:/\bmedicare\s+card\b/i,answer:'Order a replacement Medicare card through Medicare.',why:'Medicare’s page explains how to print or order a replacement card online through your Medicare account, or by calling 1-800-MEDICARE (1-800-633-4227).',source:'Medicare — Your Medicare Card',url:'https://www.medicare.gov/basics/get-started-with-medicare/using-medicare/your-medicare-card',label:'Open Your Medicare Card'},
+  {test:/\bdriver'?s?\s+licen[cs]e\b/i,answer:'Driver’s licenses are issued by each state’s motor vehicle office; USA.gov links to every state’s office.',why:'Choose your state on USA.gov’s State Motor Vehicle Services page to reach its official office for renewals, replacements and new licenses.',source:'USA.gov — State Motor Vehicle Services',url:'https://www.usa.gov/state-motor-vehicle-services',label:'Open State Motor Vehicle Services'},
   {test:/\b(?:birth|death|marriage|divorce)\s+certificate\b/i,answer:'Order a replacement from the vital records office of the state where the event happened; the CDC lists every state’s office.',why:'Birth, death, marriage, and divorce records are kept by each state. Choose the state on the CDC’s Where to Write for Vital Records page to see how to order, fees, and contact details.',source:'CDC — Where to Write for Vital Records',url:'https://www.cdc.gov/nchs/w2w/index.htm',label:'Open Where to Write for Vital Records'}
 ];
 function v5100UsDefaultService(raw,x){
@@ -32870,7 +32872,10 @@ function v5100UsDefaultService(raw,x){
   // word that is not a U.S. term or sentence-first is treated as a possible place, so the U.S. default is not assumed.
   // Fred v5100 recheck: the U.S. default is used only when every word of the request is a known, ordinary word (case does
   // not matter). Any other word, such as a country, demonym or state name, keeps the existing question.
-  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids'.split(' '));
+  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
+  // v5102 (Cary, Nov 29 2026: "How do I renew my driver's license in North Carolina?" was asked "Which country?"): a U.S.
+  // state name is a U.S. place, so it no longer blocks the U.S. default. Georgia is left out (also a country).
+  ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','hampshire','jersey','mexico','york','north','south','carolina','dakota','ohio','oklahoma','oregon','pennsylvania','rhode','island','tennessee','texas','utah','vermont','virginia','west','washington','wisconsin','wyoming','dc','columbia','district','s'].forEach(function(w){KNOWN.add(w);});
   if(/[^A-Za-z0-9\s.,'’?!-]/.test(s))return ''; // Fred v5100 recheck 2: nothing is discarded before the known-word test
   const tokens=s.toLowerCase().replace(/[^a-z.' ]+/g,' ').split(/\s+/).map(function(w){return w.replace(/^[.']+|[.']+$/g,'');}).filter(Boolean);
   if(!tokens.length||tokens.some(function(w){return !KNOWN.has(w);}))return '';
@@ -51038,7 +51043,9 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
     else if(!scope.biblicalSupportV5016)scope.biblicalSupportV5016={status:'unavailable',input:String(input),references:[]};
     if(scope.state.aborted||res.destroyed||res.writableEnded)return;
   }
-  const finalized=v3700FinalizePublicBody(input,body);
+  // BE_AIV_v5102: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
+  // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
+  const finalized=v3700FinalizePublicBody(input,v5102FinalTextPass(body)); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
   if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status))v3054FinalizedExactCachePut(input,requestContext,finalized);
   const event=finalizeAnalytics(finalized,Object.assign({},options||{},{cacheStatus:extraHeaders&&extraHeaders['x-aiv-cache']==='HIT'?'HIT':'MISS'}));
@@ -52857,6 +52864,71 @@ function v5100EchoesQuestion(text,raw){
   if(!e.length||e.length>8||String(text).split(/\s+/).length>10)return false;
   return e.every(function(w){return q.has(w);});
 }
+// BE_AIV_v5102 (Cary, Nov 29 2026): web-search answers sometimes carry markdown citations such as
+// "([consumer.ftc.gov](https://...?utm_source=openai))". The source is already shown on its own line, so they are removed.
+function v5102StripTracking(u){
+  return String(u||'').replace(/([?&])utm_[a-z]+=[^&#\s)]*(&)?/gi,function(m,lead,amp){return amp?lead:'';}).replace(/[?&]$/,'');
+}
+function v5102StripInlineCitations(t){
+  let s=String(t||'');
+  if(!/\]\(https?:\/\//.test(s)&&!/utm_source=/.test(s))return s;
+  s=s.replace(/\s*\(\s*\[[^\]]{1,200}\]\(\s*https?:\/\/[^)\s]+\s*\)\s*\)/g,'');      // ([label](url))
+  s=s.replace(/\[([^\]]{1,200})\]\(\s*https?:\/\/[^)\s]+\s*\)/g,'$1');                // [label](url) -> label
+  s=s.replace(/https?:\/\/\S+/g,function(u){return v5102StripTracking(u);});
+  return s.replace(/\s+([.,;:])/g,'$1').replace(/\s{2,}/g,' ').trim();
+}
+// BE_AIV_v5102 (Cary's standing rule: say "Scriptures", never "Bible" or "KJV"). Older steps rewrote "KJV" and
+// "Scriptures" to "the biblical text", which produced "a the biblical text statement". This last pass restores
+// "Scriptures" wording and fixes the verb that follows ("The Bible forbids" -> "The Scriptures forbid").
+function v5102PluralVerb(w){
+  const lower=w.toLowerCase(),irregular={is:'are',has:'have',does:'do',was:'were',says:'say'};
+  if(irregular[lower])return irregular[lower];
+  if(!/^[a-z]+s$/.test(lower)||/(?:ss|us|is)$/.test(lower)||lower.length<4)return w;
+  if(/(?:ches|shes|sses|xes|zzes)$/.test(lower))return w.slice(0,-2);
+  if(/[^aeiou]ies$/.test(lower))return w.slice(0,-3)+'y';
+  return w.slice(0,-1);
+}
+function v5102ScripturesWording(t){
+  let s=String(t||'');
+  if(!/\b(?:bible|biblical|kjv|king\s+james)\b/i.test(s))return s;
+  s=s.replace(/\b(The|the)\s+the\s+(biblical\s+text|Scriptures)\b/g,'$1 $2').replace(/\bBiblical\s+Scriptures\b/g,'Scriptures').replace(/\b(a|an)\s+the\s+biblical\s+text\b/gi,function(m,a){return (a[0]==='A'?'A':'a')+' Scripture';})
+     .replace(/\bbiblical\s+passages\b/gi,'Scripture passages')
+     .replace(/\b(?:the\s+)?King\s+James\s+(?:Version|Bible)\b/gi,'the Scriptures')
+     .replace(/\bKJV\b/g,'Scriptures')
+     .replace(/\b(the|The)\s+(?:Holy\s+)?Bible's\b/g,"$1 Scriptures'")
+     .replace(/\b(the|The)\s+(?:Holy\s+)?(?:Bible|biblical\s+text)\b(\s+)(?:(also|instead|clearly|never|often|still|only|plainly|directly|repeatedly)(\s+))?([A-Za-z]+)/g,function(m,the,sp,adv,sp2,next){
+       const nouns=/^(?:verses|passages|stories|books|writers|teachings|records|translations|words|texts|accounts|chapters|scholars|readers|versions)$/i;
+       if(nouns.test(next)&&!adv)return the+' Scripture'+sp+next;
+       return the+' Scriptures'+sp+(adv?adv+sp2:'')+(nouns.test(next)?next:v5102PluralVerb(next));})
+     // a second verb in the same sentence ("The Scriptures forbid X and calls for Y" -> "and call for Y")
+     .replace(/(\bThe Scriptures\b[^.!?;]{1,80}?\band\s+)([a-z]{3,}s)(?=\s+(?:for|to|on|that|the|us|people|believers|against|with)\b)/g,function(m,head,v){return head+v5102PluralVerb(v);})
+     .replace(/\b(the|The)\s+(?:Holy\s+)?(?:Bible|biblical\s+text)\b/g,'$1 Scriptures')
+     .replace(/\bBible's\b/g,"Scriptures'")
+     .replace(/\bBible\b/g,'Scriptures')
+     .replace(/\b[Bb]iblical(ly)?\b/g,function(m,ly){return (m[0]==='B'?'S':'s')+'criptural'+(ly||'');});
+  return s;
+}
+function v5102FinalTextPass(serialized){
+  const text=String(serialized||'');
+  if(!/AIV_RESULT_CONTRACT:/.test(text))return text;
+  try{
+    return v3002RewriteSerializedContracts(text,function(c){
+      ['answer','why','explanation','summary','evidence','supportingInformation','additionalInformation'].forEach(function(k){
+        if(typeof c[k]==='string')c[k]=v5102ScripturesWording(v5102StripInlineCitations(c[k]));
+      });
+      ['bullets','answerList'].forEach(function(k){
+        if(Array.isArray(c[k]))c[k]=c[k].map(function(v){return typeof v==='string'?v5102ScripturesWording(v5102StripInlineCitations(v)):v;});
+      });
+      if(typeof c.evidence==='string'&&c.evidence){
+        const n=function(t){return clean(String(t||'')).toLowerCase().replace(/[^a-z0-9 ]+/g,'').replace(/\s+/g,' ').trim();};
+        const e=n(c.evidence);
+        if(e&&['why','explanation'].some(function(o){const x=n(c[o]);return x&&(x===e||(x.length>40&&e.startsWith(x))||(e.length>40&&x.startsWith(e)));}))c.evidence='';
+      }
+      ['sourceUrl','primarySourceUrl','actionLinkUrl'].forEach(function(k){if(typeof c[k]==='string'&&/[?&]utm_/.test(c[k]))c[k]=v5102StripTracking(c[k]);});
+      return c;
+    });
+  }catch(_e){return text;}
+}
 function v3630UserFacingIntegrity(body,raw){
   const text=String(body||'');
   if(!text)return text;
@@ -52891,13 +52963,26 @@ function v3630UserFacingIntegrity(body,raw){
     ['answer','why','explanation','summary','evidence','supportingInformation','additionalInformation'].forEach(function(k){
       if(typeof c[k]!=='string')return;
       // BE_AIV_v5100 (Cary): every sentence ends with punctuation (a missing final period is added).
-      const before=c[k],after=v5100EndSentence(v3630FirstPersonProductVoice(before));
+      // BE_AIV_v5102: inline web citations removed (the source is shown on its own line) and "Scriptures" wording.
+      const before=c[k],after=v5100EndSentence(v5102ScripturesWording(v5102StripInlineCitations(v3630FirstPersonProductVoice(before))));
       if(after!==before){c[k]=after;changed=true;}
     });
     ['bullets','answerList'].forEach(function(k){
       if(!Array.isArray(c[k]))return;
-      const next=c[k].map(function(v){return typeof v==='string'?v3630FirstPersonProductVoice(v):v;});
+      const next=c[k].map(function(v){return typeof v==='string'?v5102ScripturesWording(v5102StripInlineCitations(v3630FirstPersonProductVoice(v))):v;});
       if(JSON.stringify(next)!==JSON.stringify(c[k])){c[k]=next;changed=true;}
+    });
+    // BE_AIV_v5102 (Cary, Nov 29 2026, grandkid-scam answer): Evidence that only repeats the Explanation is shown once.
+    ['evidence'].forEach(function(k){
+      if(typeof c[k]!=='string'||!c[k])return;
+      const n=function(t){return clean(String(t||'')).toLowerCase().replace(/[^a-z0-9 ]+/g,'').replace(/\s+/g,' ').trim();};
+      const e=n(c[k]);if(!e)return;
+      const dup=['why','explanation'].some(function(o){const x=n(c[o]);return x&&(x===e||(x.length>40&&e.startsWith(x))||(e.length>40&&x.startsWith(e)));});
+      if(dup){c[k]='';changed=true;}
+    });
+    ['sourceUrl','primarySourceUrl','actionLinkUrl'].forEach(function(k){
+      if(typeof c[k]!=='string'||!/[?&]utm_source=/.test(c[k]))return;
+      c[k]=v5102StripTracking(c[k]);changed=true;
     });
 
     if(changed){
