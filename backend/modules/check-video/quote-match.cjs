@@ -42,4 +42,32 @@ function bindQuote(quote, excerpt) {
   const sq = function (t) { return t.replace(/\s+/g, ' ').trim(); };
   return { bound: true, start: start, end: end, originalSubstring: original, matchType: sq(original) === sq(qStr) ? 'EXACT' : 'TYPOGRAPHY_EQUIVALENT', resolvedBy: resolvedBy };
 }
-module.exports = { bindQuote, canonical, QUOTE_MAP };
+// v5102 (Cary, Revelation video, Nov 29 2026: Revelation 1:14-16 quoted nearly word for word was withheld): a Scripture excerpt
+// is built as "(context) Book c:v text Book c:v text ...", so a quote running across two or more verses could never match.
+// For Scripture excerpts only, the verse labels (and KJV italic-word brackets) are skipped before the same exact-match rule is
+// applied; the match is then mapped back to the original excerpt. Nothing else is loosened.
+function stripWithMap(text, re) {
+  let out = '', map = [], last = 0, m; re.lastIndex = 0;
+  while ((m = re.exec(text))) { for (let i = last; i < m.index; i++) { out += text[i]; map.push(i); } last = m.index + m[0].length; if (m[0].length === 0) re.lastIndex++; }
+  for (let i = last; i < text.length; i++) { out += text[i]; map.push(i); }
+  return { s: out, map };
+}
+const VERSE_LABEL_RE = /(\(context\)\s*)?(?:[1-3] )?[A-Z][A-Za-z]+(?: of [A-Z][A-Za-z]+| [A-Z][A-Za-z]+)? \d+:\d+\s+/g;
+function bindScriptureQuote(quote, excerpt) {
+  const direct = bindQuote(quote, excerpt);
+  if (direct.bound) return direct;
+  const eStr = String(excerpt || '');
+  for (const dropBrackets of [false, true]) {
+    let st = stripWithMap(eStr, VERSE_LABEL_RE);
+    let q = String(quote || '');
+    if (dropBrackets) { const b = stripWithMap(st.s, /[\[\]]/g); st = { s: b.s, map: b.map.map(i => st.map[i]) }; q = q.replace(/[\[\]]/g, ''); }
+    const r = bindQuote(q, st.s);
+    if (r.bound) {
+      const start = st.map[r.start], end = st.map[r.end - 1] + 1;
+      return { bound: true, start, end, originalSubstring: eStr.slice(start, end), matchType: dropBrackets ? 'SCRIPTURE_ACROSS_VERSES_NO_BRACKETS' : 'SCRIPTURE_ACROSS_VERSES', resolvedBy: r.resolvedBy };
+    }
+    if (r.reason === 'AMBIGUOUS_MULTIPLE_MATCHES') return r;
+  }
+  return direct;
+}
+module.exports = { bindQuote, bindScriptureQuote, canonical, QUOTE_MAP };

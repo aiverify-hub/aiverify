@@ -10,7 +10,7 @@
 // Exa text never leaves the server in a result: the visitor sees short quotes and links only.
 const fs = require('fs'), path = require('path'), https = require('https'), crypto = require('crypto');
 const { mainContentText, buildExcerpt } = require('./html-text.cjs');
-const { bindQuote } = require('./quote-match.cjs');
+const { bindQuote, bindScriptureQuote } = require('./quote-match.cjs');
 const publishers = require('./publishers.cjs');
 
 const DEFAULTS = {
@@ -800,7 +800,7 @@ async function judgeClaim(ctx, claim, ev, published) {
   if (conflict) { res.notes.push('firm answer withheld: verdict "' + j.verdict + '" does not follow from the parts (' + conflict + ')'); res.reason = 'No firm answer: ' + conflict + '. ' + res.reason; return res; }
   if (res.videoSays !== 'yes') { res.notes.push('firm answer withheld: the video\'s caption passage does not clearly state this claim (video_says=' + res.videoSays + ')'); res.label = "Not established (the video's words don't clearly say this)"; res.reason = 'The video\'s own words do not clearly state this claim as written, so no firm answer is given. ' + res.reason; return res; }
   const src = Number.isInteger(j.source) ? ev.sources[j.source - 1] : null;
-  const b = src ? bindQuote(j.quote, src.excerpt) : { bound: false, reason: 'NO_VALID_CITED_SOURCE' };
+  const b = src ? (src.role === 'scripture' ? bindScriptureQuote(j.quote, src.excerpt) : bindQuote(j.quote, src.excerpt)) : { bound: false, reason: 'NO_VALID_CITED_SOURCE' };
   res.binding = Object.assign({ citedSource: j.source || null }, b, { originalSubstring: undefined });
   // v10 (tuning set 3: 'God helps those who help themselves is not in the Bible' was withheld for want of a quote): a claim that
   // a saying is NOT in the Scriptures, judged only on scripture passages found by searching the whole local text, may be backed

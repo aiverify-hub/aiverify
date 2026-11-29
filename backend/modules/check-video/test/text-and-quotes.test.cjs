@@ -67,3 +67,19 @@ test('exact-first: a loose double match binds only when exactly one occurrence m
   const curlyBoth = 'It’s a mosaic. And again: It’s a mosaic.';
   assert.equal(bindQuote("It's a mosaic.", curlyBoth).reason, 'AMBIGUOUS_MULTIPLE_MATCHES', 'no exact occurrence: stays blocked');
 });
+
+// v5102: a Scripture quote running across verse labels binds (Revelation 1:14-16), only for Scripture excerpts.
+{
+  const assert = require('assert');
+  const { bindQuote, bindScriptureQuote } = require('../quote-match.cjs');
+  const ex = '(context) Revelation 1:13 And in the midst [one] like unto the Son of man. Revelation 1:14 His head and [his] hairs [were] white like wool, as white as snow; and his eyes [were] as a flame of fire; Revelation 1:15 And his feet like unto fine brass, as if they burned in a furnace; 1 John 3:16 Hereby perceive we the love';
+  const q = 'as white as snow; and his eyes [were] as a flame of fire; And his feet like unto fine brass';
+  assert.strictEqual(bindQuote(q, ex).bound, false);
+  const r = bindScriptureQuote(q, ex);
+  assert.strictEqual(r.bound, true);
+  assert.ok(r.originalSubstring.includes('Revelation 1:15'));
+  assert.strictEqual(bindScriptureQuote('his eyes were as a flame of fire; And his feet', ex).bound, true);
+  assert.strictEqual(bindScriptureQuote('furnace; Hereby perceive we', ex).bound, true);
+  assert.strictEqual(bindScriptureQuote('his eyes were like lightning', ex).bound, false);
+  console.log('ok v5102 scripture quotes across verses');
+}
