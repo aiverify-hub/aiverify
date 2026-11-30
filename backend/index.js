@@ -51848,7 +51848,7 @@ function v3850GuestLimit(req,res,kind){
   const key=kind+':'+v2872Crypto.createHmac('sha256',V2875_TESTER_SESSION_SECRET).update(v2872RequestIp(req)).digest('hex');
   let row=V3850_GUEST_LIMITS.get(key);
   if(!row){if(V3850_GUEST_LIMITS.size>=10000){sendJson(res,429,{ok:false,error:'Guest access is busy. Please try later.'});return false;}row={start:now,count:0,active:0};V3850_GUEST_LIMITS.set(key,row);}
-  if(row.count>=(kind==='session'?30:20)||(kind==='scan'&&row.active>=2)){sendJson(res,429,{ok:false,error:'Too many guest requests. Please try later.'},{'Retry-After':'600'});return false;}
+  if(row.count>=(kind==='session'?30:40)||(kind==='scan'&&row.active>=2)){sendJson(res,429,{ok:false,error:'Too many guest requests. Please try later.'},{'Retry-After':'600'});return false;}
   row.count++;if(kind==='scan'){row.active++;let released=false;const release=()=>{if(!released){released=true;row.active--;}};res.once('finish',release);res.once('close',release);}
   return true;
 }
