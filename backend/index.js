@@ -51031,7 +51031,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ScriptureLed(entry.contract);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -52919,7 +52919,12 @@ function v5102ScripturesWording(t){
 // in the Scriptures, who wrote a book) keep their factual answer.
 function v5102IsScriptureLedContract(c){
   const route=String(c.route||''),cls=String(c.classification||'');
-  return /faith-moral|biblical-moral|spiritual_guidance|bible-topic/i.test(route)||/\bMORAL\b|SPIRITUAL GUIDANCE/i.test(cls);
+  // Doctrine questions (sin, forgiveness, salvation, heaven, hell) got a fresh AI Yes/No each run, once contradicting
+  // itself ("No... though blasphemy against the Holy Ghost shall not be forgiven"). Verses only when verses were found.
+  if(/faith\/kjv-v2826/i.test(route)&&/^\s*(?:yes|no)\b/i.test(String(c.answer||''))&&/Supporting Scriptures/i.test(String(c.supportingInformation||''))
+    &&/\b(?:sins?|sinful|forgiv\w*|unforgiv\w*|saved|salvation|heaven|hell|eternal|damnation|rapture|judgment|judgement|repent\w*)\b/i.test(String(c.submittedInput||c.originalSubmittedInput||c.claim||''))
+    &&!/\b(?:in|from)\s+the\s+(?:bible|scriptures?)\s*[?.!]*\s*$/i.test(String(c.submittedInput||c.originalSubmittedInput||c.claim||'')))return true;
+  return /faith-moral|biblical-moral|spiritual_guidance|bible-topic|faith-comparison|faith-doctrine|faith-meaning/i.test(route)||/\bMORAL\b|SPIRITUAL GUIDANCE/i.test(cls);
 }
 function v5102ScriptureTopic(q){
   let s=clean(String(q||'')).replace(/[?.!\s]+$/,'').replace(/[“”"]/g,'');
@@ -52950,14 +52955,34 @@ function v5102VerseOnly(x){
 }
 // "Is X in the Scriptures?" answers keep only the factual statement; the added theme/commentary is removed.
 function v5102ScriptureLocationFact(c){
-  if(!c||typeof c!=='object'||!/faith\/kjv-v2826/i.test(String(c.route||'')))return c;
+  if(!c||typeof c!=='object'||!/faith\/kjv-v2826/i.test(String(c.route||''))||c.status!=='ANSWERED')return c;
+  // Factual answers about the Scriptures stand alone: our explanation of the doctrine behind them is not shown.
+  if(c.scripturePresentationV5013!=='answer'){c.why='';c.explanation='';c.summary='';c.evidence='';c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;}
+  // "Yes; the Scriptures say..." / "No; the Scriptures name...": the verdict word is ours (and flips between runs); the
+  // statement of what the Scriptures say is kept.
+  {const m=String(c.answer||'').match(/^\s*(?:yes|no)\s*[;:—–]\s*(\S+(?:\s+\S+){3,}[\s\S]*)$/i);
+   if(m)c.answer=m[1].charAt(0).toUpperCase()+m[1].slice(1).replace(/(\bThe Scriptures\b[^.!?]{1,120}?,?\s+and\s+)says\b/,'$1say');}
   const a=clean(String(c.answer||''));
   const first=a.split(/;\s*|\.\s+(?=[A-Z])/)[0].replace(/[.\s]+$/,'');
   if(first&&/\bScriptures?\b/i.test(first)){c.answer=first+'.';c.why='';c.explanation='';c.summary='';c.evidence='';c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;}
   return c;
 }
-function v5102ScriptureLed(c){
-  if(!c||typeof c!=='object'||!v5102IsScriptureLedContract(c))return c;
+// A moral question ("Is it okay to...", "Should I...") that another engine answered with its own Yes/No still gets the
+// Scripture-led format when the Scripture check attached verses to it as a moral question (Cary: no verdicts of ours).
+function v5102MoralByReview(c,raw){
+  if(!c||c.status!=='ANSWERED')return false;
+  const q=clean(String(raw||c.submittedInput||c.originalSubmittedInput||''));
+  if(!/^\s*(?:is\s+it\s+(?:ok|okay|alright|wrong|right|a\s+sin|sinful|acceptable|bad|immoral|evil|godly)\b|is\s+.{1,60}\s+(?:a\s+sin|sinful|wrong|immoral)\s*[?.!]*$|should\s+(?:i|we|christians?|a\s+christian)\b|can\s+(?:a\s+)?christians?\b)/i.test(q))return false;
+  const rv=c.biblicalSupportRelevanceV5016,conns=rv&&Array.isArray(rv.connections)?rv.connections.filter(Boolean):[];
+  return !!rv&&rv.status==='helpful'&&conns.length>0&&conns.every(function(x){return x.kind==='moral_question';})&&/Supporting Scriptures/i.test(String(c.supportingInformation||''));
+}
+// Safety comes before verses: a moral question about someone being hurt or in danger keeps one plain safety step.
+function v5102MoralSafetyLine(q){
+  return /\b(?:abuse[ds]?|abusing|abusive|being\s+(?:hurt|harmed)|harm(?:ed|ing|ful)?|hurt(?:ing)?|in\s+danger|dangerous|unsafe|violen\w*|threat\w*|drunk|assault\w*|molest\w*|suicid\w*|kill\w*)\b/i.test(String(q||''))
+    ?'Safety first: if someone is being hurt or is in danger, tell someone who can protect them now, and call 911 (or your local emergency number) if the danger is immediate.':'';
+}
+function v5102ScriptureLed(c,raw){
+  if(!c||typeof c!=='object'||!(v5102IsScriptureLedContract(c)||v5102MoralByReview(c,raw)))return c;
   const support=String(c.supportingInformation||'');
   const body=support.replace(/^[\s\S]*?Supporting Scriptures(?:\s+to\s+Consider\s+and\s+Share)?\s*:\s*/i,'');
   const parts=/Supporting Scriptures/i.test(support)?body.split(/\s+\|\s+/):[];
@@ -52969,19 +52994,61 @@ function v5102ScriptureLed(c){
     if(inDefs){defs.push(x);return;}
     if(/^(?:[1-3]\s?)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*\s+\d+:\d+(?:[-–]\d+(?::\d+)?)?\s*[—–-]\s*\S/.test(x))verses.push(v5102VerseOnly(x));
   });
-  const topic=v5102ScriptureTopic(c.submittedInput||c.originalSubmittedInput||c.claim||'');
+  const q=c.submittedInput||c.originalSubmittedInput||c.claim||raw||'';
+  const topic=v5102ScriptureTopic(q),safety=v5102MoralSafetyLine(q);
   if(verses.length){
     const label=topic?'What Scriptures say about '+topic+':':'Scriptures related to your question:';
-    c.answer=label+'\n\n'+verses.join('\n\n');
+    c.answer=(safety?safety+'\n\n':'')+label+'\n\n'+verses.join('\n\n');
     c.supportingInformation=''; // word definitions are our wording, so they are not shown (Cary: no interpretation)
   }else{
-    c.answer='No Scriptures were found that speak directly to this question.';
+    c.answer=(safety?safety+'\n\n':'')+'No Scriptures were found that speak directly to this question.';
     c.supportingInformation='';
   }
   c.summary='';c.why='';c.explanation='';c.evidence='';c.additionalInformation='';
   c.answerList=[];c.bullets=[];
   c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
-  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES'});
+  c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
+  c.scriptureLedV5102=true; // the page shows this answer as written and does not repeat the verses in a dropdown
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES',v5102SafetyLine:safety?'YES':'NO'});
+  return c;
+}
+// "What does John 3:16 mean?" / "Explain Romans 8:28": the verse as written, and Cary's approved About wording instead
+// of any explanation (Cary, Nov 30: no interpretation from any source).
+const V5102_NO_MEANING_TEXT='AIVerify shows the Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.';
+function v5102NoVerseMeaning(c,raw){
+  if(!c||typeof c!=='object'||c.scripturePresentationV5013!=='answer'||c.status!=='ANSWERED')return c;
+  if(/\b(?:mean|means|meaning|explain|explanation|interpret\w*|context|teach(?:es|ing)?|applies|application|significance)\b/i.test(String(raw||''))){
+    c.why=V5102_NO_MEANING_TEXT;c.explanation=V5102_NO_MEANING_TEXT;c.summary='';c.evidence='';
+    c.suppressExplanation=false;c.hideExplanation=false;c.renderExplanationOnMainCard=true;
+  }
+  // The verses are the answer, so they are not repeated under Additional Information.
+  c.supportingInformation=String(c.supportingInformation||'').replace(/(?:Supporting Scriptures to Consider and Share|Scripture you can share|Bible references)\s*:[\s\S]*?(?=\s+\|\s+Definitions\s*:|$)/i,'').replace(/^\s*\|\s*/,'').trim();
+  return c;
+}
+// "My dad died last week and I can't stop crying" was fact-checked ("Unclear... cannot be verified"). A statement of
+// grief gets practical support like the loss-recovery answer, with Scriptures as written.
+function v5102GriefStatement(raw){
+  const s=clean(String(raw||'')).toLowerCase().replace(/[’]/g,"'");
+  if(!s||/\b(?:kill myself|suicid\w*|end my life|don't want to (?:live|be here)|want to die)\b/.test(s))return false;
+  const who='(?:dad|father|mom|mother|wife|husband|spouse|partner|son|daughter|child|baby|brother|sister|grandma|grandmother|grandpa|grandfather|best friend|friend|uncle|aunt|cousin)';
+  return new RegExp('\\bmy\\s+'+who+'\\b[^.?!]{0,40}\\b(?:died|passed away|passed on|was killed|is gone)\\b').test(s)
+    ||new RegExp('\\b(?:i|we)\\s+(?:just\\s+)?lost\\s+(?:my|our)\\s+'+who+'\\b').test(s)
+    ||/\b(?:i'm|i am)\s+grieving\b/.test(s);
+}
+function v5102GriefSupport(c,raw){
+  if(!c||typeof c!=='object'||!v5102GriefStatement(raw)||/faith-practical|safety/i.test(String(c.route||'')))return c;
+  if(c.status==='ANSWERED'&&!/^(?:unclear|unverified|not verified|cannot be verified|no|yes)\b/i.test(clean(String(c.answer||''))))return c;
+  const rows=['Psalms 34:18','Matthew 5:4','Psalms 147:3'].map(function(r){const x=v5021ReviewLocalPassage(r);return x&&!x.error?{reference:x.reference||r,text:x.text}:null;}).filter(Boolean);
+  c.route='faith-practical/grief-statement/v5102';c.classification='PRACTICAL LIFE / BIBLICAL GUIDANCE';
+  c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
+  c.answer='I am so sorry for your loss. Crying often after a death is a normal part of grief.';
+  c.answerList=['Be gentle with yourself. Grief comes in waves and has no set timetable.','Keep simple anchors each day: sleep, meals, and a short walk.','Stay close to people who care about you: family, a trusted friend, pastor, church member, or a grief-support group.','If grief keeps you from eating, sleeping, or getting through the day for weeks, talk with your doctor or a counselor.'];
+  c.bullets=c.answerList.slice();c.why='';c.explanation='';c.summary='';c.evidence='';c.confidence='';
+  c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
+  c.source='';c.sourceBasis='';c.sourceUrl='';
+  c.policyScripturesT310=rows;c.scripturePresentationV5013='collapsed';
+  c.supportingInformation=rows.length?'Supporting Scriptures to Consider and Share: '+rows.map(function(r){return r.reference+' — '+r.text;}).join(' | '):'';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102GriefSupport:'YES'});
   return c;
 }
 // Life-advice answers that also show Scriptures (retirement, happiness, relationships, worry, loss).

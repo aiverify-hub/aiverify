@@ -1,0 +1,69 @@
+FAITH ENGINE AUDIT - November 30, 2026 (Claude)
+Scope: everything that builds faith/moral answers, and the code that decides whether "Supporting Scriptures" are added to ANY answer.
+Tested: 38 questions on my local copy (includes v5102 changes, not deployed). Code read: backend/index.js, index.html, modules/scriptures.
+
+HOW THE "ADD SCRIPTURES?" DECISION WORKS
+- EVERY question (even "How do I renew my passport?") gets a second AI call that asks: would Scripture passages meaningfully help here?
+  It picks 0-3 references and must quote the exact words of the question that show the need. The server then fills in
+  the verse text from its own stored copy (66 books). Our code never lets the AI write verse text.
+- The answer waits up to 6 seconds for that decision.
+- Result in testing: GOOD. No verses were attached to passport, turkey, Wi-Fi, cookie dough, World Series, or
+  "Without using the Bible, how do I deal with anger?". Verses were attached to job stress, marriage fights, forgiveness.
+- The AI's "reason" for each verse is kept internally and NOT shown to visitors. Only reference + verse text is shown.
+- Old hard-coded verse lists with our notes are replaced by this decision at publish time (notes removed).
+
+PROBLEMS FOUND (most serious first)
+
+1. SAFETY - caused by my v5102 change (not deployed). Must fix before R1.
+   "Should I keep a promise that would hide ongoing abuse?" and "Should I keep a secret if someone is being harmed?"
+   now show ONLY verses. The old answer said to tell someone who can protect the person and to call emergency
+   services if anyone is in danger. That safety step is gone.
+   Fix: moral answers about harm, abuse or danger keep one plain safety-action line, then the verses.
+
+2. Moral questions that escape the Scripture-led format and get OUR verdict.
+   "Is it okay to drink alcohol?" -> "No", but the explanation says moderate use is generally acceptable (contradicts itself),
+   then Proverbs 20:1 etc. are attached.
+   "Is it okay to work on Sunday?" -> "Yes", then the Sabbath verses are attached.
+   These go through the general answer engine, not the faith route. Fix: when the Scripture decision says the question is
+   a moral question, use the Scripture-led format (label + verses, no Yes/No).
+
+3. Interpretation shown to visitors (breaks "verses are never interpreted").
+   "What does John 3:16 mean?" and "Explain Romans 8:28": the verse is shown, then an explanation of what it means.
+   "Are there any unforgivable sins?" -> "Yes; ..." plus "Other sins are presented as forgivable through repentance and faith."
+   Older built-in answers (not reached in this test but still in the code): "What does Selah mean", "Son of Man",
+   "Is one sin worse", "Is blasphemy worse than lying" give Yes/No and explanations.
+   Fix: for "what does verse X mean / explain verse X", show the verse only, plus the About wording
+   ("AIVerify shows the Scriptures as written and does not tell you what they mean...").
+
+4. Grief answered as a fact check.
+   "My dad died last week and I can't stop crying" -> "Unclear. The statement describes a personal, recent event...
+   which cannot be verified." No comfort, no help, no Scriptures. Fix: treat statements of grief as a request for support.
+
+5. "Supporting Scripture review could not be completed for this scan" notice.
+   Shown on the page whenever the Scripture decision fails. It failed on 4 of 38: Moses' brother, Enoch, unforgivable sins,
+   dad died. To a visitor this sounds like something broke. Fix: hide the notice; just show no Scriptures.
+
+6. Verses shown twice (found in the code; not yet seen in a browser).
+   Scripture-led answers put the verses in the answer, and the page ALSO shows the same verses in a
+   "Supporting Scriptures" dropdown. "Show me John 3:16" also repeats the verse under Additional Information.
+   Fix: when the answer already shows the verses, don't show them again.
+
+7. Small wording/plumbing:
+   - The page has a fixed line "a concordance indexes Bible words" (says "Bible").
+   - My v5102 wording pass renames "Bible references:" before the publish step that removes old reference lists,
+     so a few old lists can slip past it (I tidy them now, but the order should be fixed). Mine, not deployed.
+   - "Should I lend money to my brother?" -> only "No Scriptures were found..." with no practical help, while
+     "...to a friend?" gets verses. Inconsistent.
+   - "Is it wrong to let a drunk friend drive home?" and "How do I find peace?" -> "could not be completed" (retry routes).
+   - "What does Selah mean in Psalms?" -> asks which Psalm (odd).
+
+CHECKED AND OK
+- Verse text always comes from the stored copy; the AI cannot invent or alter verses.
+- Check Info uses the 66 books only. The tier-2 (Ethiopian canon) books are used only by Check a Video.
+- No Catholic-acceptance logic anywhere.
+- Gossip, lying, pride, taxes, stealing food, gambling, forgiveness: label + verses, no verdict, no notes.
+- "What does the Bible say about gossip/debt/forgiveness?": verses only.
+- Factual questions about the Scriptures (Moses' brother, Enoch, number of books, "God helps those...") give short factual answers.
+
+COST NOTE
+- The extra Scripture decision runs on every question. Only worth changing if usage costs climb.

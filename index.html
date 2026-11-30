@@ -6094,7 +6094,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const contractBasket=String(c.outputBasket||'').toUpperCase();
       const preserveContractAnswer=true;
       const policyScriptures=v5026PolicyScriptures(c);
-      let answer=c.scripturePresentationV5013==='answer'&&policyScriptures.length?policyScriptures.map(function(r){return r.reference+' — “'+r.text+'”';}).join('\n\n'):v2700ContractAnswer(c.answer==null?'':c.answer);
+      let answer=c.scripturePresentationV5013==='answer'&&policyScriptures.length&&!c.scriptureLedV5102?policyScriptures.map(function(r){return r.reference+' — “'+r.text+'”';}).join('\n\n'):v2700ContractAnswer(c.answer==null?'':c.answer);
       const preparedAnswer=preserveContractAnswer?{answer:answer,explanation:''}:prepareContractAnswerForDisplay(answer,c);
       answer=preparedAnswer.answer;
       const preserveRequiredExplanation=v2212ExplanationMustRemain(c,contractBasket,claim);
@@ -6167,12 +6167,12 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       // hide only the generic OpenAI source label. Verified external sources remain visible.
       // Backend contract owns source visibility.
       if(mainCardExplanation) html+='<div class="verifiedResultExplanation highImpactMedicalExplanation"><strong>Explanation:</strong> '+esc(mainCardExplanation)+'</div>';
-      if(c.biblicalSupportRelevanceV5016&&c.biblicalSupportRelevanceV5016.status==='unavailable')html+='<div class="verifiedResultExplanation scriptureLimitation" role="status">Supporting Scripture review could not be completed for this scan. This answer does not include a completed Scripture check.</div>';
+      // v5102 (Cary, Nov 30): a failed Scripture check shows no notice; the answer simply has no Scriptures.
       const countDetailsHtml='';
       const legacyScriptures=detailItems.some(function(item){return /^(?:Supporting Scriptures to Consider and Share|Scripture you can share|Bible references)\s*:/i.test(item);});
       const detailsHtml=legacyScriptures?renderSupportingInformationList(detailItems):detailItems.length?'<div class="supportingInformationList">'+detailItems.map(function(item){return '<div>'+esc(item)+'</div>';}).join('')+'</div>':'';
       if(detailsHtml) html+='<details class="supportingInfo resultDetailsGap"><summary>Additional Information</summary><div class="supportingInfoBody">'+detailsHtml+'</div></details>';
-      if(policyScriptures.length && c.scripturePresentationV5013!=='answer')html+='<details class="faithScriptureDetails"><summary>Supporting Scriptures</summary><div class="faithScriptureBody">'+policyScriptures.map(r=>'<div class="faithVerseText"><strong>'+esc(r.reference)+'</strong><div>'+esc(r.text)+'</div>'+'</div>').join('')+'</div></details>';
+      if(policyScriptures.length && c.scripturePresentationV5013!=='answer' && !c.scriptureLedV5102)html+='<details class="faithScriptureDetails"><summary>Supporting Scriptures</summary><div class="faithScriptureBody">'+policyScriptures.map(r=>'<div class="faithVerseText"><strong>'+esc(r.reference)+'</strong><div>'+esc(r.text)+'</div>'+'</div>').join('')+'</div></details>';
       if(policyScriptures.length && c.scriptureConcordanceV5031 && c.scriptureConcordanceV5031.note)html+='<div class="verifiedResultLine">'+esc(c.scriptureConcordanceV5031.note)+'</div>';
       if(sourceOnMainCard){
         const sourceRendered=/^https?:\/\//i.test(visibleSource)?'<a href="'+esc(visibleSource)+'" target="_blank" rel="noopener noreferrer">'+esc(visibleSource)+'</a>':esc(visibleSource);
