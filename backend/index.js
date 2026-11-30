@@ -51031,7 +51031,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ScriptureLed(entry.contract);v5102ScriptureLocationFact(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ScriptureLed(entry.contract);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -52982,6 +52982,32 @@ function v5102ScriptureLed(c){
   c.answerList=[];c.bullets=[];
   c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES'});
+  return c;
+}
+// Life-advice answers that also show Scriptures (retirement, happiness, relationships, worry, loss).
+// The practical advice stays; our notes on verses and our summaries of what Scripture teaches are removed
+// (Cary: no interpretation). Verses are shown as written, or as references only when no text was looked up.
+function v5102FaithPracticalClean(c){
+  if(!c||typeof c!=='object')return c;
+  if(!/faith-practical\//i.test(String(c.route||''))&&!/PRACTICAL LIFE\s*\/\s*BIBLICAL/i.test(String(c.classification||'')))return c;
+  const teaches=/\b(?:Scriptures?|Bible|biblical|Christ|Christian|Jesus|God|faith)\b/i;
+  const dropTeaching=function(t){
+    return clean(String(t||'')).split(/(?<=[.!?])\s+/).filter(function(s){return s&&!teaches.test(s);}).join(' ');
+  };
+  ['why','explanation','summary','evidence','additionalInformation'].forEach(function(k){if(typeof c[k]==='string')c[k]=dropTeaching(c[k]);});
+  ['answerList','bullets'].forEach(function(k){if(Array.isArray(c[k]))c[k]=c[k].filter(function(b){return !teaches.test(String(b||''));});});
+  const support=String(c.supportingInformation||'');
+  if(/Supporting Scriptures/i.test(support)){
+    const body=support.replace(/^[\s\S]*?Supporting Scriptures(?:\s+to\s+Consider\s+and\s+Share)?\s*:\s*/i,'');
+    const verses=body.split(/\s+\|\s+/).map(clean).filter(function(x){return x&&!/^Definitions?\s*:/i.test(x);})
+      .filter(function(x){return /\d+:\d+/.test(x);}).map(v5102VerseOnly);
+    c.supportingInformation=verses.length?'Supporting Scriptures to Consider and Share: '+verses.join(' | '):'';
+  }else if(/references?\s*:/i.test(support)){
+    // "Ref — our note.; Ref — our note." -> references only.
+    const refs=(support.match(/(?:[1-3]\s?)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*\s+\d+:\d+(?:[-–]\d+(?::\d+)?)?/g)||[]);
+    c.supportingInformation=refs.length?'Supporting Scriptures to Consider and Share: '+refs.join(' | '):'';
+  }
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102FaithPracticalClean:'YES'});
   return c;
 }
 // BE_AIV_v5102 How-to (Cary, Nov 30 live test of 25 questions).
