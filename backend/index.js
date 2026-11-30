@@ -21106,6 +21106,7 @@ function v3700ActionIntegrity(body,raw){
     const decision=Object.assign({},policy);
     if(decision.eligible&&!decision.url){
       try{decision.url=v3700ScopedActionCandidate(raw,c.actionLinkUrl||'');}catch(_e){decision.url='';}
+      if(!decision.url&&v5102HowToVideoEligible(raw,c)){decision.url=v3700ScopedActionCandidate(raw,v3491YoutubeSearchUrl(v3491HowToSearchPhrase(raw)));if(decision.url)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{howToVideoV5102:'INPUT_BOUND_YOUTUBE_SEARCH_NOT_VERIFIED_VIDEO'});}
       if(!decision.url){decision.url=v5040RequestedVideoSearch(raw,c);if(decision.url)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{explicitVideoFulfillmentV5040:'INPUT_BOUND_YOUTUBE_SEARCH_NOT_VERIFIED_VIDEO'});}
       decision.label=decision.url?'Open Requested Resource':'';
       // Label only an already-approved video search; eligibility remains backend-owned.
@@ -24862,7 +24863,7 @@ function v3491PracticalUxIntent(raw){
   if(olderHome&&v3700AssistanceIntent(raw)==='AGING')return 'OLDER_HOME_REPAIR';
 
   const howTo=/^(?:how\s+do\s+i|how\s+can\s+i|how\s+to|what(?:'s|\s+is)\s+the\s+(?:best|easiest)\s+way\s+to)\b/.test(s);
-  const visualTask=/\b(?:tie|knot|replace|remove|install|assemble|disassemble|repair|fix|change|mount|unmount|build|wire|wiring|plumb|plumbing|faucet|toilet|sink|pipe|drain|brake|brakes|headlight|taillight|oil\s+change|filter|belt|battery|alternator|starter|thermostat|drywall|tile|flooring|door|window|cabinet|furniture|appliance|mower|trimmer|chainsaw|vehicle|car|truck|motorcycle|bicycle|bike)\b/.test(s);
+  const visualTask=/\b(?:gfci|outlet|light\s+switch|tie|knot|replace|remove|install|assemble|disassemble|repair|fix|change|mount|unmount|build|wire|wiring|plumb|plumbing|faucet|toilet|sink|pipe|drain|brake|brakes|headlight|taillight|oil\s+change|filter|belt|battery|alternator|starter|thermostat|drywall|tile|flooring|door|window|cabinet|furniture|appliance|mower|trimmer|chainsaw|vehicle|car|truck|motorcycle|bicycle|bike)\b/.test(s);
   // v3565: identification/inspection questions should receive the simple fact or check first.
   // A video remains appropriate for a hands-on procedure, but it must not replace a short direct answer.
   const simpleInspection=/^(?:how\s+(?:do|can)\s+i)\s+(?:tell|know|check|identify|recognize|determine|find\s+out)\b/.test(s)
@@ -24880,6 +24881,7 @@ function v3491HowToSearchPhrase(raw){
 }
 function v3491RegulatedRepairNote(raw){
   const s=v3486NormalizeIntentLocal(raw);
+  if(/\breset\b/.test(s))return ''; // BE_AIV_v5102: resetting a GFCI/breaker is not permit work
   if(/\b(?:electrical|wiring|wire|panel|breaker|outlet|service\s+entrance|structural|addition|add\s+a\s+room|deck|foundation|gas\s+line|natural\s+gas|propane|hvac|air\s+condition|air\s+conditioning|refrigerant|freon|coolant)\b/.test(s)){
     return ' This type of work may require a permit, inspection, licensed/certified technician, or other local approval, so check the rules where you live before starting.';
   }
@@ -25757,8 +25759,8 @@ function v3491PracticalUxResponse(raw){
     const regulated=v3491RegulatedRepairNote(raw);
     return v2665ContractText(raw,{
       route:'everyday-help/visual-howto-youtube/v3491',classification:'PRACTICAL HOW-TO / VISUAL HELP',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
-      answer:'The easiest way to learn this is to watch it being done.',
-      why:'Click the blue button below to open YouTube with this search already entered: “'+phrase+'.” If the results are too general, add the exact make, model, year, part, or problem.'+regulated,
+      answer:(v5102HowToSafety(raw)?v5102HowToSafety(raw)+' ':'')+'The easiest way to learn this is to watch it being done.',
+      why:'Click the blue button above to open YouTube with this search already entered: “'+phrase+'.” If the results are too general, add the exact make, model, year, part, or problem.'+regulated,
       evidence:'A visual demonstration is often clearer than text for hands-on tasks.',source:'',sourceBasis:'',sourceUrl:'',
       actionLinkUrl:v3491YoutubeSearchUrl(phrase),actionLinkLabel:'Watch How To Do This on YouTube',
       confidence:'High confidence',outputBasket:OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE,
@@ -25769,7 +25771,7 @@ function v3491PracticalUxResponse(raw){
     return v2665ContractText(raw,{
       route:'everyday-help/food-now-locator/v3491',classification:'IMMEDIATE FOOD ASSISTANCE',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
       answer:'Use the Feeding America food-bank locator to find free food near you today.',
-      why:'Click the blue “Find Free Food Near Me” button below and enter your ZIP code. It will show the food bank serving your area and nearby pantry or meal-program information. You can also call 211 for current local food help.',
+      why:'Click the blue “Find Free Food Near Me” button above and enter your ZIP code. It will show the food bank serving your area and nearby pantry or meal-program information. You can also call 211 for current local food help.',
       evidence:'Feeding America provides a ZIP-code locator for nearby food banks and food distributions.',source:'Feeding America — Find Your Local Food Bank',sourceBasis:'Feeding America',sourceUrl:'https://www.feedingamerica.org/find-your-local-foodbank',
       actionLinkUrl:'https://www.feedingamerica.org/find-your-local-foodbank',actionLinkLabel:'Find Free Food Near Me',
       confidence:'High confidence',outputBasket:OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE,
@@ -25780,7 +25782,7 @@ function v3491PracticalUxResponse(raw){
     return v2665ContractText(raw,{
       route:'everyday-help/older-home-repair-locator/v3491',classification:'OLDER-ADULT HOME-REPAIR ASSISTANCE',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
       answer:'Call the Eldercare Locator at 1-800-677-1116, or click “Find Local Aging Help” to find your local Area Agency on Aging.',
-      why:'For phone help, call 1-800-677-1116. Or click the blue “Find Local Aging Help” button below and enter your city or ZIP code. Ask specifically about home-repair, weatherization, accessibility, wheelchair-ramp, or volunteer repair programs.',
+      why:'For phone help, call 1-800-677-1116. Or click the blue “Find Local Aging Help” button above and enter your city or ZIP code. Ask specifically about home-repair, weatherization, accessibility, wheelchair-ramp, or volunteer repair programs.',
       evidence:'The federal Eldercare Locator connects older adults and families with local aging services.',source:'U.S. Administration for Community Living — Eldercare Locator',sourceBasis:'U.S. Administration for Community Living',sourceUrl:'https://eldercare.acl.gov/home',
       actionLinkUrl:'https://eldercare.acl.gov/home',actionLinkLabel:'Find Local Aging Help',
       confidence:'High confidence',outputBasket:OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE,
@@ -25851,7 +25853,7 @@ function v3493NamedSiteServiceAction(raw){
     return v2665ContractText(raw,{
       route:'everyday-help/official-site-facility-registration/v3493',classification:'OFFICIAL SITE ACTION HELP',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
       answer:'Use FindTreatment.gov’s Facility Registration form to request that an eligible treatment facility be added.',
-      why:'Click the blue “Register a Facility” button below. FindTreatment.gov says the application is reviewed for eligibility before a facility is listed. If you need help, the BHSIS Project Office can be reached at 1-833-888-1553.',
+      why:'Click the blue “Register a Facility” button above. FindTreatment.gov says the application is reviewed for eligibility before a facility is listed. If you need help, the BHSIS Project Office can be reached at 1-833-888-1553.',
       evidence:'Current FindTreatment.gov facility-registration instructions.',source:'FindTreatment.gov / SAMHSA',sourceBasis:'FindTreatment.gov / SAMHSA',
       sourceUrl:'https://findtreatment.gov/facility-registration/application-form-instructions',
       actionLinkUrl:'https://findtreatment.gov/facility-registration/application-form',actionLinkLabel:'Register a Facility',
@@ -52982,11 +52984,44 @@ function v5102ScriptureLed(c){
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES'});
   return c;
 }
+// BE_AIV_v5102 How-to (Cary, Nov 30 live test of 25 questions).
+// One plain safety line for jobs where a mistake can hurt someone. Our wording, kept to a safety step only.
+function v5102HowToQuestion(raw){return /^\s*(?:how\s+(?:do|can|should)\s+(?:i|we|you)|how\s+to)\b/i.test(String(raw||''));}
+function v5102HowToSafety(raw){
+  const s=String(raw||'').toLowerCase();
+  if(!v5102HowToQuestion(raw))return '';
+  if(/\b(?:gfci|outlet|light\s+switch|switch\s+plate|light\s+fixture|ceiling\s+fan|wiring|wire\s+a|electrical|breaker\s+panel|dimmer)\b/.test(s)&&!/\breset\s+(?:a\s+)?(?:tripped\s+)?(?:circuit\s+)?breaker\b/.test(s)&&!/\bgfci\b/.test(s))return 'Safety first: turn off the power at the breaker and make sure it is off before you start.';
+  if(/\b(?:gas\s+(?:line|stove|range|oven|dryer|water\s+heater|furnace|fireplace|grill|leak)|propane|pilot\s+light|relight)\b/.test(s))return 'Safety first: if you smell gas, leave right away and call your gas company from outside.';
+  if(/\b(?:jump\s*start|car\s+battery|battery\s+cables?)\b/.test(s))return 'Safety first: keep sparks and flames away from the battery, and connect the cables in the order your owner’s manual shows.';
+  if(/\b(?:flat\s+tire|change\s+(?:a\s+)?tire|jack\s+up|car\s+jack|brake|brakes|under\s+(?:a|the|my)\s+car)\b/.test(s))return 'Safety first: park on level ground, set the parking brake, and never get under a car held up only by a jack.';
+  return '';
+}
+// Hands-on how-to answers written as steps also get the How-To Videos button (a YouTube search, not a chosen video).
+function v5102HowToVideoEligible(raw,c){
+  if(!v5102HowToQuestion(raw)||!c)return false;
+  if(clean(c.sourceUrl||'')||clean(c.actionLinkUrl||''))return false;
+  if(/REFUS|SAFETY|NOT ANALYZED|UNAVAILABLE|FAILED|CLARIF/i.test(clean(c.status||'')))return false;
+  const tag=[c.route,c.classification,c.outputBasket].join(' ');
+  if(/faith|moral|scripture|biblical|official|service|form|legal|medical|health|tax|nonfinal|retry/i.test(tag))return false;
+  return !!clean(c.answer||'');
+}
+// Our internal classification notes ("a stable how-to question...", "not a factual claim requiring verification")
+// are never shown to visitors.
+function v5102StripMetaNotes(t){
+  const text=String(t||'');if(!text)return text;
+  const meta=/\b(?:(?:a|an|this\s+is\s+a|this\s+is\s+the)\s+)?(?:stable|general|standard|common)\s+(?:stable\s+)?(?:how-to\s+|everyday\s+|practical\s+)?(?:question|advice|guidance|setup\s+process|method)\b(?:\s+(?:about|for|asking))?|\bnot\s+a\s+(?:factual|verifiable)\s+claim\b|\brather\s+than\s+a\s+verifiable\s+claim\b|\brequir(?:ing|es)\s+verification\b|\bis\s+the\s+term\s+used\s+here\b|\bthe\s+answer\s+(?:gives|covers|explains|provides)\b|\bthe\s+(?:question|user|visitor)\s+(?:asks|asked|is\s+asking|wants|wanted)\b|\bclaim\s+verdict\b|\bfactual\s+identifier\b|\bstable\s+(?:[a-z-]+\s+){0,2}(?:instruction|instructions|question|advice|guidance|evaluation|answer|process)\b|\boutput\s+format\b|\bfactual\s+evaluation\b|^this\s+is\s+the\s+standard\b/i;
+  const parts=text.split(/(?<=[.!?])\s+(?=[A-Z(“"])/);
+  const kept=parts.filter(function(x){return !meta.test(x);});
+  return kept.join(' ').trim();
+}
 function v5102FinalTextPass(serialized){
   const text=String(serialized||'');
   if(!/AIV_RESULT_CONTRACT:/.test(text))return text;
   try{
     return v3002RewriteSerializedContracts(text,function(c){
+      ['why','explanation','evidence','summary'].forEach(function(k){if(typeof c[k]==='string'&&c[k])c[k]=v5102StripMetaNotes(c[k]);});
+      {const q=c.submittedInput||c.originalSubmittedInput||c.claim||c.normalizedInput||'';const safe=v5102HowToSafety(q);
+       if(safe&&typeof c.answer==='string'&&c.answer&&!/visual-howto/i.test(String(c.route||''))&&!/\b(?:breaker|power\s+off|turn\s+off\s+(?:the\s+)?power|smell\s+gas|parking\s+brake|level\s+ground)\b/i.test(c.answer))c.answer=safe+' '+c.answer;}
       ['answer','why','explanation','summary','evidence','supportingInformation','additionalInformation'].forEach(function(k){
         if(typeof c[k]==='string')c[k]=v5102ScripturesWording(v5102StripInlineCitations(c[k]));
       });
