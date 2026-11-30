@@ -51028,6 +51028,8 @@ function v3700FinalizePublicBody(raw,body){
     }
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
+  parsed.entries.forEach(function(entry){v5102ScriptureLed(entry.contract);v5102ScriptureLocationFact(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -52891,6 +52893,7 @@ function v5102PluralVerb(w){
 function v5102ScripturesWording(t){
   let s=String(t||'');
   if(!/\b(?:bible|biblical|kjv|king\s+james)\b/i.test(s))return s;
+  s=s.replace(/\b(?:Bible|KJV)\s+(editions|translations|versions|copies)\b/gi,function(m,n){return n.toLowerCase()+' of the Scriptures';});
   s=s.replace(/\b(The|the)\s+the\s+(biblical\s+text|Scriptures)\b/g,'$1 $2').replace(/\bBiblical\s+Scriptures\b/g,'Scriptures').replace(/\b(a|an)\s+the\s+biblical\s+text\b/gi,function(m,a){return (a[0]==='A'?'A':'a')+' Scripture';})
      .replace(/\bbiblical\s+passages\b/gi,'Scripture passages')
      .replace(/\b(?:the\s+)?King\s+James\s+(?:Version|Bible)\b/gi,'the Scriptures')
@@ -52907,6 +52910,77 @@ function v5102ScripturesWording(t){
      .replace(/\bBible\b/g,'Scriptures')
      .replace(/\b[Bb]iblical(ly)?\b/g,function(m,ly){return (m[0]==='B'?'S':'s')+'criptural'+(ly||'');});
   return s;
+}
+// BE_AIV_v5102 (Cary, Nov 30, required for R1): faith and moral answers show the Scriptures as written and nothing of
+// ours. No Yes/No verdict, no explanation, no advice, no notes on what a verse means. Our only words are a label.
+// Scope: moral / spiritual-guidance / Scripture-topic routes only. Factual questions ABOUT the Scriptures (is a saying
+// in the Scriptures, who wrote a book) keep their factual answer.
+function v5102IsScriptureLedContract(c){
+  const route=String(c.route||''),cls=String(c.classification||'');
+  return /faith-moral|biblical-moral|spiritual_guidance|bible-topic/i.test(route)||/\bMORAL\b|SPIRITUAL GUIDANCE/i.test(cls);
+}
+function v5102ScriptureTopic(q){
+  let s=clean(String(q||'')).replace(/[?.!\s]+$/,'').replace(/[“”"]/g,'');
+  let m=s.match(/^(?:what|how)\s+(?:does|do)\s+(?:the\s+)?(?:holy\s+)?(?:bible|scriptures?|god(?:'s|’s)?\s*word|god)\s+(?:say|teach|speak)\s+(?:about|on|regarding)\s+(.+)$/i)
+    ||s.match(/^is\s+it\s+(?:wrong|a\s+sin|sinful|ok|okay|acceptable|right|evil)\s+to\s+(.+)$/i)
+    ||s.match(/^is\s+(.+?)\s+(?:a\s+sin|wrong|sinful|evil)$/i)
+    ||s.match(/^(?:scriptures?|verses?|bible\s+verses?)\s+(?:about|on)\s+(.+)$/i);
+  if(!m)return '';
+  const t=m[1].trim().replace(/^(?:a|an|the)\s+/i,'');
+  const maxWords=/^is\s+it\s/i.test(s)?1:3;
+  if(!t||t.split(/\s+/).length>maxWords||/\b(?:my|me|i|someone|somebody|you|your)\b/i.test(t))return '';
+  let topic=t.toLowerCase();
+  // "Is it wrong to steal?" -> "stealing" (verbs read naturally as -ing words after "about").
+  if(maxWords===1&&!/ing$/.test(topic)){
+    if(/ie$/.test(topic))topic=topic.slice(0,-2)+'ying';
+    else if(/[^e]e$/.test(topic))topic=topic.slice(0,-1)+'ing';
+    else if(/^[^aeiou]*[aeiou][^aeiouwxy]$/.test(topic))topic=topic+topic.slice(-1)+'ing';
+    else topic=topic+'ing';
+  }
+  return topic;
+}
+// Keep only the reference and the verse text: drop our notes ("— (note)"), "(KJV)" tags and empty brackets.
+function v5102VerseOnly(x){
+  return String(x||'')
+    .replace(/\s*\((?:KJV|King James(?: Version)?)?\)\s*/gi,' ')
+    .replace(/\s+[—–-]\s*\((?:[^()]|\([^()]*\))*\)\s*\.?\s*$/,'')
+    .replace(/\s{2,}/g,' ').trim();
+}
+// "Is X in the Scriptures?" answers keep only the factual statement; the added theme/commentary is removed.
+function v5102ScriptureLocationFact(c){
+  if(!c||typeof c!=='object'||!/faith\/kjv-v2826/i.test(String(c.route||'')))return c;
+  const a=clean(String(c.answer||''));
+  const first=a.split(/;\s*|\.\s+(?=[A-Z])/)[0].replace(/[.\s]+$/,'');
+  if(first&&/\bScriptures?\b/i.test(first)){c.answer=first+'.';c.why='';c.explanation='';c.summary='';c.evidence='';c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;}
+  return c;
+}
+function v5102ScriptureLed(c){
+  if(!c||typeof c!=='object'||!v5102IsScriptureLedContract(c))return c;
+  const support=String(c.supportingInformation||'');
+  const body=support.replace(/^[\s\S]*?Supporting Scriptures(?:\s+to\s+Consider\s+and\s+Share)?\s*:\s*/i,'');
+  const parts=/Supporting Scriptures/i.test(support)?body.split(/\s+\|\s+/):[];
+  const verses=[],defs=[];
+  let inDefs=false;
+  parts.forEach(function(p){
+    const x=clean(p);if(!x)return;
+    if(/^Definitions?\s*:/i.test(x))inDefs=true;
+    if(inDefs){defs.push(x);return;}
+    if(/^(?:[1-3]\s?)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*\s+\d+:\d+(?:[-–]\d+(?::\d+)?)?\s*[—–-]\s*\S/.test(x))verses.push(v5102VerseOnly(x));
+  });
+  const topic=v5102ScriptureTopic(c.submittedInput||c.originalSubmittedInput||c.claim||'');
+  if(verses.length){
+    const label=topic?'What Scriptures say about '+topic+':':'Scriptures related to your question:';
+    c.answer=label+'\n\n'+verses.join('\n\n');
+    c.supportingInformation=''; // word definitions are our wording, so they are not shown (Cary: no interpretation)
+  }else{
+    c.answer='No Scriptures were found that speak directly to this question.';
+    c.supportingInformation='';
+  }
+  c.summary='';c.why='';c.explanation='';c.evidence='';c.additionalInformation='';
+  c.answerList=[];c.bullets=[];
+  c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES'});
+  return c;
 }
 function v5102FinalTextPass(serialized){
   const text=String(serialized||'');
