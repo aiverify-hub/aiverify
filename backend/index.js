@@ -14271,6 +14271,7 @@ function v2670RemoveUserFacingBibleVersion(value){
     .replace(/\bKJV\b/gi,'Scripture');
 }
 function v2670ExactMoralOutput(input){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   if(typeof v3046LegacyMoralRouteBlocked==='function'&&v3046LegacyMoralRouteBlocked(input))return '';
   const raw=clean(input);
   const s=raw.toLowerCase().replace(/[?!.]+$/,'').trim();
@@ -14327,6 +14328,7 @@ function v2671MoralContract(input,opts){
   });
 }
 function v2671MoralPolarityOutput(input){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   if(typeof v3046LegacyMoralRouteBlocked==='function'&&v3046LegacyMoralRouteBlocked(input))return '';
   const raw=clean(input);
   const s=raw.toLowerCase().replace(/[?!.]+$/,'').trim();
@@ -14583,6 +14585,7 @@ function v2672MoralContract(input,rule){
   });
 }
 function v2672MoralGuidanceOutput(input){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   if(typeof v3046LegacyMoralRouteBlocked==='function'&&v3046LegacyMoralRouteBlocked(input))return '';
   const raw=clean(input);
   if(!raw || !(/\?$/.test(raw) || /^(?:is|are|can|could|should|would|do|does|did|may|must|how|which|who|what|when|where|why)\b/i.test(raw))) return '';
@@ -25485,6 +25488,7 @@ function v3617CompassionateLendingIntent(raw){
   return !!(decision&&relation&&help&&need);
 }
 function v3617CompassionateLendingMoralResponse(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   if(!v3617CompassionateLendingIntent(raw))return '';
   return v2672MoralContract(raw,{
     id:'compassionate-lending-v3617',
@@ -32856,6 +32860,7 @@ function v3043ForgivenessTrustConflictIntent(raw){
   return forgiveness&&restoredTrust&&qualifier&&moralAsk;
 }
 function v3043QualifiedMoralConflictResponse(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   const s=v2856Normalized(raw);
   if(v3043ConfidentialHarmConflictIntent(raw)){
     const disclosure=/\b(?:share|tell|reveal|disclose|report|warn|notify|speak up)\b/.test(s);
@@ -32911,6 +32916,7 @@ function v3040DebtMercyIntent(raw){
   return normative&&release&&debt&&genuineHardship;
 }
 function v3040MoralRoleAndMercyResponse(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   const s=v2856Normalized(raw);
   if(v3285BorrowerReleasedDebtIntent(raw)){
     return v2943QualifiedMoralContract(raw,{
@@ -33852,6 +33858,7 @@ function v5102RulePatternCovered(rule,queryTokens){
   });
 }
 function v3545SemanticVettedMoralResponse(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   const normalized=v2672NormalizeQuestion(raw);
   // Keep exact vetted rules first, but they are selected from the common rule bank rather than
   // from any new failure-specific handler.
@@ -33872,6 +33879,7 @@ function v3545PrimaryMoralAction(raw){
   return action;
 }
 function v3545ClearAdversePrincipleResponse(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   const input=clean(raw),s=v2856Normalized(raw),frame=v3044MoralQuestionFrame(raw);
   if(!input||!s||!v3044MoralQuestionIntent(raw)||!['WRONGNESS','PERMISSION'].includes(frame))return '';
   const action=v3545PrimaryMoralAction(raw);
@@ -34033,6 +34041,7 @@ const FAITH_COMMUNITY_MORAL_ROUTING_STARTUP_V3616=Object.freeze({
 if(!Object.keys(FAITH_COMMUNITY_MORAL_ROUTING_STARTUP_V3616).every(function(k){return FAITH_COMMUNITY_MORAL_ROUTING_STARTUP_V3616[k]===true;}))throw new Error('FAITH_COMMUNITY_MORAL_ROUTING_V3616 startup validation failed');
 
 function v3545SharedMoralFallback(raw){
+  if(globalThis.__aivServingV5102)return ''; // BE_AIV_v5102 (Fred's stored-rule audit, Dec 1): stored moral answers retired for visitors; the AI answers. Startup self-tests still see them.
   const v3616FaithCoercion=v3616FaithCoercionMoralResponse(raw);
   if(v3616FaithCoercion)return v3616FaithCoercion;
   const v3562ReligiousImage=v3562ReligiousImageMoralResponse(raw);
