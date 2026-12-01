@@ -20,7 +20,9 @@ STILL OPEN (no need to report again unless worse)
 
 PLEASE
 1. Recheck the "FIXED" items above.
-2. Run the 100 questions below once (they are new to you). Same rules as set 2.
+2. Preferred (Cary): write 100 questions of your own that everyday users would ask (facts, health, scams, how-to,
+   government forms, faith/moral, life advice), without looking at Claude's lists. Run those once. If you have time,
+   also run the 100 below. Same rules as set 2.
 3. Report errors per 100 so we can track the rate. Cary's goal: 1-2% or less, two rounds in a row.
 
 RECHECK QUESTIONS
