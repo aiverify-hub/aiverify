@@ -2991,6 +2991,7 @@ function v5102ClaudeTextBody(payload){
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
   // advice were dropped in some answers).
+  sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No; say what it depends on.');
   sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
@@ -26351,6 +26352,7 @@ function v2776FreeSourceAnswerAcceptable(raw,evaluation){
   // BE_AIV_v5102 (Fred, Dec 1): "Which country surrounds Vatican City?" was answered with an unrelated Wikipedia sentence
   // about telephone numbering. A sentence answer must share at least one content word with the question (besides the
   // named subject); otherwise the free source is not used and the normal answer path runs.
+  if(/\b(?:symptoms?|signs?|warning\s+signs|treat|treatment|dose|dosage|side\s+effects?|emergency|first\s+aid)\b/i.test(raw))return false; // Bob: stroke signs became a definition of FAST
   if(answer.split(/\s+/).length>6){
     const stop=/^(?:which|what|whom|whose|where|when|does|have|that|this|there|their|about|into|from|with|many|much|long|tall|than|they|your|were|been|being|would|could|should)$/i;
     const subject=new Set((raw.match(/\b[A-Z][a-z]+\b/g)||[]).slice(1).map(function(w){return w.toLowerCase();}));
@@ -53331,6 +53333,12 @@ function v5102WetPhoneRiceSource(c,raw){
 // "Should I refinance my mortgage?" showed "No." and then "It depends." A bare Yes/No that the answer itself says
 // depends on circumstances is replaced by "It depends."
 function v5102DependsNotVerdict(c,raw){
+  if(c&&typeof c==='object'&&/\b(?:is|could)\s+(?:this|it|that)\s+(?:a\s+)?scam\b|\bis\s+(?:this|it)\s+(?:real|legit|legitimate)\b/i.test(String(raw||''))&&/^\s*no\b/i.test(String(c.answer||''))&&/\bscam\b/i.test(String(raw||''))){
+    const why=clean(String(c.why||c.explanation||''));
+    if(/\b(?:do not|don't|never)\s+(?:pay|send|give|share|click|call)|\bscam(?:mer)?s?\b|\bimpersonat/i.test(why)){
+      c.answer='Yes, this is very likely a scam. Do not pay; contact the company at a number you look up yourself.';c.summary='';
+      c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScamPolarity:'YES'});return c;}
+  }
   if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
   const list=Array.isArray(c.answerList)?c.answerList:[];
   // Either/or questions ("Is a tomato a fruit or a vegetable?") are never answered Yes/No: show the options instead.
