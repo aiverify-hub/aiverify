@@ -24558,7 +24558,9 @@ function v2781RecoverCompleteRoleEntity(raw,obj){
   // because the explanation said "He was succeeded by David").
   if(ranked.length&&obj&&typeof obj==='object'){
     const own=clean(String(obj.answer||'')).replace(/[.!]+$/,'');
-    const ownOk=own&&own.split(/\s+/).length<=8&&v2781RoleEntityStructurallyAcceptable(raw,own,support);
+    // A short name from the AI ("Saul") is kept even when the structural check wants a longer phrase.
+    const ownName=own&&own.split(/\s+/).length<=6&&/^[A-Z0-9]/.test(own)&&!/\b(?:is|are|was|were|has|have|had|rests|refers|means|depends)\b/i.test(own);
+    const ownOk=ownName||(own&&own.split(/\s+/).length<=8&&v2781RoleEntityStructurallyAcceptable(raw,own,support));
     if(ownOk&&ranked[0].value.toLowerCase().indexOf(own.toLowerCase())<0&&own.toLowerCase().indexOf(ranked[0].value.toLowerCase())<0)return own;
   }
   return ranked.length?ranked[0].value:'';
