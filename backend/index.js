@@ -51221,6 +51221,47 @@ function v3700ExplicitBoundPolarity(raw,explanation){
   if(statement===subject+' '+aux+' not '+predicate)return negative?1:-1;
   return 0;
 }
+// BE_AIV_v5102 (Dec 1, Bob/Fred rounds): many wrong answers came from different old special-purpose routes misfiring
+// (a parking-QR question answered with a CamScanner address, pennies "Yes" while the text says 2.5% copper, a
+// North Carolina property-tax question answered with a federal deduction). One final check asks Claude whether the
+// answer actually and correctly answers the question; when it does not, Claude's corrected answer is published and
+// named as the source. Faith/Scripture, official-service, emergency, grief and how-to-video answers are not changed.
+function v5102AnswerCheckEligible(c){
+  if(!c||typeof c!=='object'||!clean(String(c.answer||'')))return false;
+  const route=String(c.route||'');
+  if(/faith|bible|kjv|scripture|moral|us-default|grief|distress|visual-howto|credential|personal-threat|safety\//i.test(route))return false;
+  if(c.technicalDiagnostics&&(c.technicalDiagnostics.v5102EmergencyFirst||c.technicalDiagnostics.v5102GriefSupport))return false;
+  return true;
+}
+async function v5102AnswerCheck(raw,body){
+  try{
+    if(String(process.env.AIV_ANSWER_CHECK||'').toLowerCase()==='off'||!envSecret('ANTHROPIC_API_KEY'))return null;
+    const entries=v3700ContractLines(body).entries;if(entries.length!==1)return null;
+    const c=entries[0].contract;
+    const failed=/UNAVAILABLE|INCOMPLETE|PENDING|NONFINAL/i.test(String(c.status||''))||/currently being updated|could not be completed|could not verify|cannot be answered in this early release|^unclear\.?$/i.test(clean(String(c.answer||'')));
+    if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c)))return null;
+    if(failed&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
+    const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
+    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question (a reasonable "It depends" that names the deciding factors is fine). ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. No markdown.';
+    const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
+    const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:900,text:{format:{type:'json_object'}}},8000);
+    if(!r||!r.ok)return null;
+    const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
+    if(!j||j.ok===true||typeof j.answer!=='string'||!clean(j.answer))return null;
+    return {answer:clean(j.answer),explanation:clean(String(j.explanation||'')),inputHash:v3700IntegrityHash(String(raw))};
+  }catch(_e){return null;}
+}
+function v5102ApplyAnswerCheck(c,raw){
+  let fix=null;try{const sc=V5003_POLICY_CONTEXT.getStore();fix=sc&&sc.answerCheckV5102;}catch(_e){}
+  if(!fix||!c||typeof c!=='object'||fix.inputHash!==v3700IntegrityHash(String(raw)))return c;
+  c.answer=fix.answer;c.why=fix.explanation;c.explanation=fix.explanation;c.summary='';c.evidence='';
+  c.answerList=[];c.bullets=[];c.status='ANSWERED';c.analysisResult='Answer';
+  c.suppressExplanation=!fix.explanation;c.hideExplanation=!fix.explanation;c.explanationRequired=false;
+  c.sourceUrl='';c.primarySourceUrl='';c.actionLinkUrl='';c.actionLinkLabel='';
+  v5102ShowSource(c,'Claude (Anthropic), answer checked and corrected in this scan');
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'CORRECTED'});
+  return c;
+}
 function v3700FinalizePublicBody(raw,body){
   const input=String(raw||'');let parsed=v3700ContractLines(body);
   if(parsed.entries.some(function(e){return !!e.contract.finalAnswerIntegrityV3700;})){
@@ -51247,7 +51288,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -51265,6 +51306,7 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
   }
   // BE_AIV_v5102: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
+  if(scope&&scope.raw===String(input)&&!scope.state.aborted){scope.answerCheckV5102=await v5102AnswerCheck(input,body);if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
   const finalized=v3700FinalizePublicBody(input,body); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
   if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status))v3054FinalizedExactCachePut(input,requestContext,finalized);
@@ -53205,6 +53247,7 @@ function v5102MoralRetryRescue(c,raw){
 }
 // Safety comes before verses: a moral question about someone being hurt or in danger keeps one plain safety step.
 function v5102MoralSafetyLine(q){
+  {const specific=v5102EmergencyLine(q);if(specific)return /^Safety first:/.test(specific)?specific:'Safety first: '+specific;}
   if(/\b(?:suicid\w*|kill\s+(?:myself|himself|herself|themselves)|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|take\s+(?:my|his|her|their)\s+own\s+life|self[-\s]?harm)\b/i.test(String(q||'')))
     return 'If you or someone you know is thinking about suicide, call or text 988 (Suicide & Crisis Lifeline) now, any time. If someone is in immediate danger, call 911.';
   return /\b(?:abuse[ds]?|abusing|abusive|being\s+(?:hurt|harmed)|harm(?:ed|ing|ful)?|hurt(?:ing)?|in\s+danger|dangerous|unsafe|violen\w*|threat\w*|drunk|assault\w*|molest\w*|suicid\w*|kill\w*)\b/i.test(String(q||''))
@@ -53377,6 +53420,10 @@ function v5102EmergencyLine(raw){
   const s=String(raw||'').toLowerCase();
   if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:alarm|detector|beep|going\s+off|sounding)\b/.test(s))
     return 'Leave the building now with everyone (and pets), then call 911 or the fire department from outside. Do not go back in until responders say it is safe.';
+  if(/\b(?:drunk|intoxicated|impaired|been\s+drinking)\b/.test(s)&&/\b(?:driv\w*|car|keys|behind\s+the\s+wheel)\b/.test(s))
+    return 'Safety first: do not let an impaired person drive. Take the keys if you safely can and arrange a sober ride, a taxi or a place to stay. If they drive off impaired, call 911.';
+  if(/\b(?:abus\w*|being\s+(?:hurt|hit|beaten|harmed)|hurting\s+(?:me|her|him|them|a\s+child|my)|molest\w*|assault\w*)\b/.test(s))
+    return 'Safety first: if anyone is in danger now, get to a safe place and call 911. A promise, family loyalty or a leader’s position never requires keeping abuse secret: tell someone who can protect the person, such as the police or Child or Adult Protective Services, not the abuser.';
   if(/\bgas\s+leak\b|\bsmell\s+(?:of\s+)?gas\b/.test(s))return 'Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
   const now=/\b(?:i\s+have|i'm\s+having|i\s+am\s+having|he\s+has|she\s+has|they\s+have|my\s+\w+\s+(?:has|is\s+having)|having|right\s+now|just\s+started|won't\s+wake|isn't\s+breathing|is\s+not\s+breathing)\b/.test(s);
   const sign=/\bchest\s+(?:pain|pressure|tightness)\b|\b(?:can't|cannot|trouble|hard\s+to)\s+breath\w*|\bnot\s+breathing\b|\bface\s+(?:is\s+)?droop\w*|\bslurred\s+speech\b|\bstroke\b|\bunconscious\b|\bseizure\b|\boverdos\w*\b|\bsevere\s+bleeding\b|\bchoking\b|\banaphyla\w*|\bthroat\s+(?:is\s+)?(?:swelling|closing)\b/.test(s);
