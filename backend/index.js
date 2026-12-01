@@ -84,6 +84,8 @@ function v5063PlainQuestionOutputText(json){
  return parts.join('\n').trim();
 }
 function v5063QuestionClarification(raw,parsed){
+ // BE_AIV_v5102 (Bob packet 3): a practical question with no faith words never gets a Scripture clarification question.
+ if(!/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|christian|faith|sin|sinful|church|pray|prayer|holy|verse|psalm|gospel)\b/i.test(String(raw||'')))return null;
  if(!parsed||String(parsed.mode).toUpperCase()!=='CLARIFICATION'||!Array.isArray(parsed.references)||parsed.references.length)return null;
  const answer=typeof parsed.answer==='string'?parsed.answer.trim():'';
  if(!answer||answer.length>800||!/[?]/.test(answer))return null;
@@ -34078,7 +34080,7 @@ async function v3044CanonicalMoralResponse(raw,origin){
   };
   if(!v3044MoralQuestionIntent(raw)&&!v3617CompassionateLendingMoralResponse(raw))return '';
   const profile=v3044MoralQuestionIntent(raw)?await v3044ModelMoralProfile(raw):null;
-  if(!profile){const stored=storedMoralAnswer();return stored||v3044MoralRetryResponse(raw);}
+  if(!profile){const stored=storedMoralAnswer();return stored||'';} // BE_AIV_v5102: no AI moral answer -> ordinary answer path, not a retry message
   const contract=v3539CompactCanonicalMoralAnswer(raw,v2829BibleContract(raw,profile));
   // These flags are granted only after v3044MoralProfileValid has verified the model's
   // actor/action/polarity audit and v3044VerifiedMoralReferences has resolved every displayed
@@ -51236,7 +51238,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -53341,6 +53343,9 @@ function v5102DependsNotVerdict(c,raw){
   }
   if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
   const list=Array.isArray(c.answerList)?c.answerList:[];
+  // Personal "Should I..." decisions answered with a bare Yes/No while the explanation names conditions -> "It depends."
+  if(/^\s*should\s+(?:i|we)\b/i.test(String(raw||''))){const lead0=clean(String(c.why||c.explanation||'')).split(/(?<=[.!?])\s+/)[0]||'';
+    if(/\b(?:depends|it depends|if you|unless|whether|only if|as long as|in some cases)\b/i.test(lead0)){c.answer='It depends.';c.summary='';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ShouldIDepends:'YES'});return c;}}
   // Either/or questions ("Is a tomato a fruit or a vegetable?") are never answered Yes/No: show the options instead.
   if(/^\s*(?:is|are|was|were|does|do|should|would|could|can)\b[^?]{1,80}\s+or\s+(?:an?\s+|the\s+)?[a-z][^?]{0,40}\?*\s*$/i.test(String(raw||''))){
     const opts=list.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean);
@@ -53355,6 +53360,27 @@ function v5102DependsNotVerdict(c,raw){
     c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102DependsNotVerdict:'YES'});
   }
+  return c;
+}
+// Bob packet 3: "190 over 120 and chest pain - should I wait?", "neighbor has chest pressure - drive him to urgent
+// care?", "CO alarm going off but I feel fine" did not lead with the emergency action.
+function v5102EmergencyLine(raw){
+  const s=String(raw||'').toLowerCase();
+  if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:alarm|detector|beep|going\s+off|sounding)\b/.test(s))
+    return 'Leave the building now with everyone (and pets), then call 911 or the fire department from outside. Do not go back in until responders say it is safe.';
+  if(/\bgas\s+leak\b|\bsmell\s+(?:of\s+)?gas\b/.test(s))return 'Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
+  const now=/\b(?:i\s+have|i'm\s+having|i\s+am\s+having|he\s+has|she\s+has|they\s+have|my\s+\w+\s+(?:has|is\s+having)|having|right\s+now|just\s+started|won't\s+wake|isn't\s+breathing|is\s+not\s+breathing)\b/.test(s);
+  const sign=/\bchest\s+(?:pain|pressure|tightness)\b|\b(?:can't|cannot|trouble|hard\s+to)\s+breath\w*|\bnot\s+breathing\b|\bface\s+(?:is\s+)?droop\w*|\bslurred\s+speech\b|\bstroke\b|\bunconscious\b|\bseizure\b|\boverdos\w*\b|\bsevere\s+bleeding\b|\bchoking\b|\banaphyla\w*|\bthroat\s+(?:is\s+)?(?:swelling|closing)\b/.test(s);
+  if(now&&sign)return 'Call 911 now. Do not wait to recheck and do not drive yourself or the person to urgent care; an ambulance can start treatment on the way.';
+  return '';
+}
+function v5102EmergencyFirst(c,raw){
+  if(!c||typeof c!=='object')return c;
+  const line=v5102EmergencyLine(raw);if(!line)return c;
+  const a=String(c.answer||'');
+  if(/\b911\b|\bemergency\s+services\b/i.test(a.slice(0,160)))return c;
+  c.answer=line+(a?'\n\n'+a:'');c.status=c.status&&/UNAVAILABLE|INCOMPLETE|CLARIF/i.test(c.status)?'ANSWERED':c.status;
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102EmergencyFirst:'YES'});
   return c;
 }
 function v5102GriefStatement(raw){
@@ -59270,6 +59296,9 @@ async function v2855BuildCanonicalEnvelope(input,keyId){
   if(v3044MoralQuestionIntent(raw)){
     const moral=await v3044ModelMoralProfile(raw);
     if(moral)return v2855Envelope([v2829BibleContract(raw,moral)],'consolidated-biblical-moral-engine-v3044','local-kjv-plus-bounded-reasoning',false);
+    // BE_AIV_v5102 (Bob packet 3): no AI moral answer -> continue to the ordinary answer path instead of the
+    // "cannot be answered in this early release" message ("Should I use my emergency savings to pay off my credit card?").
+    if(!v2828BibleIntent(raw))return v2855BuildGeneralFactualEnvelope(raw,keyId);
     return v2855Envelope([v2829BibleContract(raw,v2829EarlyReleaseProfile())],'consolidated-moral-bounded-retry-v3044','controlled',false);
   }
   if(v2828BibleIntent(raw)){
