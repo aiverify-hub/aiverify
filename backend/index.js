@@ -51031,7 +51031,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -53076,6 +53076,19 @@ function v5102ScriptureWordUse(c,raw){
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureWordUse:req.word});
   return c;
 }
+// "Can dogs eat grapes?" answered "Yes" while its own explanation said grapes are toxic to dogs (50-question check,
+// Nov 30). A bare "Yes" to "can/should [a pet or person] eat/drink X" whose explanation says X is toxic or dangerous
+// becomes "No".
+function v5102ToxicYesPolarity(c,raw){
+  if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*yes[.!]?\s*$/i.test(String(c.answer||'')))return c;
+  if(!/^\s*(?:can|should|may|is\s+it\s+(?:ok|okay|safe)\s+(?:for|to))\b[^?]{0,60}\b(?:eat|eats|drink|drinks|have|swallow|feed)\b/i.test(String(raw||'')))return c;
+  const why=clean(String(c.why||c.explanation||''));
+  if(!/\b(?:toxic|poison\w*|deadly|fatal|kidney failure|liver failure|can kill|should not|shouldn't|never (?:give|feed|eat)|do not (?:give|feed|eat)|avoid)\b/i.test(why))return c;
+  if(/\b(?:not toxic|non-?toxic|isn't toxic|is not toxic|no need to avoid)\b/i.test(why))return c;
+  c.answer='No';c.summary='No';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ToxicYesPolarity:'YES'});
+  return c;
+}
 // Wet phone in rice (Rice ad): the answer had no source. Apple's own support page says not to put an iPhone in a bag
 // of rice and says how to dry it (checked Nov 30, 2026).
 function v5102WetPhoneRiceSource(c,raw){
@@ -53118,7 +53131,7 @@ function v5102GriefSupport(c,raw){
   const rows=['Psalms 34:18','Matthew 5:4','Psalms 147:3'].map(function(r){const x=v5021ReviewLocalPassage(r);return x&&!x.error?{reference:x.reference||r,text:x.text}:null;}).filter(Boolean);
   c.route='faith-practical/grief-statement/v5102';c.classification='PRACTICAL LIFE / BIBLICAL GUIDANCE';
   c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
-  c.answer='I am so sorry for your loss. Crying often after a death is a normal part of grief.';
+  c.answer='I am so sorry for your loss.'+(/\b(?:cry|crying|cried|tears|sob\w*)\b/i.test(String(raw||''))?' Crying often after a death is a normal part of grief.':' Feeling lost or unsure what to do after a death is a normal part of grief.');
   c.answerList=['Be gentle with yourself. Grief comes in waves and has no set timetable.','Keep simple anchors each day: sleep, meals, and a short walk.','Stay close to people who care about you: family, a trusted friend, pastor, church member, or a grief-support group.','If grief keeps you from eating, sleeping, or getting through the day for weeks, talk with your doctor or a counselor.'];
   c.bullets=c.answerList.slice();c.why='';c.explanation='';c.summary='';c.evidence='';c.confidence='';
   c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
@@ -53172,7 +53185,11 @@ function v5102HowToVideoEligible(raw,c){
   if(clean(c.sourceUrl||'')||clean(c.actionLinkUrl||''))return false;
   if(/REFUS|SAFETY|NOT ANALYZED|UNAVAILABLE|FAILED|CLARIF/i.test(clean(c.status||'')))return false;
   const tag=[c.route,c.classification,c.outputBasket].join(' ');
-  if(/faith|moral|scripture|biblical|official|service|form|legal|medical|health|tax|nonfinal|retry/i.test(tag))return false;
+  if(/faith|moral|scripture|biblical|official|service|form|legal|medical|health|tax|nonfinal|retry|relief/i.test(tag))return false;
+  // Government paperwork and personal or emotional questions are not hands-on jobs: no YouTube search button
+  // (50-question check, Nov 30: SNAP, voter registration, Real ID, loneliness and talking to a teenager got one).
+  if(/\b(?:apply|application|register|registration|benefits?|snap|food stamps|medicaid|medicare|social security|ssi|unemployment|license|licence|real\s*id|passport|visa|vote|voter|ballot|irs|tax(?:es)?|w-?2|1099|birth certificate|marriage certificate|court|jury|dmv|title|permit|post office|usps|address)\b/i.test(String(raw||'')))return false;
+  if(/\b(?:feel|feeling|lonely|loneliness|sad|depress\w*|anxious|anxiety|grief|griev\w*|cope|forgive|talk to|talk with|tell my|convince|relationship|marriage|my (?:son|daughter|teen\w*|kids?|child|wife|husband|mom|mother|dad|father|parents?|friend|boss))\b/i.test(String(raw||'')))return false;
   return !!clean(c.answer||'');
 }
 // Our internal classification notes ("a stable how-to question...", "not a factual claim requiring verification")
