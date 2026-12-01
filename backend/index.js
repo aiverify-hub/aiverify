@@ -15729,7 +15729,9 @@ function v2682PatchContractObject(contract,input){
     c.answer='Needs more evidence'; c.analysisResult='Needs more evidence'; c.status='NEEDS MORE EVIDENCE'; c.outputBasket=OUTPUT_FORMAT_BASKETS.DATA_UNAVAILABLE;
   }
   const currentAnswer=clean(c.answer);
-  if(/^Depends(?:\b|\s*[—-])|^See Additional Information$/i.test(currentAnswer) || !currentAnswer){
+  // BE_AIV_v5102 (Dec 1): a "Depends" answer is a real answer ("Is a tomato a fruit or a vegetable?" became "Yes",
+  // batteries in curbside recycling became "Yes"); the keyword guess only fills an empty answer.
+  if(/^See Additional Information$/i.test(currentAnswer) || !currentAnswer){
     const polarity=v2682PolarityFromEvidence(c,raw);
     if(polarity){c.answer=polarity;c.analysisResult='Answer';c.status='ANSWERED';c.outputBasket=OUTPUT_FORMAT_BASKETS.YES_NO;}
   }
@@ -24280,6 +24282,11 @@ function v2780ApplyPolarityValidation(contract,input){
   // The sensory rules (odorless, invisible, inaudible) are certain and still correct an explicit answer.
   const raw0=clean(input),support0=clean([c.why,c.explanation,c.evidence,c.summary,c.supportingInformation].join(' '));
   const sensoryRule=/^can\b/i.test(raw0)&&((/\b(?:smell|smelled|smelt)\b/i.test(raw0)&&/\b(?:odorless|odourless|has no smell)\b/i.test(support0))||(/\b(?:see|seen)\b/i.test(raw0)&&/\b(?:invisible|cannot be seen)\b/i.test(support0))||(/\b(?:hear|heard)\b/i.test(raw0)&&/\b(?:inaudible|cannot be heard)\b/i.test(support0)));
+  // Any written answer counts as explicit ("Depends:", "Botanically a fruit..."); the guess only fills an empty answer.
+  if(wanted&&!current&&clean(String(c.answer||''))&&!sensoryRule){
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{polarityValidation:'EXPLICIT_ANSWER_KEPT',polarityExpected:expected});
+    return c;
+  }
   if(wanted&&current&&current!==wanted&&!sensoryRule){
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{polarityValidation:'EXPLICIT_ANSWER_KEPT',polarityExpected:expected});
     return c;
@@ -26445,6 +26452,8 @@ async function v2760SinglePassStableEvaluation(raw){
     creativeWorkCreator?'For a creator-attribution question about an unqualified work title, resolve the conventional and most widely recognized work normally meant by that bare title. Do not select a lesser-known different work merely because it has the same title. If attribution of the conventional work is genuinely disputed, put the conventional attribution in answer and state the dispute briefly in explanation.':'',
     broadList?'This asks for multiple entities. Return a concise comma-separated answer or answerList containing the requested entities. If an exhaustive list depends on definitions or cannot be guaranteed, say so briefly in explanation but still give the best established list or clearly labeled examples.':'',
     'For why/how questions, answer should directly state the cause or mechanism in one concise sentence.',
+    'For a personal decision (Should I..., Is it okay for me to..., Is it a good idea for me to...), do not answer with only Yes or No: start with It depends and name the two or three deciding factors, unless safety or the law makes one answer clear.',
+    'For an either/or question (Is X an A or a B?), answer with the option(s), never Yes or No.',
     'When the user asks how a statistic, metric, score, ratio, or measurement is determined, explain the actual calculation or rule in plain language first. Prefer concrete arithmetic or step wording (what is added, subtracted, divided, counted, or compared) over naming an abstract concept such as “point differential” without showing how it is obtained.',
     'If an uncommon technical term is necessary, define it immediately in ordinary words.',
     'Explanation must add only useful supporting facts and must not repeat or rephrase answer. Leave explanation empty when no distinct fact is useful. It must never identify a different item/value/name/term as actually correct, proper, more accurate, or more standard than answer.',
@@ -51183,7 +51192,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -53275,9 +53284,16 @@ function v5102WetPhoneRiceSource(c,raw){
 }
 // "Should I refinance my mortgage?" showed "No." and then "It depends." A bare Yes/No that the answer itself says
 // depends on circumstances is replaced by "It depends."
-function v5102DependsNotVerdict(c){
+function v5102DependsNotVerdict(c,raw){
   if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
   const list=Array.isArray(c.answerList)?c.answerList:[];
+  // Either/or questions ("Is a tomato a fruit or a vegetable?") are never answered Yes/No: show the options instead.
+  if(/^\s*(?:is|are|was|were|does|do)\b[^?]{1,80}\s+or\s+(?:an?\s+|the\s+)?[a-z][^?]{0,40}\?*\s*$/i.test(String(raw||''))){
+    const opts=list.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean);
+    const lead=clean(String(c.why||c.explanation||'')).split(/(?<=[.!?])\s+/)[0]||'';
+    const ans=opts.length?opts.slice(0,2).join(' '):lead;
+    if(ans){c.answer=ans;c.answerList=opts.slice(2);c.summary='';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102EitherOr:'YES'});return c;}
+  }
   const first=clean(String(list[0]&&typeof list[0]==='object'?(list[0].text||''):list[0]||''));
   const lead=clean(String(c.why||c.explanation||'')).split(/(?<=[.!?])\s+/)[0]||'';
   if(/^it\s+depends/i.test(first)||/^it\s+depends/i.test(lead)){
@@ -53368,7 +53384,9 @@ function v5102StripMetaNotes(t){
   const text=String(t||'');if(!text)return text;
   const meta=/\b(?:(?:a|an|this\s+is\s+a|this\s+is\s+the)\s+)?(?:stable|general|standard|common)\s+(?:stable\s+)?(?:how-to\s+|everyday\s+|practical\s+)?(?:question|advice|guidance|setup\s+process|method)\b(?:\s+(?:about|for|asking))?|\bnot\s+a\s+(?:factual|verifiable)\s+claim\b|\brather\s+than\s+a\s+verifiable\s+claim\b|\brequir(?:ing|es)\s+verification\b|\bis\s+the\s+term\s+used\s+here\b|\bthe\s+answer\s+(?:gives|covers|explains|provides)\b|\bthe\s+(?:question|user|visitor)\s+(?:asks|asked|is\s+asking|wants|wanted)\b|\bclaim\s+verdict\b|\bfactual\s+identifier\b|\bstable\s+(?:[a-z-]+\s+){0,2}(?:instruction|instructions|question|advice|guidance|evaluation|answer|process)\b|\boutput\s+format\b|\bfactual\s+evaluation\b|^this\s+is\s+the\s+standard\b/i;
   const parts=text.split(/(?<=[.!?])\s+(?=[A-Z(“"])/);
-  const kept=parts.filter(function(x){return !meta.test(x);});
+  // Sentences that describe the answer itself instead of the subject ("The response gives commonly recommended steps...").
+  const selfRef=/^\s*(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)/i;
+  const kept=parts.filter(function(x){return !meta.test(x)&&!selfRef.test(x);});
   return kept.join(' ').trim();
 }
 function v5102FinalTextPass(serialized){
