@@ -436,7 +436,7 @@ function v5031ConcordanceEvidence(parsed,selected){
   const extra=v5021ReviewAddress(evidence.additionalReference);
   if(extra.error||selected.some(r=>{const a=v5021ReviewAddress(r.reference);return !a.error&&a.book===extra.book&&a.chapter===extra.chapter&&a.start<=extra.end&&extra.start<=a.end;}))return null;
   const local=v5021ReviewLocalPassage(evidence.additionalReference);if(local.error)return null;
-  return {additionalReference:local.reference,relevanceBasis:'input_bound_review_judgment',validation:'exact_local_kjv',note:'For more passages on this broad subject, a concordance indexes Bible words and their references.'};
+  return {additionalReference:local.reference,relevanceBasis:'input_bound_review_judgment',validation:'exact_local_kjv',note:'For more passages on this broad subject, a concordance lists each word of the Scriptures and where it appears.'};
 }
 function v5020AuditBiblicalSupport(raw,parsed){
   const errors=[],fail=code=>({decision:null,errors:[{code}],limits:V5021_REVIEW_LIMITS});
@@ -5567,7 +5567,7 @@ function v3536GovernmentImpersonationPaymentScamResponse(value){
   return v2665ContractText(raw,{
     route:'consumer-safety/government-impersonation-payment-scam/v3536',
     classification:'GOVERNMENT IMPERSONATION / PAYMENT SCAM',status:'ANSWERED',
-    answer:'No — do not pay or use the link; a demand for gift cards or similar payment tied to an urgent government threat is a scam warning sign.',
+    answer:'No — do not pay'+(/\b(?:link|url|website|click|https?:)/i.test(raw)?' or use the link':'')+'; a demand for gift cards or similar payment tied to an urgent government threat is a scam warning sign.',
     why:'Government impersonation scammers commonly create urgency or threaten arrest, penalties, or loss of benefits and then demand payment through gift cards, wire transfers, cryptocurrency, or payment apps. Verify any claimed government contact independently through the agency’s official website or published phone number.',
     evidence:'The Federal Trade Commission warns that government impersonators use threats and unusual payment demands; legitimate government agencies do not demand gift-card payment.',
     source:'Federal Trade Commission',sourceBasis:'Federal Trade Commission',
@@ -51031,7 +51031,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -51848,7 +51848,7 @@ function v3850GuestLimit(req,res,kind){
   const key=kind+':'+v2872Crypto.createHmac('sha256',V2875_TESTER_SESSION_SECRET).update(v2872RequestIp(req)).digest('hex');
   let row=V3850_GUEST_LIMITS.get(key);
   if(!row){if(V3850_GUEST_LIMITS.size>=10000){sendJson(res,429,{ok:false,error:'Guest access is busy. Please try later.'});return false;}row={start:now,count:0,active:0};V3850_GUEST_LIMITS.set(key,row);}
-  if(row.count>=(kind==='session'?30:40)||(kind==='scan'&&row.active>=2)){sendJson(res,429,{ok:false,error:'Too many guest requests. Please try later.'},{'Retry-After':'600'});return false;}
+  if(row.count>=(kind==='session'?30:40)||(kind==='scan'&&row.active>=4)){sendJson(res,429,{ok:false,error:'Too many guest requests. Please try later.'},{'Retry-After':'600'});return false;}
   row.count++;if(kind==='scan'){row.active++;let released=false;const release=()=>{if(!released){released=true;row.active--;}};res.once('finish',release);res.once('close',release);}
   return true;
 }
@@ -52894,6 +52894,8 @@ function v5102PluralVerb(w){
 }
 function v5102ScripturesWording(t){
   let s=String(t||'');
+  // The "Bible references:" section label is an internal marker that the publication steps replace; keep it as is.
+  if(/Bible references\s*:/.test(s)){const parts=s.split(/(Bible references\s*:)/);return parts.map(function(x){return /^Bible references\s*:$/.test(x)?x:v5102ScripturesWording(x);}).join('');}
   if(!/\b(?:bible|biblical|kjv|king\s+james)\b/i.test(s))return s;
   s=s.replace(/\b(?:Bible|KJV)\s+(editions|translations|versions|copies)\b/gi,function(m,n){return n.toLowerCase()+' of the Scriptures';});
   s=s.replace(/\b(The|the)\s+the\s+(biblical\s+text|Scriptures)\b/g,'$1 $2').replace(/\bBiblical\s+Scriptures\b/g,'Scriptures').replace(/\b(a|an)\s+the\s+biblical\s+text\b/gi,function(m,a){return (a[0]==='A'?'A':'a')+' Scripture';})
@@ -52976,6 +52978,23 @@ function v5102MoralByReview(c,raw){
   const rv=c.biblicalSupportRelevanceV5016,conns=rv&&Array.isArray(rv.connections)?rv.connections.filter(Boolean):[];
   return !!rv&&rv.status==='helpful'&&conns.length>0&&conns.every(function(x){return x.kind==='moral_question';})&&/Supporting Scriptures/i.test(String(c.supportingInformation||''));
 }
+// "Is it wrong to let a drunk friend drive home?" sometimes ended as "could not be completed, try again" because an
+// unrelated source lookup timed out. When the separate Scripture check found verses for the moral question, the
+// answer is published Scripture-led (with its safety line) instead of the retry message.
+function v5102MoralRetryRescue(c,raw){
+  if(!c||typeof c!=='object'||!/UNAVAILABLE|INCOMPLETE/i.test(String(c.status||''))||c.status==='CLARIFICATION REQUIRED')return c;
+  const q=clean(String(raw||''));
+  if(!/^\s*(?:is\s+it\s+(?:ok|okay|alright|wrong|right|a\s+sin|sinful|acceptable|bad|immoral|evil)\b|is\s+.{1,60}\s+(?:a\s+sin|sinful|wrong|immoral)\s*[?.!]*$|should\s+(?:i|we)\b)/i.test(q))return c;
+  const scope=V5003_POLICY_CONTEXT.getStore(),d=scope&&scope.raw===String(raw)?scope.biblicalSupportV5016:null;
+  if(!d||d.status!=='helpful'||d.directBible||!Array.isArray(d.references)||!d.references.length)return c;
+  if(!(d.connections||[]).every(function(x){return x&&x.kind==='moral_question';}))return c;
+  const rows=d.references.map(function(r){return {reference:r.reference,text:r.text};});
+  c.route='faith-moral/v5102-retry-rescue';c.classification='FAITH / BIBLICAL MORAL GUIDANCE';
+  c.status='ANSWERED';c.analysisResult='Answer';c.policyScripturesT310=rows;c.scripturePresentationV5013='collapsed';
+  c.supportingInformation='Supporting Scriptures to Consider and Share: '+rows.map(function(r){return r.reference+' — '+r.text;}).join(' | ');
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102MoralRetryRescue:'YES'});
+  return c;
+}
 // Safety comes before verses: a moral question about someone being hurt or in danger keeps one plain safety step.
 function v5102MoralSafetyLine(q){
   return /\b(?:abuse[ds]?|abusing|abusive|being\s+(?:hurt|harmed)|harm(?:ed|ing|ful)?|hurt(?:ing)?|in\s+danger|dangerous|unsafe|violen\w*|threat\w*|drunk|assault\w*|molest\w*|suicid\w*|kill\w*)\b/i.test(String(q||''))
@@ -53004,8 +53023,14 @@ function v5102ScriptureLed(c,raw){
     c.answer=(safety?safety+'\n\n':'')+'No Scriptures were found that speak directly to this question.';
     c.supportingInformation='';
   }
+  // "Should I lend money to my brother?" with no Scriptures found: keep the practical steps (never a Yes/No, never
+  // sentences about what Scripture or God teaches) so the visitor still gets help.
+  const practical=(!verses.length&&/^\s*should\s+(?:i|we)\b/i.test(String(q)))
+    ?(Array.isArray(c.answerList)&&c.answerList.length?c.answerList:Array.isArray(c.bullets)?c.bullets:[])
+      .map(function(b){return clean(String(b||''));})
+      .filter(function(b){return b&&!/\b(?:Scriptures?|Bible|biblical|scriptural|Christ|Christian|Jesus|God|faith|sin|sinful)\b/i.test(b)&&!/^(?:yes|no)\b/i.test(b);}).slice(0,4):[];
   c.summary='';c.why='';c.explanation='';c.evidence='';c.additionalInformation='';
-  c.answerList=[];c.bullets=[];
+  c.answerList=practical;c.bullets=practical.slice();
   c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
   c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
   c.scriptureLedV5102=true; // the page shows this answer as written and does not repeat the verses in a dropdown
@@ -53027,6 +53052,58 @@ function v5102NoVerseMeaning(c,raw){
 }
 // "My dad died last week and I can't stop crying" was fact-checked ("Unclear... cannot be verified"). A statement of
 // grief gets practical support like the loss-recovery answer, with Scriptures as written.
+// "What does Selah mean in Psalms?" asked which Psalm. A word-meaning question about the Scriptures shows where the
+// word is used (count + first verses), with Cary's no-meaning wording; no definition of ours.
+function v5102ScriptureWordRequest(raw){
+  const m=clean(String(raw||'')).replace(/[“”"']/g,'').match(/^what\s+does\s+(?:the\s+word\s+)?([A-Za-z]{3,20})\s+mean\s+in\s+(?:the\s+)?(?:book\s+of\s+)?(psalms?|bible|scriptures?|kjv|old\s+testament|new\s+testament|[1-3]?\s?[A-Z][a-z]+)\s*[?.!]*$/i);
+  return m?{word:m[1].toLowerCase(),scope:m[2]}:null;
+}
+function v5102ScriptureWordUse(c,raw){
+  const req=v5102ScriptureWordRequest(raw);if(!c||typeof c!=='object'||!req)return c;
+  let index;try{index=v2834LoadKjvIndex();}catch(_e){return c;}
+  let ids=(index.tokenPostings.get(req.word)||[]).slice();
+  const book=index.books.findIndex(function(b){return b.toLowerCase()===String(req.scope).toLowerCase()||(b==='Psalms'&&/^psalm$/i.test(req.scope));});
+  if(book>=0)ids=ids.filter(function(i){return index.verses[i].bookNo===book+1;});
+  if(!ids.length)return c;
+  const word=req.word.charAt(0).toUpperCase()+req.word.slice(1),where=book>=0?' in '+index.books[book]:' in the Scriptures';
+  const rows=ids.slice(0,3).map(function(i){const v=index.verses[i];return {reference:v.ref,text:v.text};});
+  c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
+  c.answer='The word '+word+' appears in '+ids.length+' verse'+(ids.length===1?'':'s')+where+'. The first '+(rows.length===1?'one is':rows.length+' are')+':\n\n'+rows.map(function(r){return r.reference+' — '+r.text;}).join('\n\n');
+  c.why=V5102_NO_MEANING_TEXT;c.explanation=V5102_NO_MEANING_TEXT;c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
+  c.suppressExplanation=false;c.hideExplanation=false;c.renderExplanationOnMainCard=true;c.hideAnswerLabel=true;
+  c.supportingInformation='';c.policyScripturesT310=[];c.scriptureLedV5102=true;c.cacheEligible=false;
+  delete c.questionResolutionV5063;
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureWordUse:req.word});
+  return c;
+}
+// Wet phone in rice (Rice ad): the answer had no source. Apple's own support page says not to put an iPhone in a bag
+// of rice and says how to dry it (checked Nov 30, 2026).
+function v5102WetPhoneRiceSource(c,raw){
+  const q=String(raw||'');
+  if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/\brice\b/i.test(q)||!/\b(?:phone|iphone|smartphone|cell)\b/i.test(q)||!/\b(?:wet|water|dropped|soak\w*|dry|drying|liquid|toilet|pool|sink)\b/i.test(q))return c;
+  if(c.sourceUrl&&!/openai/i.test(String(c.source||'')))return c;
+  c.source='Apple Support — If you see a liquid-detection alert on your iPhone';c.sourceBasis='Apple Support';
+  c.sourceUrl='https://support.apple.com/en-us/102643';c.primarySourceUrl=c.sourceUrl;
+  if(/^\s*no\.?\s*$/i.test(String(c.answer||'')))c.answer='No. Apple says not to put a wet iPhone in a bag of rice; small grains can get inside and damage it.';
+  c.why='Apple advises unplugging it, tapping it gently with the connector facing down, and leaving it in a dry place with airflow. Do not use a heat source or compressed air. Drying can take up to 24 hours.';
+  c.explanation=c.why;c.evidence='';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102WetPhoneRiceSource:'YES'});
+  return c;
+}
+// "Should I refinance my mortgage?" showed "No." and then "It depends." A bare Yes/No that the answer itself says
+// depends on circumstances is replaced by "It depends."
+function v5102DependsNotVerdict(c){
+  if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
+  const list=Array.isArray(c.answerList)?c.answerList:[];
+  const first=clean(String(list[0]&&typeof list[0]==='object'?(list[0].text||''):list[0]||''));
+  const lead=clean(String(c.why||c.explanation||'')).split(/(?<=[.!?])\s+/)[0]||'';
+  if(/^it\s+depends/i.test(first)||/^it\s+depends/i.test(lead)){
+    c.answer='It depends.';if(/^it\s+depends/i.test(first)){c.answerList=list.slice(1);if(Array.isArray(c.bullets)&&/^it\s+depends/i.test(clean(String(c.bullets[0]||''))))c.bullets=c.bullets.slice(1);}
+    c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102DependsNotVerdict:'YES'});
+  }
+  return c;
+}
 function v5102GriefStatement(raw){
   const s=clean(String(raw||'')).toLowerCase().replace(/[’]/g,"'");
   if(!s||/\b(?:kill myself|suicid\w*|end my life|don't want to (?:live|be here)|want to die)\b/.test(s))return false;
