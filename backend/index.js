@@ -47114,9 +47114,9 @@ function v3445StableStrongFallbackIntent(raw,grade){
   if(/\b202[4-9]\b/i.test(n)&&/\b(?:won|winner|champion|championship|final|election|award|died|death|renamed|changed|banned|approved|recalled|opened|closed|launched|released)\b/i.test(n))return false;
 
   // Personal or action-guiding high-stakes questions must still verify before release.
-  if(/\b(?:should i|should we|can i safely|is it safe for me|is it safe to|what should i do|how much should i|dose|dosage|stop taking|start taking|take with|mix with|emergency|poison control|call 911)\b/i.test(n))return false;
-  if(/\b(?:legal advice|is it legal|illegal|lawful|lawsuit|court|statute|tax|mortgage|loan|credit score|credit report|interest rate|apr|investment|financial advice|retirement benefit|social security benefit)\b/i.test(n))return false;
-  if(/\b(?:seat belt|vehicle safety|fire safety|electrical safety|food safety|safe to eat|toxic dose|poisonous amount)\b/i.test(n))return false;
+  // Cary, Nov 30, 2026: people should get the answer they would get from an ordinary search, with its source named.
+  // Only medicine doses and emergencies still require a verified source before an answer is shown.
+  if(/\b(?:dose|dosage|how much (?:should i|can i) take|stop taking|start taking|take with|mix with|overdose|emergency|poison control|call 911|toxic dose|poisonous amount)\b/i.test(n))return false;
 
   return true;
 }
@@ -47132,16 +47132,15 @@ function v3445GracefulStrongFallback(raw,body,grade,reason){
   if(!v3445StableStrongFallbackIntent(raw,grade))return '';
   const c=v3445UsefulCandidateContract(body);if(!c)return '';
 
-  // Never make a model-generated answer look independently sourced.
-  c.source='';c.sourceBasis='';c.sourceUrl='';c.primarySourceUrl='';
-  c.showSource=false;c.showSourceUrl=false;c.hideSourceBasis=true;c.suppressSourceBasis=true;
-  c.sourceDisplayPolicy='HIDE';
+  // Never make a model-generated answer look independently sourced: the AI that wrote it is named as the source
+  // (Cary, Nov 30: show where the answer came from).
+  c.source='OpenAI (ChatGPT), not checked against a website in this scan';c.sourceBasis=c.source;c.sourceUrl='';c.primarySourceUrl='';
+  c.showSource=true;c.showSourceUrl=false;c.hideSourceBasis=false;c.suppressSourceBasis=false;
+  c.sourceDisplayPolicy='SHOW_MODEL_KNOWLEDGE';
 
   const plan=(typeof v3286AuthorityPlan==='function'?v3286AuthorityPlan(raw):null);
   const named=clean(plan&&plan.label||'');
-  const note=named
-    ?'AIVerify could not independently verify the '+named+' attribution in this scan. The answer above is provided as a general factual answer, not as a verified quotation or attribution to that source.'
-    :'AIVerify could not complete the independent verification check in this scan. The answer above is provided as a general factual answer rather than a source-verified result.';
+  const note=named?'This answer was not confirmed on the '+named+' website in this scan.':'';
 
   const existing=clean(c.additionalInformation||c.additionalInfo||'');
   c.additionalInformation=existing?(existing+' '+note):note;
@@ -51031,7 +51030,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -52955,20 +52954,8 @@ function v5102VerseOnly(x){
     .replace(/\s+[—–-]\s*\((?:[^()]|\([^()]*\))*\)\s*\.?\s*$/,'')
     .replace(/\s{2,}/g,' ').trim();
 }
-// "Is X in the Scriptures?" answers keep only the factual statement; the added theme/commentary is removed.
-function v5102ScriptureLocationFact(c){
-  if(!c||typeof c!=='object'||!/faith\/kjv-v2826/i.test(String(c.route||''))||c.status!=='ANSWERED')return c;
-  // Factual answers about the Scriptures stand alone: our explanation of the doctrine behind them is not shown.
-  if(c.scripturePresentationV5013!=='answer'){c.why='';c.explanation='';c.summary='';c.evidence='';c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;}
-  // "Yes; the Scriptures say..." / "No; the Scriptures name...": the verdict word is ours (and flips between runs); the
-  // statement of what the Scriptures say is kept.
-  {const m=String(c.answer||'').match(/^\s*(?:yes|no)\s*[;:—–]\s*(\S+(?:\s+\S+){3,}[\s\S]*)$/i);
-   if(m)c.answer=m[1].charAt(0).toUpperCase()+m[1].slice(1).replace(/(\bThe Scriptures\b[^.!?]{1,120}?,?\s+and\s+)says\b/,'$1say');}
-  const a=clean(String(c.answer||''));
-  const first=a.split(/;\s*|\.\s+(?=[A-Z])/)[0].replace(/[.\s]+$/,'');
-  if(first&&/\bScriptures?\b/i.test(first)){c.answer=first+'.';c.why='';c.explanation='';c.summary='';c.evidence='';c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;}
-  return c;
-}
+// Cary, Nov 30 (evening): AI explanations of Scripture facts are allowed when the AI is named as the source.
+function v5102ScriptureLocationFact(c){return c;}
 // A moral question ("Is it okay to...", "Should I...") that another engine answered with its own Yes/No still gets the
 // Scripture-led format when the Scripture check attached verses to it as a moral question (Cary: no verdicts of ours).
 function v5102MoralByReview(c,raw){
@@ -53000,41 +52987,36 @@ function v5102MoralSafetyLine(q){
   return /\b(?:abuse[ds]?|abusing|abusive|being\s+(?:hurt|harmed)|harm(?:ed|ing|ful)?|hurt(?:ing)?|in\s+danger|dangerous|unsafe|violen\w*|threat\w*|drunk|assault\w*|molest\w*|suicid\w*|kill\w*)\b/i.test(String(q||''))
     ?'Safety first: if someone is being hurt or is in danger, tell someone who can protect them now, and call 911 (or your local emergency number) if the danger is immediate.':'';
 }
+// Cary, Nov 30 (evening): moral and faith questions get a real answer, attributed to the AI that wrote it (never
+// "AIVerify thinks"), followed by the Supporting Scriptures that back it up. Verses alone are used only when no answer
+// exists (a moral question whose answer lookup failed but whose Scripture check found verses).
+function v5102AnswerProvider(c){
+  const d=c.technicalDiagnostics||{},route=String(c.route||'');
+  const named=clean(String(d.moralReasoningProvider||d.provider||''));
+  if(/gemini/i.test(named))return 'Gemini (Google AI)';
+  if(/openai|gpt/i.test(named))return 'OpenAI (ChatGPT)';
+  if(/t310|kjv-v2826|v3046|stable|evaluator|question-routing|source-routing|v2782|v2869/i.test(route))return 'OpenAI (ChatGPT)';
+  return '';
+}
 function v5102ScriptureLed(c,raw){
-  if(!c||typeof c!=='object'||!(v5102IsScriptureLedContract(c)||v5102MoralByReview(c,raw)))return c;
-  const support=String(c.supportingInformation||'');
-  const body=support.replace(/^[\s\S]*?Supporting Scriptures(?:\s+to\s+Consider\s+and\s+Share)?\s*:\s*/i,'');
-  const parts=/Supporting Scriptures/i.test(support)?body.split(/\s+\|\s+/):[];
-  const verses=[],defs=[];
-  let inDefs=false;
-  parts.forEach(function(p){
-    const x=clean(p);if(!x)return;
-    if(/^Definitions?\s*:/i.test(x))inDefs=true;
-    if(inDefs){defs.push(x);return;}
-    if(/^(?:[1-3]\s?)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)*\s+\d+:\d+(?:[-–]\d+(?::\d+)?)?\s*[—–-]\s*\S/.test(x))verses.push(v5102VerseOnly(x));
-  });
+  if(!c||typeof c!=='object'||!v5102IsScriptureLedContract(c)||c.status!=='ANSWERED')return c;
   const q=c.submittedInput||c.originalSubmittedInput||c.claim||raw||'';
-  const topic=v5102ScriptureTopic(q),safety=v5102MoralSafetyLine(q);
-  if(verses.length){
-    const label=topic?'What Scriptures say about '+topic+':':'Scriptures related to your question:';
-    c.answer=(safety?safety+'\n\n':'')+label+'\n\n'+verses.join('\n\n');
-    c.supportingInformation=''; // word definitions are our wording, so they are not shown (Cary: no interpretation)
-  }else{
-    c.answer=(safety?safety+'\n\n':'')+'No Scriptures were found that speak directly to this question.';
-    c.supportingInformation='';
+  const safety=v5102MoralSafetyLine(q);
+  const rescue=/v5102-retry-rescue/.test(String(c.route||''));
+  if(rescue){
+    // No answer was produced; show the safety step (when it applies) and the verses as written.
+    const rows=Array.isArray(c.policyScripturesT310)?c.policyScripturesT310:[];
+    c.answer=(safety?safety+'\n\n':'')+'Scriptures related to your question:\n\n'+rows.map(function(r){return r.reference+' — '+r.text;}).join('\n\n');
+    c.supportingInformation='';c.why='';c.explanation='';c.evidence='';c.answerList=[];c.bullets=[];
+    c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;c.scriptureLedV5102=true;
+    return c;
   }
-  // "Should I lend money to my brother?" with no Scriptures found: keep the practical steps (never a Yes/No, never
-  // sentences about what Scripture or God teaches) so the visitor still gets help.
-  const practical=(!verses.length&&/^\s*should\s+(?:i|we)\b/i.test(String(q)))
-    ?(Array.isArray(c.answerList)&&c.answerList.length?c.answerList:Array.isArray(c.bullets)?c.bullets:[])
-      .map(function(b){return clean(String(b||''));})
-      .filter(function(b){return b&&!/\b(?:Scriptures?|Bible|biblical|scriptural|Christ|Christian|Jesus|God|faith|sin|sinful)\b/i.test(b)&&!/^(?:yes|no)\b/i.test(b);}).slice(0,4):[];
-  c.summary='';c.why='';c.explanation='';c.evidence='';c.additionalInformation='';
-  c.answerList=practical;c.bullets=practical.slice();
-  c.hideAnswerLabel=true;c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
-  c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
-  c.scriptureLedV5102=true; // the page shows this answer as written and does not repeat the verses in a dropdown
-  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureLed:verses.length?'VERSES':'NO_VERSES',v5102SafetyLine:safety?'YES':'NO'});
+  if(safety&&!/Safety first:/.test(String(c.answer||'')))c.answer=safety+'\n\n'+String(c.answer||'');
+  const provider=v5102AnswerProvider(c),hasVerses=/Supporting Scriptures/i.test(String(c.supportingInformation||''))||(Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0);
+  // Built-in answers (written in advance, no AI at scan time) name the Scriptures that back them, not an AI.
+  if(provider)v5102ShowSource(c,provider+(hasVerses?', with Supporting Scriptures':''));
+  else if(hasVerses)v5102ShowSource(c,'Supporting Scriptures');
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerAttribution:provider||'NONE',v5102SafetyLine:safety?'YES':'NO'});
   return c;
 }
 // "What does John 3:16 mean?" / "Explain Romans 8:28": the verse as written, and Cary's approved About wording instead
@@ -53042,9 +53024,9 @@ function v5102ScriptureLed(c,raw){
 const V5102_NO_MEANING_TEXT='AIVerify shows the Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.';
 function v5102NoVerseMeaning(c,raw){
   if(!c||typeof c!=='object'||c.scripturePresentationV5013!=='answer'||c.status!=='ANSWERED')return c;
-  if(/\b(?:mean|means|meaning|explain|explanation|interpret\w*|context|teach(?:es|ing)?|applies|application|significance)\b/i.test(String(raw||''))){
-    c.why=V5102_NO_MEANING_TEXT;c.explanation=V5102_NO_MEANING_TEXT;c.summary='';c.evidence='';
-    c.suppressExplanation=false;c.hideExplanation=false;c.renderExplanationOnMainCard=true;
+  if(/\b(?:mean|means|meaning|explain|explanation|interpret\w*|context|teach(?:es|ing)?|applies|application|significance)\b/i.test(String(raw||''))&&clean(String(c.why||c.explanation||''))){
+    const provider=v5102AnswerProvider(c)||'OpenAI (ChatGPT)';
+    v5102ShowSource(c,provider+' (explanation); the verse is shown as written');c.renderExplanationOnMainCard=true;
   }
   // The verses are the answer, so they are not repeated under Additional Information.
   c.supportingInformation=String(c.supportingInformation||'').replace(/(?:Supporting Scriptures to Consider and Share|Scripture you can share|Bible references)\s*:[\s\S]*?(?=\s+\|\s+Definitions\s*:|$)/i,'').replace(/^\s*\|\s*/,'').trim();
@@ -53069,8 +53051,8 @@ function v5102ScriptureWordUse(c,raw){
   const rows=ids.slice(0,3).map(function(i){const v=index.verses[i];return {reference:v.ref,text:v.text};});
   c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
   c.answer='The word '+word+' appears in '+ids.length+' verse'+(ids.length===1?'':'s')+where+'. The first '+(rows.length===1?'one is':rows.length+' are')+':\n\n'+rows.map(function(r){return r.reference+' — '+r.text;}).join('\n\n');
-  c.why=V5102_NO_MEANING_TEXT;c.explanation=V5102_NO_MEANING_TEXT;c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
-  c.suppressExplanation=false;c.hideExplanation=false;c.renderExplanationOnMainCard=true;c.hideAnswerLabel=true;
+  c.why='';c.explanation='';c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
+  c.suppressExplanation=true;c.hideExplanation=true;c.hideAnswerLabel=true;
   c.supportingInformation='';c.policyScripturesT310=[];c.scriptureLedV5102=true;c.cacheEligible=false;
   delete c.questionResolutionV5063;
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScriptureWordUse:req.word});
@@ -53087,6 +53069,30 @@ function v5102ToxicYesPolarity(c,raw){
   if(/\b(?:not toxic|non-?toxic|isn't toxic|is not toxic|no need to avoid)\b/i.test(why))return c;
   c.answer='No';c.summary='No';
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ToxicYesPolarity:'YES'});
+  return c;
+}
+// Cary, Nov 30: every answer shows where it came from. An answer written by the AI with no website source names the AI.
+function v5102NameModelSource(c){
+  if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!clean(String(c.answer||'')))return c;
+  if(clean(String(c.sourceUrl||c.primarySourceUrl||''))||c.scriptureLedV5102)return c;
+  // Faith answers name their source in v5102ScriptureLed; verses shown as the answer come from the Scriptures.
+  if(/faith|bible|scripture|kjv|moral/i.test(String(c.route||'')+' '+String(c.classification||''))||c.scripturePresentationV5013==='answer'){
+    if(c.scripturePresentationV5013==='answer'&&!clean(String(c.source||'')))v5102ShowSource(c,'Scriptures');
+    return c;
+  }
+  const src=clean(String(c.source||''));
+  if(/^OpenAI \(ChatGPT\)/.test(src))return v5102ShowSource(c,src);
+  if(src&&!/^(?:openai|openai model knowledge|model knowledge|ai|general knowledge)$/i.test(src))return c;
+  if(/faith|bible|scripture|kjv|moral/i.test(String(c.route||''))&&/scripture/i.test(src))return c;
+  v5102ShowSource(c,'OpenAI (ChatGPT)');
+  return c;
+}
+// Shows a named source line (an AI that wrote the answer) on the page. The earlier source-integrity step may have
+// recorded the source as hidden; this records it as visible with no web address.
+function v5102ShowSource(c,label){
+  c.source=label;c.sourceBasis=label;c.showSource=true;c.hideSourceBasis=false;c.suppressSourceBasis=false;c.sourceDisplayPolicy='SHOW_MODEL_KNOWLEDGE';
+  delete c.sourceRemovedV3700;
+  c.sourceDecisionV3700={version:1,state:'VISIBLE',record:{name:label,url:'',secondarySources:[]},reason:'v5102_named_ai_source'};
   return c;
 }
 // Wet phone in rice (Rice ad): the answer had no source. Apple's own support page says not to put an iPhone in a bag
