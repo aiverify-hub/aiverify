@@ -53288,7 +53288,7 @@ function v5102DependsNotVerdict(c,raw){
   if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
   const list=Array.isArray(c.answerList)?c.answerList:[];
   // Either/or questions ("Is a tomato a fruit or a vegetable?") are never answered Yes/No: show the options instead.
-  if(/^\s*(?:is|are|was|were|does|do)\b[^?]{1,80}\s+or\s+(?:an?\s+|the\s+)?[a-z][^?]{0,40}\?*\s*$/i.test(String(raw||''))){
+  if(/^\s*(?:is|are|was|were|does|do|should|would|could|can)\b[^?]{1,80}\s+or\s+(?:an?\s+|the\s+)?[a-z][^?]{0,40}\?*\s*$/i.test(String(raw||''))){
     const opts=list.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean);
     const lead=clean(String(c.why||c.explanation||'')).split(/(?<=[.!?])\s+/)[0]||'';
     const ans=opts.length?opts.slice(0,2).join(' '):lead;
@@ -53306,7 +53306,7 @@ function v5102DependsNotVerdict(c,raw){
 function v5102GriefStatement(raw){
   const s=clean(String(raw||'')).toLowerCase().replace(/[’]/g,"'");
   if(!s||/\b(?:kill myself|suicid\w*|end my life|don't want to (?:live|be here)|want to die)\b/.test(s))return false;
-  const who='(?:dad|father|mom|mother|wife|husband|spouse|partner|son|daughter|child|baby|brother|sister|grandma|grandmother|grandpa|grandfather|best friend|friend|uncle|aunt|cousin)';
+  const who='(?:dad|father|mom|mother|wife|husband|spouse|partner|son|daughter|child|baby|brother|sister|grandma|grandmother|grandpa|grandfather|best friend|friend|uncle|aunt|cousin|dog|cat|pet|puppy|kitten|horse)';
   return new RegExp('\\bmy\\s+'+who+'\\b[^.?!]{0,40}\\b(?:died|passed away|passed on|was killed|is gone)\\b').test(s)
     ||new RegExp('\\b(?:i|we)\\s+(?:just\\s+)?lost\\s+(?:my|our)\\s+'+who+'\\b').test(s)
     ||/\b(?:i'm|i am)\s+grieving\b/.test(s);
@@ -53385,7 +53385,7 @@ function v5102StripMetaNotes(t){
   const meta=/\b(?:(?:a|an|this\s+is\s+a|this\s+is\s+the)\s+)?(?:stable|general|standard|common)\s+(?:stable\s+)?(?:how-to\s+|everyday\s+|practical\s+)?(?:question|advice|guidance|setup\s+process|method)\b(?:\s+(?:about|for|asking))?|\bnot\s+a\s+(?:factual|verifiable)\s+claim\b|\brather\s+than\s+a\s+verifiable\s+claim\b|\brequir(?:ing|es)\s+verification\b|\bis\s+the\s+term\s+used\s+here\b|\bthe\s+answer\s+(?:gives|covers|explains|provides)\b|\bthe\s+(?:question|user|visitor)\s+(?:asks|asked|is\s+asking|wants|wanted)\b|\bclaim\s+verdict\b|\bfactual\s+identifier\b|\bstable\s+(?:[a-z-]+\s+){0,2}(?:instruction|instructions|question|advice|guidance|evaluation|answer|process)\b|\boutput\s+format\b|\bfactual\s+evaluation\b|^this\s+is\s+the\s+standard\b/i;
   const parts=text.split(/(?<=[.!?])\s+(?=[A-Z(“"])/);
   // Sentences that describe the answer itself instead of the subject ("The response gives commonly recommended steps...").
-  const selfRef=/^\s*(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)/i;
+  const selfRef=/^\s*(?:(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)|the\s+(?:retrieved|provided|supplied|available)\s+sources?\s+(?:were|was|are|is|did)|the\s+(?:request|question|input)\s+is\s+(?:informational|a|an|asking))/i;
   const kept=parts.filter(function(x){return !meta.test(x)&&!selfRef.test(x);});
   return kept.join(' ').trim();
 }
