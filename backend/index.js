@@ -2951,6 +2951,19 @@ function v5102ClaudeTextEligible(payload){
   try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.forceOpenAIV5102)return false;}catch(_e){}
   return true;
 }
+// Claude structured outputs do not accept array/string/number size limits (Fred's test: "maxItems is not supported").
+// The limits are dropped for Claude only; AIVerify's own validators still check the parsed result.
+function v5102ClaudeSchema(schema){
+  const drop={maxItems:1,minItems:1,uniqueItems:1,maxLength:1,minLength:1,pattern:1,minimum:1,maximum:1,exclusiveMinimum:1,exclusiveMaximum:1,multipleOf:1,format:1,maxProperties:1,minProperties:1};
+  // Keys inside "properties" are field names, not schema keywords, so a field named "format" is kept.
+  const walk=function(v,fieldNames){
+    if(Array.isArray(v))return v.map(function(x){return walk(x,false);});
+    if(!v||typeof v!=='object')return v;
+    const out={};Object.keys(v).forEach(function(k){if(fieldNames||!drop[k])out[k]=walk(v[k],!fieldNames&&(k==='properties'||k==='patternProperties'||k==='$defs'||k==='definitions'));});
+    return out;
+  };
+  return walk(schema);
+}
 function v5102ClaudeTextBody(payload){
   const sys=[];if(payload.instructions)sys.push(String(payload.instructions));
   const messages=[];
@@ -2974,7 +2987,7 @@ function v5102ClaudeTextBody(payload){
   if(messages[messages.length-1].role==='assistant')messages.push({role:'user',content:'Continue.'});
   const fmt=payload.text&&payload.text.format;
   const body={model:clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-sonnet-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
-  if(fmt&&fmt.type==='json_schema'&&fmt.schema&&typeof fmt.schema==='object')body.output_config.format={type:'json_schema',schema:fmt.schema};
+  if(fmt&&fmt.type==='json_schema'&&fmt.schema&&typeof fmt.schema==='object')body.output_config.format={type:'json_schema',schema:v5102ClaudeSchema(fmt.schema)};
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
@@ -3014,12 +3027,11 @@ function v5102ModelLabel(){
   return 'OpenAI (ChatGPT)';
 }
 function v2776OpenAIApiRequestJsonRaw(payload, timeoutMs=45000){
-  if(!v5102ClaudeTextEligible(payload)){v5102NoteProvider('openai');return v2776OpenAIApiRequestJsonRawDirect(payload,timeoutMs);}
+  if(!v5102ClaudeTextEligible(payload))return v2776OpenAIApiRequestJsonRawDirect(payload,timeoutMs).then(function(r){if(r&&r.ok)v5102NoteProvider('openai');return r;});
   const started=Date.now(),claudeLimit=Math.max(3000,Math.round(timeoutMs*0.6));
   return v5102ClaudeTextRequest(payload,claudeLimit).then(function(r){
     if(r){v5102NoteProvider('claude');try{ANALYTICS_REVIEW_V2889.recordOpenAIResponse(payload,r,{actualRequest:true,provider:'claude'});}catch(_e){}return r;}
-    v5102NoteProvider('openai');
-    return v2776OpenAIApiRequestJsonRawDirect(payload,Math.max(3000,timeoutMs-(Date.now()-started)));
+    return v2776OpenAIApiRequestJsonRawDirect(payload,Math.max(3000,timeoutMs-(Date.now()-started))).then(function(r2){if(r2&&r2.ok)v5102NoteProvider('openai');return r2;});
   });
 }
 function v2776OpenAIApiRequestJsonRawDirect(payload, timeoutMs=45000){
@@ -24541,6 +24553,14 @@ function v2781RecoverCompleteRoleEntity(raw,obj){
     if(profile.kind==='blood_type'&&/\b(?:AB|A|B|O)\s*(?:positive|negative|pos|neg|\+|-)\b/i.test(c.value))score+=20;
     return {value:c.value,score:score};
   }).sort(function(a,b){return b.score-a.score||b.value.length-a.value.length;});
+  // BE_AIV_v5102 (Dec 1): a name found only in the explanation may complete the AI's answer ("Treasury" ->
+  // "Department of the Treasury") but never replace a different name the AI gave ("Saul" was replaced by "David"
+  // because the explanation said "He was succeeded by David").
+  if(ranked.length&&obj&&typeof obj==='object'){
+    const own=clean(String(obj.answer||'')).replace(/[.!]+$/,'');
+    const ownOk=own&&own.split(/\s+/).length<=8&&v2781RoleEntityStructurallyAcceptable(raw,own,support);
+    if(ownOk&&ranked[0].value.toLowerCase().indexOf(own.toLowerCase())<0&&own.toLowerCase().indexOf(ranked[0].value.toLowerCase())<0)return own;
+  }
   return ranked.length?ranked[0].value:'';
 }
 function v2779NormalizeDirectEntityAnswer(raw,value){

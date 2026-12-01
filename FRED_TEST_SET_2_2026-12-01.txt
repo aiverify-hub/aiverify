@@ -1,0 +1,142 @@
+FRED - TEST SET 2 (December 1, 2026)
+Branch: claude/relaxed-torvalds-927dd0, latest commit (see git log). Nothing deployed.
+Thank you for test set 1 and the rescore. Both bugs you found are fixed in this commit:
+- Claude schema rejection (maxItems etc.): size limits are now removed from the schema sent to Claude only.
+- Source attribution: OpenAI is named only when its call actually returned an answer.
+Also fixed since your run: Sonnet 5.5 is the default text model; a keyword polarity guess no longer overrides an explicit
+Yes/No (ibuprofen + Tylenol was flipped to "No"); "Who was the first king of Israel?" no longer becomes "David" (the
+name-completion step can complete the AI's answer but not replace it).
+
+PLEASE
+1. Finish set 1 (FRED_TEST_SET_2026-12-01.txt): 68 questions were UNRUN.
+2. Run the questions below. Same rules as set 1: answered or not, right or wrong, source line, anything odd.
+3. Recheck these first (fixed today): first king of Israel; ibuprofen + Tylenol; household batteries curbside;
+   "What is the capital of Australia?" (you found no source line); minimum wage in Ohio (stale 2025 answer).
+
+KNOWN, NOT YET FIXED (note only if worse)
+- Scam questions show CONTROLLED INCOMPLETE but still answer.
+- Post office address change and car registration go to YouTube instead of the official site.
+- "Is a tomato a fruit or a vegetable?" answers "Yes".
+- Some life questions get a bare Yes/No ("Should I put my mother in a nursing home?" -> "Yes").
+- One explanation showed an internal note ("The response gives commonly recommended...").
+
+QUESTIONS (105)
+
+FACTS
+- What is the tallest mountain in the world?
+- How many teaspoons are in a tablespoon?
+- Who wrote Pride and Prejudice?
+- Is a tomato a fruit or a vegetable?
+- Does sugar make kids hyperactive?
+- How long does it take light from the Sun to reach Earth?
+- What is the boiling point of water in Fahrenheit?
+- Do we lose most of our body heat through our heads?
+- Can lightning strike the same place twice?
+- What does FICO score mean?
+- How many cups are in a quart?
+- Is it safe to microwave food in plastic containers?
+- How many feet are in a mile?
+- What causes the seasons on Earth?
+- Do goldfish have a three-second memory?
+- Is the Great Wall of China visible from space with the naked eye?
+- What is the largest ocean on Earth?
+- Do bulls get angry at the color red?
+- How many ounces are in a pound?
+- Does shaving make hair grow back thicker?
+- What year did the Titanic sink?
+- Is Pluto a planet?
+- How long can you safely keep cooked rice in the fridge?
+- What does 401(k) mean?
+- Do bats really go blind?
+
+HEALTH
+- What are the symptoms of a heart attack in women?
+- Can you take Benadryl with blood pressure medicine?
+- How long should I wait to swim after eating?
+- Is it safe to eat chicken that was left out overnight?
+- What are the warning signs of diabetes?
+- Can I take Tylenol with alcohol?
+- Is it safe to give honey to a baby under one year old?
+- How long is the flu contagious?
+- What should I do if someone is choking?
+- Do antibiotics work against a cold?
+
+SCAM
+- Someone called saying my grandson is in jail and needs bail money in gift cards. Is this real?
+- I got an email saying my Amazon account is locked and to click a link. Is it real?
+- Will Medicare call me to ask for my Social Security number?
+- A caller says he is from Microsoft and my computer has a virus. Is this real?
+- I got a text that says I owe a toll and must pay through a link. Is it a scam?
+- Someone I met online wants me to send money for a plane ticket to visit me. Is this safe?
+- Is it safe to give my bank account number to get a prize?
+
+HOWTO
+- How do I defrost a freezer?
+- How do I check my car's oil?
+- How do I set up a new printer?
+- How do I clean a dryer lint trap?
+- How do I connect my phone to my car's Bluetooth?
+- How do I replace an electrical outlet?
+- How do I bleed a radiator?
+- How do I update my iPhone?
+- How do I reset my Wi-Fi password?
+- How do I clean a showerhead?
+- How do I change a car headlight bulb?
+- How do I forward my calls to another phone?
+- How do I make my phone ring louder?
+- How do I fix a leaky toilet tank?
+- How do I install a smoke detector?
+- How do I back up photos from my phone?
+- How do I turn off location tracking on my phone?
+
+FORMS
+- How do I apply for disability benefits?
+- How do I get a copy of my tax return?
+- How do I renew my car registration?
+- How do I apply for unemployment?
+- How do I get a replacement Social Security card?
+- How do I file a complaint with the FTC?
+- How do I get a fishing license?
+- How do I freeze my credit?
+- How do I apply for Medicaid?
+- How do I get a passport for my child?
+- How do I check the status of my tax refund?
+- How do I report identity theft?
+- How do I change my name after marriage?
+- How do I get a copy of my marriage certificate?
+- How do I apply for a VA home loan?
+- How do I sign up for Medicare?
+
+FAITH
+- Is it wrong to cheat at cards with friends?
+- What does the Bible say about patience?
+- Is divorce a sin?
+- Should Christians celebrate Halloween?
+- Is it a sin to be angry?
+- Who was the first king of Israel?
+- Is it wrong to borrow money and not pay it back?
+- What does John 14:6 mean?
+- Is it wrong to work on the Sabbath?
+- What does the Bible say about forgiveness?
+- Is it a sin to swear?
+- Is it wrong to lie to protect someone's feelings?
+- Is gossip a sin?
+- Who was Moses' sister?
+- What does Psalm 23 mean?
+- Should I forgive someone who keeps hurting me?
+- Is it wrong to keep money I found on the street?
+- Is pride a sin?
+
+LIFE
+- My husband passed away last month and I feel so alone
+- How do I deal with a rude coworker?
+- Should I put my mother in a nursing home?
+- How do I stop overthinking at night?
+- Is it okay to take a break from my family?
+- How do I help a friend who is grieving?
+- Should I confront my friend about lying to me?
+- My best friend died and I can't stop thinking about it
+- How do I tell my kids we are getting divorced?
+- Should I lend money to a coworker?
+- How do I make friends after retirement?
+- Is it wrong to cut off a toxic parent?
