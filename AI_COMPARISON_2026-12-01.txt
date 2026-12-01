@@ -1,0 +1,22 @@
+AI COMPARISON - 42 of AIVerify's stored-answer questions (20 faith/moral, 22 facts), December 1, 2026 (Claude)
+Same instructions to every AI: direct answer first; faith/moral answers based on the King James Bible + up to 3 verse references.
+Full answers: scratchpad cmp/results.json (Claude's session folder).
+NOTE: Claude scored this, and Claude is one of the AIs tested. Fred and Bob should re-check the scoring.
+
+                     Wrong answers   Other problems                     Avg time   Cost per 1,000 questions
+ChatGPT (gpt-5.4-mini)     3         odd "Yes —" on a non-yes/no Q,     1.2 s      not measured (current AI)
+                                     a foreign word, verses on a fact
+Claude Haiku 5.5           0         once repeated its instructions     1.4 s      about $0.10
+Claude Sonnet 5.5          0         none; longest answers              2.5 s      about $2.50
+Gemini 3.6 Flash           0         2 debatable faith answers;         3.8 s      not measured
+                                     several cut off (my length limit)
+
+ChatGPT's wrong answers:
+- "Should I correct a false rumor that benefits me?" -> "No." then says to correct it.
+- "Can steel melt in a house fire?" -> "Yes." (typical house fires are well below steel's melting point)
+- "Can snakes blink?" -> "Yes." (snakes have no eyelids) and added Bible verses to a science question.
+
+Gemini's debatable faith answers: tattoo -> "Yes, a sin" (Leviticus 19:28); tithe while in debt -> "Yes, regardless".
+
+RECOMMENDATION: Claude Sonnet 5.5 for faith/moral answers (most careful, zero errors, cost still tiny);
+Claude Haiku 5.5 for ordinary facts (zero errors, fast, cheapest). Keep Gemini as backup.

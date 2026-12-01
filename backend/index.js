@@ -33527,10 +33527,36 @@ async function v3228GeminiMoralRequestJson(prompt,maxTokens,timeoutMs){
   const parsed=extractJsonObjectFromText(v2989GeminiText(response.json));
   return parsed&&typeof parsed==='object'?parsed:null;
 }
+// BE_AIV_v5102 (Cary, Dec 1, 2026): the best-scoring AI answers first. In the 42-question comparison Claude had no
+// wrong answers and ChatGPT had three, so Claude (Anthropic) is the first moral provider; ChatGPT and Gemini follow.
+async function v5102ClaudeRequestJson(prompt,maxTokens,timeoutMs){
+  const key=envSecret('ANTHROPIC_API_KEY');if(!key)return null;
+  const model=clean(process.env.AIV_CLAUDE_MORAL_MODEL)||'claude-haiku-5-5';
+  const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},timeoutMs||7000);
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,
+      headers:{'x-api-key':key,'anthropic-version':'2023-06-01','content-type':'application/json'},
+      body:JSON.stringify({model:model,max_tokens:Math.max(maxTokens||2200,2200),output_config:{effort:'low'},
+        system:'Return only one JSON object, with no other text.',messages:[{role:'user',content:String(prompt||'')}]})});
+    if(!r.ok)return null;
+    const j=await r.json();if(!j||j.stop_reason==='refusal')return null;
+    const text=(j.content||[]).filter(function(b){return b&&b.type==='text';}).map(function(b){return b.text;}).join('');
+    const parsed=extractJsonObjectFromText(text);
+    return parsed&&typeof parsed==='object'?parsed:null;
+  }catch(_e){return null;}
+  finally{clearTimeout(timer);}
+}
 async function v3044ModelMoralProfile(raw){
+  // Claude and ChatGPT are asked at the same time; Claude's answer is used when it passes the same validation. A slow
+  // or failed Claude call adds at most about 2.5 seconds (9 s Claude limit vs 6.5 s ChatGPT limit).
+  const prompt0=v3044MoralPrompt(raw,'','');
+  const claudeCall=v5102ClaudeRequestJson(prompt0,2200,9000);
+  const openaiCall=v2829RequestJson(prompt0,2200,6500).catch(function(){return null;});
+  const viaClaude=v3228ValidatedMoralProfile(raw,await claudeCall,'Claude');
+  if(viaClaude){viaClaude.moralReasoningProvider='Claude';return viaClaude;}
   // v3228: exactly one OpenAI primary pass. The same local validator used by the accepted
   // consolidated moral engine decides whether provider recovery is necessary.
-  const primary=await v2829RequestJson(v3044MoralPrompt(raw,'',''),2200,6500);
+  const primary=await openaiCall;
   let profile=v3228ValidatedMoralProfile(raw,primary,'OpenAI');
   if(profile)return profile;
   const moralFailureScope=V5003_POLICY_CONTEXT.getStore();
@@ -33864,17 +33890,19 @@ if(!Object.keys(R1_SHARED_MORAL_CLEANUP_STARTUP_V3548).every(function(k){return 
 async function v3044CanonicalMoralResponse(raw,origin){
   const t310Scope=V5003_POLICY_CONTEXT.getStore();
   if(t310Scope&&t310Scope.raw===raw&&!['moral_decision','spiritual_guidance'].includes(t310Scope.policy.goal)&&t310Scope.policy.confidence==='high')return '';
-  const v3617CompassionateLending=v3617CompassionateLendingMoralResponse(raw);
-  if(v3617CompassionateLending)return v3617CompassionateLending;
-  if(!v3044MoralQuestionIntent(raw))return '';
-  const v3285RoleBoundMoral=v3040MoralRoleAndMercyResponse(raw);
-  if(v3285RoleBoundMoral)return v3285RoleBoundMoral+'\nCONSOLIDATED_MORAL_SINGLE_OWNER_V3285: role-bound-local';
-  const v3541QualifiedConflict=(typeof v3043QualifiedMoralConflictResponse==='function')?v3043QualifiedMoralConflictResponse(raw):'';
-  if(v3541QualifiedConflict)return v3541QualifiedConflict+'\nMORAL_DETERMINISTIC_PRIORITY_V3541: qualified-conflict';
-  const v3545SharedLocalMoral=v3545SharedMoralFallback(raw);
-  if(v3545SharedLocalMoral)return v3545SharedLocalMoral+'\nMORAL_SHARED_PRINCIPLE_V3547: shared-only';
-  const profile=await v3044ModelMoralProfile(raw);
-  if(!profile)return v3044MoralRetryResponse(raw);
+  // BE_AIV_v5102 (Cary, Dec 1): answers written in advance are used only when no AI answer passes validation, so
+  // visitors see an answer from a named AI whenever one is available.
+  const storedMoralAnswer=function(){
+    const a=v3617CompassionateLendingMoralResponse(raw);if(a)return a;
+    if(!v3044MoralQuestionIntent(raw))return '';
+    const b=v3040MoralRoleAndMercyResponse(raw);if(b)return b+'\nCONSOLIDATED_MORAL_SINGLE_OWNER_V3285: role-bound-local';
+    const c=(typeof v3043QualifiedMoralConflictResponse==='function')?v3043QualifiedMoralConflictResponse(raw):'';if(c)return c+'\nMORAL_DETERMINISTIC_PRIORITY_V3541: qualified-conflict';
+    const d=v3545SharedMoralFallback(raw);if(d)return d+'\nMORAL_SHARED_PRINCIPLE_V3547: shared-only';
+    return '';
+  };
+  if(!v3044MoralQuestionIntent(raw)&&!v3617CompassionateLendingMoralResponse(raw))return '';
+  const profile=v3044MoralQuestionIntent(raw)?await v3044ModelMoralProfile(raw):null;
+  if(!profile){const stored=storedMoralAnswer();return stored||v3044MoralRetryResponse(raw);}
   const contract=v3539CompactCanonicalMoralAnswer(raw,v2829BibleContract(raw,profile));
   // These flags are granted only after v3044MoralProfileValid has verified the model's
   // actor/action/polarity audit and v3044VerifiedMoralReferences has resolved every displayed
@@ -51013,6 +51041,8 @@ function v3700FinalizePublicBody(raw,body){
   }
   if(parsed.entries.some(e=>(e.contract.status==='CLARIFICATION REQUIRED'||e.contract.questionResolutionV5063)&&!v5063BoundClarification(e.contract,input)))throw new Error('final_clarification_binding_invalid');
   v5007AssertOwner(input,body);
+  // BE_AIV_v5102: the last wording pass runs after the policy-owner check (it changes answer text, which the check hashes).
+  body=v5102FinalTextPass(body);
   parsed=v3700ContractLines(v5003PolicyPresentation(input,body));
   body=parsed.lines.join('\n');
   // Enforce backend-owned action eligibility immediately before sealing every route.
@@ -51048,7 +51078,7 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
   }
   // BE_AIV_v5102: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
-  const finalized=v3700FinalizePublicBody(input,v5102FinalTextPass(body)); // before finalizing (published contracts are read-only)
+  const finalized=v3700FinalizePublicBody(input,body); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
   if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status))v3054FinalizedExactCachePut(input,requestContext,finalized);
   const event=finalizeAnalytics(finalized,Object.assign({},options||{},{cacheStatus:extraHeaders&&extraHeaders['x-aiv-cache']==='HIT'?'HIT':'MISS'}));
@@ -52908,6 +52938,10 @@ function v5102ScripturesWording(t){
        return the+' Scriptures'+sp+(adv?adv+sp2:'')+(nouns.test(next)?next:v5102PluralVerb(next));})
      // a second verb in the same sentence ("The Scriptures forbid X and calls for Y" -> "and call for Y")
      .replace(/(\bThe Scriptures\b[^.!?;]{1,80}?\band\s+)([a-z]{3,}s)(?=\s+(?:for|to|on|that|the|us|people|believers|against|with)\b)/g,function(m,head,v){return head+v5102PluralVerb(v);})
+     // common teaching verbs after "and" ("The Scriptures forbid X and commands speaking truth" -> "and command")
+     .replace(/(\bThe Scriptures\b[^.!?;]{1,120}?,?\s+and\s+)(commands|condemns|forbids|teaches|warns|calls|says|tells|requires|encourages|urges|treats|describes|speaks|shows|presents|names|promises|forbid)\b/g,function(m,head,v){return head+v5102PluralVerb(v);})
+     // "The Scriptures do not name X, but it commands Y" / "though it does not" -> "they command" / "they do not"
+     .replace(/(\bThe Scriptures\b[^.!?]{1,160}?\b(?:but|and|yet|though|while|so)\s+)it\s+(does|is|has|commands|condemns|forbids|teaches|warns|calls|says|tells|requires|encourages|urges|treats|describes|speaks|shows|presents|names|promises)\b/g,function(m,head,v){return head+'they '+v5102PluralVerb(v);})
      .replace(/\b(the|The)\s+(?:Holy\s+)?(?:Bible|biblical\s+text)\b/g,'$1 Scriptures')
      .replace(/\bBible's\b/g,"Scriptures'")
      .replace(/\bBible\b/g,'Scriptures')
@@ -52993,6 +53027,7 @@ function v5102MoralSafetyLine(q){
 function v5102AnswerProvider(c){
   const d=c.technicalDiagnostics||{},route=String(c.route||'');
   const named=clean(String(d.moralReasoningProvider||d.provider||''));
+  if(/claude|anthropic/i.test(named))return 'Claude (Anthropic)';
   if(/gemini/i.test(named))return 'Gemini (Google AI)';
   if(/openai|gpt/i.test(named))return 'OpenAI (ChatGPT)';
   if(/t310|kjv-v2826|v3046|stable|evaluator|question-routing|source-routing|v2782|v2869/i.test(route))return 'OpenAI (ChatGPT)';
