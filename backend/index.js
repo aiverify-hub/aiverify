@@ -2973,7 +2973,7 @@ function v5102ClaudeTextBody(payload){
   if(!messages.length||messages[0].role!=='user')messages.unshift({role:'user',content:'Answer the request.'});
   if(messages[messages.length-1].role==='assistant')messages.push({role:'user',content:'Continue.'});
   const fmt=payload.text&&payload.text.format;
-  const body={model:clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-haiku-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
+  const body={model:clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-sonnet-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
   if(fmt&&fmt.type==='json_schema'&&fmt.schema&&typeof fmt.schema==='object')body.output_config.format={type:'json_schema',schema:fmt.schema};
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   if(sys.length)body.system=sys.join('\n\n');
@@ -24263,6 +24263,15 @@ function v2780ApplyPolarityValidation(contract,input){
   const expected=v2780SupportPolarity(input,c);
   if(!expected) return c;
   const current=v2780PolarityWord(c.answer),wanted=v2780PolarityWord(expected);
+  // BE_AIV_v5102 (Dec 1): a keyword guess from the explanation no longer overrides an explicit Yes/No the AI wrote
+  // ("Is it safe to take ibuprofen and Tylenol together?" -> AI "Yes", explanation lists risks, guess flipped it to "No").
+  // The sensory rules (odorless, invisible, inaudible) are certain and still correct an explicit answer.
+  const raw0=clean(input),support0=clean([c.why,c.explanation,c.evidence,c.summary,c.supportingInformation].join(' '));
+  const sensoryRule=/^can\b/i.test(raw0)&&((/\b(?:smell|smelled|smelt)\b/i.test(raw0)&&/\b(?:odorless|odourless|has no smell)\b/i.test(support0))||(/\b(?:see|seen)\b/i.test(raw0)&&/\b(?:invisible|cannot be seen)\b/i.test(support0))||(/\b(?:hear|heard)\b/i.test(raw0)&&/\b(?:inaudible|cannot be heard)\b/i.test(support0)));
+  if(wanted&&current&&current!==wanted&&!sensoryRule){
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{polarityValidation:'EXPLICIT_ANSWER_KEPT',polarityExpected:expected});
+    return c;
+  }
   if(wanted&&current!==wanted){
     c.answer=expected;c.analysisResult='Answer';c.status='ANSWERED';
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{polarityValidation:'CORRECTED',polarityExpected:expected});

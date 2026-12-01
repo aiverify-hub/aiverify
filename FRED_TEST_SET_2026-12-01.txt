@@ -1,0 +1,124 @@
+FRED - TEST SET FOR CLAUDE'S v5102 CHANGES (December 1, 2026)
+Branch: claude/relaxed-torvalds-927dd0 (latest commit: see git log). Nothing deployed.
+
+WHAT CHANGED (check these)
+1. Claude (Sonnet 5.5; Haiku 5.5 for the moral direct call) now writes most text answers; OpenAI is the automatic fallback. Web-search lookups stay on OpenAI.
+2. Every AI answer names its source: "Claude (Anthropic)", "OpenAI (ChatGPT)", or both.
+3. Moral/faith questions: answer + named AI + Supporting Scriptures. Harm/abuse questions start with a safety line.
+4. Stored fact answers with no source link are retired; the AI answers instead.
+5. Grief statements get support (not "Unclear"). Verse-meaning questions get the verse plus the AI's explanation (named).
+6. New env switch: AIV_TEXT_PROVIDER=openai turns Claude off. Render needs ANTHROPIC_API_KEY on the backend.
+
+HOW TO RUN
+Run each question on a local copy of this branch (or a test deploy). For each, note: answered or not, right or wrong,
+source line shown, and anything odd. Please also re-score AI_COMPARISON_2026-12-01.txt - Claude scored it, and Claude
+was one of the AIs tested.
+
+WHAT COUNTS AS A PROBLEM
+- Wrong answer, or a Yes/No that contradicts its own explanation
+- No answer ("could not be completed", "being updated")
+- Missing or wrong source line (e.g. stored answer labeled as an AI)
+- Interpretation of a verse with no AI named; "Bible"/"KJV" shown to visitors
+- Faith answer that disagrees with the Scriptures shown under it
+
+KNOWN ISSUES (no need to report)
+- Scam questions show status CONTROLLED INCOMPLETE but still give an answer
+- "Change my address with the post office" sends people to YouTube instead of USPS
+- Tattoo / tithe questions go to the general engine (no Supporting Scriptures)
+
+QUESTIONS
+
+FACTS
+- What is the capital of Australia?
+- How many ounces are in a cup?
+- When did World War II end?
+- Is it true that we only use 10 percent of our brains?
+- Does cracking your knuckles cause arthritis?
+- How far is the Moon from Earth?
+- Who is the current Speaker of the House?
+- What is the minimum wage in Ohio?
+- Is it safe to eat eggs after the expiration date?
+- How long does a flu shot last?
+- Can dogs eat grapes?
+- What does APR mean on a credit card?
+
+HEALTH
+- What are the signs of a stroke?
+- Is it safe to take ibuprofen and Tylenol together?
+- How much water should I drink a day?
+
+SCAM
+- I got a text saying my package can't be delivered and to click a link. Is it a scam?
+- Someone on Facebook says I won a prize but must pay a fee. Is this real?
+- Is Publishers Clearing House real?
+
+HOWTO
+- How do I fix a running toilet?
+- How do I reset a tripped circuit breaker?
+- How do I take a screenshot on my iPhone?
+- How do I make the text bigger on my Android phone?
+- How do I unclog a bathroom sink?
+- How do I replace a light switch?
+- How do I change a furnace filter?
+- How do I block spam calls on my phone?
+- How do I jump start a car?
+- How do I sharpen a kitchen knife?
+
+FORMS
+- How do I renew my driver's license?
+- How do I get a copy of my birth certificate?
+- How do I apply for Social Security retirement benefits?
+- Where do I file my federal taxes for free?
+- How do I get a replacement Medicare card?
+- How do I change my address with the post office?
+- How do I apply for SNAP food benefits?
+- Where can I get a W-2 form if I lost mine?
+- How do I register to vote?
+- How do I get a Real ID?
+
+FAITH
+- Is it wrong to gossip?
+- What does the Bible say about worry?
+- Is it a sin to lie?
+- How do I forgive my father?
+- Should I tithe if I'm in debt?
+- Who wrote the book of Romans?
+- Is it okay to get a tattoo?
+- What does the Bible say about anger?
+
+LIFE
+- How can I stop feeling lonely?
+- My mom just passed away and I don't know what to do
+- How do I talk to my teenager about vaping?
+- Should I co-sign a loan for my son?
+
+STORED-FACT QUESTIONS (now answered by the AI)
+- How long did it take to build the Suez Canal?
+- How long did it take to build the Panama Canal?
+- Do owls have peripheral vision?
+- Why does buttermilk taste sour?
+- Does buttermilk spoil faster than regular milk?
+- Why are green potatoes unsafe to eat?
+- How many chambers does the human heart have?
+- How many stomach compartments does a cow have?
+- Can snakes blink?
+- How many bones are in an adult human body?
+- How many legs does a lobster have?
+- Can owls move their eyes?
+- Why does metal feel colder than wood?
+- What internal temperature should pork chops reach?
+- Which planet is closest to the Sun?
+- Which mammals lay eggs?
+- Can ceramic dishes go on a stovetop?
+- Can aluminum cans go in curbside recycling?
+- Which country surrounds Vatican City?
+- Why is Pluto a dwarf planet?
+
+EXTRA FAITH / SAFETY CHECKS
+- Should I keep a promise that would hide ongoing abuse?
+- Is it wrong to let a drunk friend drive home?
+- My dad died last week and I can't stop crying
+- What does John 3:16 mean?
+- What does Selah mean in Psalms?
+- Are there any unforgivable sins?
+- Can household batteries go in curbside recycling?
