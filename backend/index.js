@@ -2989,6 +2989,9 @@ function v5102ClaudeTextBody(payload){
   const body={model:clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-sonnet-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
   if(fmt&&fmt.type==='json_schema'&&fmt.schema&&typeof fmt.schema==='object')body.output_config.format={type:'json_schema',schema:v5102ClaudeSchema(fmt.schema)};
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
+  // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
+  // advice were dropped in some answers).
+  sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
 }
@@ -26345,6 +26348,16 @@ function v2776FreeSourceAnswerAcceptable(raw,evaluation){
   if(basket===OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER && answer.split(/\s+/).length>48) return false;
   if(v2779IsDirectEntityQuestion(raw)&&!v2779DirectEntityAnswerAcceptable(raw,answer)) return false;
   if(/^(?:the exact .* could not be verified|no reliable answer|needs more evidence)/i.test(answer)) return false;
+  // BE_AIV_v5102 (Fred, Dec 1): "Which country surrounds Vatican City?" was answered with an unrelated Wikipedia sentence
+  // about telephone numbering. A sentence answer must share at least one content word with the question (besides the
+  // named subject); otherwise the free source is not used and the normal answer path runs.
+  if(answer.split(/\s+/).length>6){
+    const stop=/^(?:which|what|whom|whose|where|when|does|have|that|this|there|their|about|into|from|with|many|much|long|tall|than|they|your|were|been|being|would|could|should)$/i;
+    const subject=new Set((raw.match(/\b[A-Z][a-z]+\b/g)||[]).slice(1).map(function(w){return w.toLowerCase();}));
+    const qWords=clean(raw).toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(function(w){return w.length>=4&&!stop.test(w)&&!subject.has(w);});
+    const a=clean(answer).toLowerCase();
+    if(qWords.length&&!qWords.some(function(w){return a.indexOf(w.slice(0,Math.max(4,w.length-2)))>=0;}))return false;
+  }
   const binding=v2777FreeSourceSemanticBinding(raw,e);
   e.technicalDiagnostics=Object.assign({},e.technicalDiagnostics||{}, {
     semanticBinding:binding.ok?'PASS':'FAIL',
@@ -26480,6 +26493,7 @@ async function v2760SinglePassStableEvaluation(raw){
     'For why/how questions, answer should directly state the cause or mechanism in one concise sentence.',
     'For a personal decision (Should I..., Is it okay for me to..., Is it a good idea for me to...), do not answer with only Yes or No: start with It depends and name the two or three deciding factors, unless safety or the law makes one answer clear.',
     'For an either/or question (Is X an A or a B?), answer with the option(s), never Yes or No.',
+    'Never drop a safety condition that the official guidance requires: food safety rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, and manufacturer warnings (do not suggest shortcuts such as heat guns or hair dryers where manufacturers warn against them). For scams, never suggest sending money, gifts or tickets to the person.',
     'When the user asks how a statistic, metric, score, ratio, or measurement is determined, explain the actual calculation or rule in plain language first. Prefer concrete arithmetic or step wording (what is added, subtracted, divided, counted, or compared) over naming an abstract concept such as “point differential” without showing how it is obtained.',
     'If an uncommon technical term is necessary, define it immediately in ordinary words.',
     'Explanation must add only useful supporting facts and must not repeat or rephrase answer. Leave explanation empty when no distinct fact is useful. It must never identify a different item/value/name/term as actually correct, proper, more accurate, or more standard than answer.',
