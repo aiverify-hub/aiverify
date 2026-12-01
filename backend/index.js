@@ -3018,20 +3018,24 @@ function v5102ClaudeTextRequest(payload,timeoutMs){
   });
 }
 // Which AI wrote this request's answer text, for the source line ("Claude (Anthropic)" / "OpenAI (ChatGPT)").
+// Fred (Dec 1 test 2): the Scripture-relevance check is not the answer's author, so its calls are not recorded.
+function v5102AuxiliaryCall(payload){try{return /Biblical Support relevance decision/.test(typeof payload.input==='string'?payload.input:JSON.stringify(payload.input||''));}catch(_e){return false;}}
 function v5102NoteProvider(name){try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc){(sc.providersV5102=sc.providersV5102||new Set()).add(name);}}catch(_e){}}
 function v5102ModelLabel(){
   let set=null;try{const sc=V5003_POLICY_CONTEXT.getStore();set=sc&&sc.providersV5102;}catch(_e){}
   const claude=!!(set&&set.has('claude')),openai=!!(set&&set.has('openai'));
   if(claude&&!openai)return 'Claude (Anthropic)';
   if(claude&&openai)return 'Claude (Anthropic) and OpenAI (ChatGPT)';
-  return 'OpenAI (ChatGPT)';
+  if(openai)return 'OpenAI (ChatGPT)';
+  return '';
 }
 function v2776OpenAIApiRequestJsonRaw(payload, timeoutMs=45000){
-  if(!v5102ClaudeTextEligible(payload))return v2776OpenAIApiRequestJsonRawDirect(payload,timeoutMs).then(function(r){if(r&&r.ok)v5102NoteProvider('openai');return r;});
+  const aux=v5102AuxiliaryCall(payload);
+  if(!v5102ClaudeTextEligible(payload))return v2776OpenAIApiRequestJsonRawDirect(payload,timeoutMs).then(function(r){if(r&&r.ok&&!aux)v5102NoteProvider('openai');return r;});
   const started=Date.now(),claudeLimit=Math.max(3000,Math.round(timeoutMs*0.6));
   return v5102ClaudeTextRequest(payload,claudeLimit).then(function(r){
-    if(r){v5102NoteProvider('claude');try{ANALYTICS_REVIEW_V2889.recordOpenAIResponse(payload,r,{actualRequest:true,provider:'claude'});}catch(_e){}return r;}
-    return v2776OpenAIApiRequestJsonRawDirect(payload,Math.max(3000,timeoutMs-(Date.now()-started))).then(function(r2){if(r2&&r2.ok)v5102NoteProvider('openai');return r2;});
+    if(r){if(!aux)v5102NoteProvider('claude');try{ANALYTICS_REVIEW_V2889.recordOpenAIResponse(payload,r,{actualRequest:true,provider:'claude'});}catch(_e){}return r;}
+    return v2776OpenAIApiRequestJsonRawDirect(payload,Math.max(3000,timeoutMs-(Date.now()-started))).then(function(r2){if(r2&&r2.ok&&!aux)v5102NoteProvider('openai');return r2;});
   });
 }
 function v2776OpenAIApiRequestJsonRawDirect(payload, timeoutMs=45000){
@@ -25023,7 +25027,10 @@ function v3491PracticalUxIntent(raw){
   // A video remains appropriate for a hands-on procedure, but it must not replace a short direct answer.
   const simpleInspection=/^(?:how\s+(?:do|can)\s+i)\s+(?:tell|know|check|identify|recognize|determine|find\s+out)\b/.test(s)
     || /\b(?:what\s+marking|what\s+sign|what\s+should\s+i\s+look\s+for)\b/.test(s);
-  if(howTo&&visualTask&&!simpleInspection)return 'VISUAL_HOWTO';
+  // BE_AIV_v5102 (Fred, Dec 1): government paperwork and account tasks (name change, registration, credit freeze,
+  // passwords) are not hands-on jobs, so they never get a YouTube-only answer.
+  const paperwork=/\b(?:name\s+change|change\s+(?:my|your|her|his)\s+(?:last\s+)?name|register|registration|licen[cs]e|permit|passport|social\s+security|medicare|medicaid|irs|tax(?:es)?|credit\s+(?:freeze|report|score)|freeze\s+(?:my\s+)?credit|password|account|address\s+with|post\s+office|usps|title|benefits?|apply|application|court|ticket)\b/.test(s);
+  if(howTo&&visualTask&&!simpleInspection&&!paperwork)return 'VISUAL_HOWTO';
   return '';
 }
 function v3491YoutubeSearchUrl(query){
@@ -33017,7 +33024,7 @@ function v5001AdministrativeContext(raw){
 // asking "which country?". Other countries are a later release. Links checked November 25, 2026.
 const V5100_US_DEFAULT_SERVICES=[
   {test:/\bpassport\b/i,answer:'Apply for or renew a U.S. passport through the U.S. Department of State.',why:'The State Department’s passport site has the application forms, renewal steps, fees, and where to apply in person. Not a U.S. citizen? Use your own country’s passport office.',source:'U.S. Department of State — Passports',url:'https://travel.state.gov/content/travel/en/passports.html',label:'Open U.S. Passports'},
-  {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Replace your Social Security card through the Social Security Administration.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
+  {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Apply for a new or replacement Social Security card through the Social Security Administration.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
   {test:/\bfood\s+assistance\b/i,answer:'Apply for food assistance (SNAP) through your state’s office; the U.S. Department of Agriculture lists every state’s application page.',why:'SNAP (Supplemental Nutrition Assistance Program) is run by each state. Choose your state on the directory to reach its official application, including online applications where offered.',source:'U.S. Department of Agriculture — SNAP State Directory',url:'https://www.fna.usda.gov/snap/state-directory',label:'Open SNAP State Directory'},
   {test:/\bmedicare\s+card\b/i,answer:'Order a replacement Medicare card through Medicare.',why:'Medicare’s page explains how to print or order a replacement card online through your Medicare account, or by calling 1-800-MEDICARE (1-800-633-4227).',source:'Medicare — Your Medicare Card',url:'https://www.medicare.gov/basics/get-started-with-medicare/using-medicare/your-medicare-card',label:'Open Your Medicare Card'},
   {test:/\bdriver'?s?\s+licen[cs]e\b/i,answer:'Driver’s licenses are issued by each state’s motor vehicle office; USA.gov links to every state’s office.',why:'Choose your state on USA.gov’s State Motor Vehicle Services page to reach its official office for renewals, replacements and new licenses.',source:'USA.gov — State Motor Vehicle Services',url:'https://www.usa.gov/state-motor-vehicle-services',label:'Open State Motor Vehicle Services'},
@@ -33031,7 +33038,7 @@ function v5100UsDefaultService(raw,x){
   // word that is not a U.S. term or sentence-first is treated as a possible place, so the U.S. default is not assumed.
   // Fred v5100 recheck: the U.S. default is used only when every word of the request is a known, ordinary word (case does
   // not matter). Any other word, such as a country, demonym or state name, keeps the existing question.
-  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace mail mailing online moving move moved moving another new old after before just recently state states child childs children kid kids son daughter baby babys infant minor teen teenager expired expiring expire lost stolen damaged first time replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
+  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace mail mailing online moving move moved moving another new old after before just recently state states child childs children kid kids son daughter baby babys infant minor teen teenager newborn newborns born grandchild grandson granddaughter expired expiring expire lost stolen damaged first time replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
   // v5102 (Cary, Nov 29 2026: "How do I renew my driver's license in North Carolina?" was asked "Which country?"): a U.S.
   // state name is a U.S. place, so it no longer blocks the U.S. default. Georgia is left out (also a country).
   ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','hampshire','jersey','mexico','york','north','south','carolina','dakota','ohio','oklahoma','oregon','pennsylvania','rhode','island','tennessee','texas','utah','vermont','virginia','west','washington','wisconsin','wyoming','dc','columbia','district','s'].forEach(function(w){KNOWN.add(w);});
@@ -33240,6 +33247,8 @@ function v3044NonMoralMoralVerbSense(raw){
   if(!s)return false;
   const technicalMock=v3045TechnicalProgrammingMockSense(raw);
   const scientificFalsification=/\bfalsif\w*\b/.test(s)&&/\b(?:null\s+hypothesis|hypothesis|scientific\s+claim|scientific\s+theory|experiment|experimental\s+result)\b/.test(s)&&!/\bfalsif\w*\s+(?:record|report|statement|evidence|invoice|expense|safety\s+(?:record|report|data))\b/.test(s);
+  const casualCheat=/\bcheat(?:ing|ed)?\s+(?:on\s+)?(?:my|a|your|the|his|her|our)?\s*(?:diet|meal\s+plan|keto|fast|workout|exercise\s+plan|cleanse)\b|\bcheat\s+(?:meal|day)s?\b/.test(s);
+  if(casualCheat)return true;
   const sportsSteal=/\bsteal(?:ing)?\b/.test(s)&&/\b(?:second|third|home)\s+base\b|\b(?:baseball|softball|runner|pitch|pitcher|inning|outs?)\b/.test(s);
   const parserForgiveness=/\bforgive\b/.test(s)&&/\b(?:parser|compiler|syntax|trailing\s+comma|rounding\s+error|floating[-\s]+point|tolerance|whitespace|malformed\s+input)\b/.test(s);
   const physicalLie=/\blie\b/.test(s)&&/\b(?:phone|board|device|panel|screen|book|paper|object|part|piece|tile)\b/.test(s)&&/\b(?:flat|down|horizontal|face\s+up|face\s+down|on\s+its\s+side)\b/.test(s);
@@ -51211,7 +51220,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -53169,6 +53178,8 @@ function v5102MoralRetryRescue(c,raw){
 }
 // Safety comes before verses: a moral question about someone being hurt or in danger keeps one plain safety step.
 function v5102MoralSafetyLine(q){
+  if(/\b(?:suicid\w*|kill\s+(?:myself|himself|herself|themselves)|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|take\s+(?:my|his|her|their)\s+own\s+life|self[-\s]?harm)\b/i.test(String(q||'')))
+    return 'If you or someone you know is thinking about suicide, call or text 988 (Suicide & Crisis Lifeline) now, any time. If someone is in immediate danger, call 911.';
   return /\b(?:abuse[ds]?|abusing|abusive|being\s+(?:hurt|harmed)|harm(?:ed|ing|ful)?|hurt(?:ing)?|in\s+danger|dangerous|unsafe|violen\w*|threat\w*|drunk|assault\w*|molest\w*|suicid\w*|kill\w*)\b/i.test(String(q||''))
     ?'Safety first: if someone is being hurt or is in danger, tell someone who can protect them now, and call 911 (or your local emergency number) if the danger is immediate.':'';
 }
@@ -53272,11 +53283,13 @@ function v5102NameModelSource(c){
     return c;
   }
   const src=clean(String(c.source||''));
-  if(/^OpenAI \(ChatGPT\), not checked/.test(src))return v5102ShowSource(c,v5102ModelLabel()+', not checked against a website in this scan');
-  if(/^OpenAI \(ChatGPT\)/.test(src))return v5102ShowSource(c,v5102ModelLabel());
+  if(/^OpenAI \(ChatGPT\), not checked/.test(src))return v5102ShowSource(c,(v5102ModelLabel()||'OpenAI (ChatGPT)')+', not checked against a website in this scan');
+  if(/^OpenAI \(ChatGPT\)/.test(src))return v5102ShowSource(c,(v5102ModelLabel()||'OpenAI (ChatGPT)'));
   if(src&&!/^(?:openai|openai model knowledge|model knowledge|ai|general knowledge)$/i.test(src))return c;
   if(/faith|bible|scripture|kjv|moral/i.test(String(c.route||''))&&/scripture/i.test(src))return c;
-  v5102ShowSource(c,v5102ModelLabel());
+  if(/distress-statement|grief-statement/.test(String(c.route||'')))return c; // our own support text, not an AI answer
+  const label=v5102ModelLabel();if(!label)return c; // answer came from AIVerify's own stored text, not an AI call
+  v5102ShowSource(c,label);
   return c;
 }
 // Shows a named source line (an AI that wrote the answer) on the page. The earlier source-integrity step may have
@@ -53329,6 +53342,26 @@ function v5102GriefStatement(raw){
   return new RegExp('\\bmy\\s+'+who+'\\b[^.?!]{0,40}\\b(?:died|passed away|passed on|was killed|is gone)\\b').test(s)
     ||new RegExp('\\b(?:i|we)\\s+(?:just\\s+)?lost\\s+(?:my|our)\\s+'+who+'\\b').test(s)
     ||/\b(?:i'm|i am)\s+grieving\b/.test(s);
+}
+// "My parents are getting divorced and I'm upset" was answered "Unclear". A statement of personal distress (not a
+// question, no danger words) gets a short supportive answer from the same pattern as the grief answer.
+function v5102DistressStatement(raw){
+  const s=clean(String(raw||'')).toLowerCase().replace(/[’]/g,"'");
+  if(!s||/\?\s*$/.test(s)||/\b(?:kill|suicid\w*|hurt\s+(?:myself|me)|abus\w*|danger|threat\w*|hit\s+me|end\s+my\s+life)\b/.test(s))return false;
+  return /\b(?:i'm|i\s+am|i\s+feel|i've\s+been|feeling)\s+(?:so\s+|really\s+|very\s+)?(?:upset|sad|heartbroken|devastated|lonely|alone|scared|afraid|anxious|overwhelmed|depressed|hurt|lost|angry|stressed|worried|miserable|empty)\b/.test(s);
+}
+function v5102DistressSupport(c,raw){
+  if(!c||typeof c!=='object'||!v5102DistressStatement(raw)||v5102GriefStatement(raw)||/faith-practical|safety/i.test(String(c.route||'')))return c;
+  if(c.status==='ANSWERED'&&!/^(?:unclear|unverified|not verified|cannot be verified|no|yes|inaccurate|accurate)\b/i.test(clean(String(c.answer||''))))return c;
+  c.route='everyday-help/distress-statement/v5102';c.classification='PERSONAL SUPPORT';
+  c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
+  c.answer='I am sorry you are going through this. What you are feeling makes sense, and you do not have to carry it alone.';
+  c.answerList=['Talk with someone you trust today: a friend, family member, pastor, or counselor.','Take care of the basics: sleep, meals, and a little time outside.','If the feelings keep getting heavier or last for weeks, talk with your doctor or a counselor. If you ever feel unsafe, call or text 988.'];
+  c.bullets=c.answerList.slice();c.why='';c.explanation='';c.summary='';c.evidence='';c.confidence='';
+  c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
+  c.source='';c.sourceBasis='';c.sourceUrl='';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102DistressSupport:'YES'});
+  return c;
 }
 function v5102GriefSupport(c,raw){
   if(!c||typeof c!=='object'||!v5102GriefStatement(raw)||/faith-practical|safety/i.test(String(c.route||'')))return c;
