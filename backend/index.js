@@ -5669,6 +5669,25 @@ function v3536GovernmentImpersonationPaymentScamIntent(value){
   const unusualPayment=/\b(?:gift\s*cards?|prepaid\s+cards?|wire\s+transfer|western\s+union|moneygram|cryptocurrency|crypto|bitcoin|cash\s+app|venmo|zelle|payment\s+app)\b/i.test(s);
   return !!(authority&&unusualPayment&&(coercion||/\b(?:pay|payment|send|owe|taxes?|fees?)\b/i.test(s)));
 }
+// BE_AIV_v5102 (Dec 1 test): "Is it safe to pay someone with a gift card for a debt?" got a Scripture answer about debt.
+// Paying a person, bill or debt with gift cards is a scam warning sign whoever is asking for it.
+function v5102GiftCardPaymentScamResponse(value){
+  const raw=clean(value),s=raw.toLowerCase();
+  if(!raw||/^https?:\/\//i.test(raw)||v3536GovernmentImpersonationPaymentScamIntent(raw))return '';
+  if(!/\bgift\s*cards?\b/.test(s)||!/\b(?:pay|paying|payment|send|owe|debt|bill|fine|fee|loan|rent|deposit)\b/.test(s))return '';
+  if(!/\b(?:safe|ok|okay|scam|real|legit|legitimate|should\s+i|can\s+i|is\s+it)\b/.test(s))return '';
+  if(/\b(?:give|gift|present|birthday|christmas|holiday|buy\s+(?:a|some)\s+gift)\b[\s\S]{0,40}\b(?:friend|family|kid|child|teacher|mom|dad)\b/.test(s)&&!/\b(?:debt|bill|owe|fine|fee|loan)\b/.test(s))return '';
+  return v2665ContractText(raw,{
+    route:'consumer-safety/gift-card-payment-scam/v5102',classification:'PAYMENT SCAM WARNING',status:'ANSWERED',
+    answer:'No. Paying a debt, bill or person with gift cards is a common scam warning sign.',
+    why:'Real businesses, agencies and lenders do not demand gift cards as payment. Once you share the card numbers, the money is usually gone. Pay through the company’s official billing method, and check any demand by contacting the business at a number you look up yourself.',
+    evidence:'The Federal Trade Commission warns that anyone who demands payment by gift card is a scammer.',
+    source:'Federal Trade Commission',sourceBasis:'Federal Trade Commission',
+    sourceUrl:'https://consumer.ftc.gov/articles/avoiding-and-reporting-gift-card-scams',
+    supportingInformation:'If you already paid with a gift card, contact the company that issued the card right away and report it at ReportFraud.ftc.gov.',
+    confidence:'High confidence',outputBasket:OUTPUT_FORMAT_BASKETS.YES_NO
+  });
+}
 function v3536GovernmentImpersonationPaymentScamResponse(value){
   const raw=clean(value);
   if(!v3536GovernmentImpersonationPaymentScamIntent(raw))return '';
@@ -33012,7 +33031,7 @@ function v5100UsDefaultService(raw,x){
   // word that is not a U.S. term or sentence-first is treated as a possible place, so the U.S. default is not assumed.
   // Fred v5100 recheck: the U.S. default is used only when every word of the request is a known, ordinary word (case does
   // not matter). Any other word, such as a country, demonym or state name, keeps the existing question.
-  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
+  const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace mail mailing online moving move moved moving another new old after before just recently state states child childs children kid kids son daughter baby babys infant minor teen teenager expired expiring expire lost stolen damaged first time replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
   // v5102 (Cary, Nov 29 2026: "How do I renew my driver's license in North Carolina?" was asked "Which country?"): a U.S.
   // state name is a U.S. place, so it no longer blocks the U.S. default. Georgia is left out (also a country).
   ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','hampshire','jersey','mexico','york','north','south','carolina','dakota','ohio','oklahoma','oregon','pennsylvania','rhode','island','tennessee','texas','utah','vermont','virginia','west','washington','wisconsin','wyoming','dc','columbia','district','s'].forEach(function(w){KNOWN.add(w);});
@@ -54055,7 +54074,7 @@ const server=http.createServer(async (req,res)=>{
         }
 
         // v3536: coercive government-impersonation payment scams own before generic source discovery.
-        const v3536GovernmentScamPreflight=v3536GovernmentImpersonationPaymentScamResponse(input);
+        const v3536GovernmentScamPreflight=v3536GovernmentImpersonationPaymentScamResponse(input)||v5102GiftCardPaymentScamResponse(input);
         v3208Perf('government-impersonation-scam-preflight','owned='+(v3536GovernmentScamPreflight?'YES':'NO'));
         if(v3536GovernmentScamPreflight){
           const publicBody=v3603AnswerCompletenessIntegrity(v3208PublicModelSourceLabel(v3536GovernmentScamPreflight),input);
