@@ -2988,7 +2988,7 @@ function v5102ClaudeTextBody(payload){
   if(!messages.length||messages[0].role!=='user')messages.unshift({role:'user',content:'Answer the request.'});
   if(messages[messages.length-1].role==='assistant')messages.push({role:'user',content:'Continue.'});
   const fmt=payload.text&&payload.text.format;
-  const body={model:clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-sonnet-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
+  const body={model:clean(payload.claudeModelV5102||'')||clean(process.env.AIV_CLAUDE_TEXT_MODEL)||'claude-sonnet-5-5',max_tokens:Math.max(Number(payload.max_output_tokens)||4000,2000),output_config:{effort:'low'},messages:messages};
   if(fmt&&fmt.type==='json_schema'&&fmt.schema&&typeof fmt.schema==='object')body.output_config.format={type:'json_schema',schema:v5102ClaudeSchema(fmt.schema)};
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
@@ -51242,13 +51242,15 @@ async function v5102AnswerCheck(raw,body){
     const c=entries[0].contract;
     const failed=/UNAVAILABLE|INCOMPLETE|PENDING|NONFINAL/i.test(String(c.status||''))||/currently being updated|could not be completed|could not verify|cannot be answered in this early release|^unclear\.?$/i.test(clean(String(c.answer||'')));
     if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c,raw)))return null;
+    // speed: an answer that already cites an official government page is not re-checked
+    if(!failed&&/^https?:\/\/(?:[a-z0-9-]+\.)*(?:gov|mil)(?:\/|$)|^https?:\/\/(?:[a-z0-9-]+\.)*(?:ssa\.gov|irs\.gov|usa\.gov|cdc\.gov|medicare\.gov|state\.gov|ftc\.gov|consumerfinance\.gov)/i.test(String(c.sourceUrl||''))&&!/free-source|wikipedia/i.test(String(c.route||'')))return null;
     const cannedNonAnswer=/cannot be answered in this early release|could not be completed|currently being updated/i.test(clean(String(c.answer||'')));
     if(failed&&!cannedNonAnswer&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     if(failed&&/credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
-    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). No markdown.';
+    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). Write the answer and explanation for the visitor about the subject itself: never mention or critique the shown answer, a draft, a contradiction, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true; do not replace a sourced figure with uncertainty. No markdown.';
     const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
-    const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:900,text:{format:{type:'json_object'}}},8000);
+    const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5',text:{format:{type:'json_object'}}},6000); // speed: Haiku for the check
     if(!r||!r.ok)return null;
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
     if(j&&j.ok===true)return /INCOMPLETE/i.test(String(c.status||''))&&clean(String(c.answer||''))?{approved:true,inputHash:v3700IntegrityHash(String(raw))}:null;
@@ -51260,9 +51262,10 @@ function v5102ApplyAnswerCheck(c,raw){
   let fix=null;try{const sc=V5003_POLICY_CONTEXT.getStore();fix=sc&&sc.answerCheckV5102;}catch(_e){}
   if(!fix||!c||typeof c!=='object'||fix.inputHash!==v3700IntegrityHash(String(raw)))return c;
   if(fix.approved){if(/INCOMPLETE/i.test(String(c.status||''))){c.status='ANSWERED';c.analysisResult='Answer';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'APPROVED_COMPLETE'});}return c;}
-  c.answer=fix.answer;c.why=fix.explanation;c.explanation=fix.explanation;c.summary='';c.evidence='';
+  const fixWhy=v5102StripMetaNotes(fix.explanation||'');
+  c.answer=fix.answer;c.why=fixWhy;c.explanation=fixWhy;c.summary='';c.evidence='';
   c.answerList=[];c.bullets=[];c.status='ANSWERED';c.analysisResult='Answer';
-  c.suppressExplanation=!fix.explanation;c.hideExplanation=!fix.explanation;c.explanationRequired=false;
+  c.suppressExplanation=!fixWhy;c.hideExplanation=!fixWhy;c.explanationRequired=false;
   c.sourceUrl='';c.primarySourceUrl='';c.actionLinkUrl='';c.actionLinkLabel='';
   v5102ShowSource(c,'Claude (Anthropic), answer checked and corrected in this scan');
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'CORRECTED'});
@@ -53548,7 +53551,7 @@ function v5102StripMetaNotes(t){
   const meta=/\b(?:(?:a|an|this\s+is\s+a|this\s+is\s+the)\s+)?(?:stable|general|standard|common)\s+(?:stable\s+)?(?:how-to\s+|everyday\s+|practical\s+)?(?:question|advice|guidance|setup\s+process|method)\b(?:\s+(?:about|for|asking))?|\bnot\s+a\s+(?:factual|verifiable)\s+claim\b|\brather\s+than\s+a\s+verifiable\s+claim\b|\brequir(?:ing|es)\s+verification\b|\bis\s+the\s+term\s+used\s+here\b|\bthe\s+answer\s+(?:gives|covers|explains|provides)\b|\bthe\s+(?:question|user|visitor)\s+(?:asks|asked|is\s+asking|wants|wanted)\b|\bclaim\s+verdict\b|\bfactual\s+identifier\b|\bstable\s+(?:[a-z-]+\s+){0,2}(?:instruction|instructions|question|advice|guidance|evaluation|answer|process)\b|\boutput\s+format\b|\bfactual\s+evaluation\b|^this\s+is\s+the\s+standard\b/i;
   const parts=text.split(/(?<=[.!?])\s+(?=[A-Z(“"])/);
   // Sentences that describe the answer itself instead of the subject ("The response gives commonly recommended steps...").
-  const selfRef=/^\s*(?:(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)|the\s+(?:retrieved|provided|supplied|available)\s+sources?\s+(?:were|was|are|is|did)|the\s+(?:request|question|input)\s+is\s+(?:informational|a|an|asking))/i;
+  const selfRef=/^\s*(?:(?:the|this)\s+(?:shown|original|previous|earlier)\s+(?:answer|response|explanation)|(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)|the\s+(?:retrieved|provided|supplied|available)\s+sources?\s+(?:were|was|are|is|did)|the\s+(?:request|question|input)\s+is\s+(?:informational|a|an|asking))/i;
   const kept=parts.filter(function(x){return !meta.test(x)&&!selfRef.test(x);});
   return kept.join(' ').trim();
 }
