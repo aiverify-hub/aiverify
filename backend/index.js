@@ -51226,10 +51226,12 @@ function v3700ExplicitBoundPolarity(raw,explanation){
 // North Carolina property-tax question answered with a federal deduction). One final check asks Claude whether the
 // answer actually and correctly answers the question; when it does not, Claude's corrected answer is published and
 // named as the source. Faith/Scripture, official-service, emergency, grief and how-to-video answers are not changed.
-function v5102AnswerCheckEligible(c){
+function v5102AnswerCheckEligible(c,raw){
   if(!c||typeof c!=='object'||!clean(String(c.answer||'')))return false;
   const route=String(c.route||'');
-  if(/faith|bible|kjv|scripture|moral|us-default|grief|distress|visual-howto|credential|personal-threat|safety\//i.test(route))return false;
+  const faithWords=/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|christian|faith|sin|sinful|church|pray|prayer|holy|verse|psalm|gospel|moral|morally|wrong|right\s+thing|ethical|honest|dishonest)\b/i.test(String(raw||''));
+  if(/faith|bible|kjv|scripture|moral/i.test(route)&&faithWords)return false;
+  if(/us-default|grief|distress|visual-howto|credential|personal-threat|safety\//i.test(route))return false;
   if(c.technicalDiagnostics&&(c.technicalDiagnostics.v5102EmergencyFirst||c.technicalDiagnostics.v5102GriefSupport))return false;
   return true;
 }
@@ -51239,7 +51241,7 @@ async function v5102AnswerCheck(raw,body){
     const entries=v3700ContractLines(body).entries;if(entries.length!==1)return null;
     const c=entries[0].contract;
     const failed=/UNAVAILABLE|INCOMPLETE|PENDING|NONFINAL/i.test(String(c.status||''))||/currently being updated|could not be completed|could not verify|cannot be answered in this early release|^unclear\.?$/i.test(clean(String(c.answer||'')));
-    if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c)))return null;
+    if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c,raw)))return null;
     if(failed&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
     const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. No markdown.';
@@ -53420,7 +53422,7 @@ function v5102DependsNotVerdict(c,raw){
 // care?", "CO alarm going off but I feel fine" did not lead with the emergency action.
 function v5102EmergencyLine(raw){
   const s=String(raw||'').toLowerCase();
-  if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:alarm|detector|beep|going\s+off|sounding)\b/.test(s))
+  if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:going\s+off|went\s+off|is\s+beeping|keeps\s+beeping|beeping|sounding|is\s+on\s+right\s+now|just\s+went)\b/.test(s)&&/\b(?:my|our|the)\b/.test(s))
     return 'Leave the building now with everyone (and pets), then call 911 or the fire department from outside. Do not go back in until responders say it is safe.';
   if(/\b(?:drunk|intoxicated|impaired|been\s+drinking)\b/.test(s)&&/\b(?:driv\w*|car|keys|behind\s+the\s+wheel)\b/.test(s))
     return 'Safety first: do not let an impaired person drive. Take the keys if you safely can and arrange a sober ride, a taxi or a place to stay. If they drive off impaired, call 911.';
