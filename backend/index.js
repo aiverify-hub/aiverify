@@ -2994,7 +2994,8 @@ function v5102ClaudeTextBody(payload){
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
   // advice were dropped in some answers).
   sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer truly depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No: give the most common safe answer first, then what it depends on. Do not open with It depends when a direct answer exists (a dog bite that broke the skin: yes, clean it and see a doctor).');
-  sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer. Never offer a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen).');
+  sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer. Never offer a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen). A sudden new symptom (sudden hearing loss, sudden vision loss, sudden weakness) needs medical assessment right away: never give a waiting window such as within 24 to 72 hours. When an appliance or tool keeps tripping a GFCI or breaker, sparks, smokes or overheats, say to stop using and unplug it and have it checked or replaced; never suggest trying it in another outlet.');
+  sys.push('Use the facts the visitor already gave (a state, a date, who is involved) and answer from them: never ask again for a place or detail they stated, and when they quote dates (a 2018 event in today’s headline) reason from those dates. Keep separate things separate: forgiving a person who owes money means letting go of resentment; it does not cancel the debt (they can still be asked to repay) and does not require lending again, so never describe forgiving them as forgiving the debt unless the visitor said so; an authorized payment is not an unauthorized charge.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
 }
@@ -32993,6 +32994,12 @@ function v5002CountryMentions(text){
   }
   return found.filter(x=>!found.some(y=>y!==x&&y.start<=x.start&&y.end>=x.end&&(y.end-y.start>x.end-x.start)));
 }
+const V5103_US_STATES=['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','district of columbia','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming'];
+function v5103UsStateIn(text){
+  const t=' '+String(text||'').toLowerCase().replace(/[^a-z]+/g,' ')+' ';
+  let best='';for(const st of V5103_US_STATES)if(t.includes(' '+st+' ')&&st.length>best.length)best=st;
+  return best;
+}
 function v5002AdministrativeJurisdiction(raw,a){
   a=a||v5001AdministrativeIntent(raw);if(!a)return null;
   const clause=v5002AdministrativeClause(raw);
@@ -33000,6 +33007,9 @@ function v5002AdministrativeJurisdiction(raw,a){
   const origin=clause.match(/\b(?:issued\s+(?:in|by)|registered\s+in|(?:certificate|record)\s+(?:from|for))\s+(.+)$/i);
   const place=origin?origin[1]:a.record?'':(clause.match(/\b(?:for|in|from)\s+(.+)$/i)||[])[1]||'';
   const mentions=v5002CountryMentions(place),codes=[...new Set(mentions.map(x=>x.code))];
+  // A named U.S. state is an explicit U.S. issuer (Fred S7-062: "death certificate from Virginia" was asked "which country?").
+  if(!codes.length&&!/\b(?:or|either|maybe|unsure|not\s+in|not\s+from)\b/i.test(place)){const st=v5103UsStateIn(place);
+    if(st)return {status:'BOUND',country:'US',issuer:st,request:clean(raw),role:a.record?'issuing':'applicable'};}
   if(codes.length!==1||/\b(?:or|either|maybe|unsure|not\s+in|not\s+from)\b/i.test(place))return {status:codes.length>1?'AMBIGUOUS':'MISSING',country:'',issuer:'',request:clean(raw)};
   let issuer=place;for(const m of mentions.slice().sort((x,y)=>y.start-x.start))issuer=issuer.slice(0,m.start)+issuer.slice(m.end);
   issuer=clean(issuer.replace(/[.,!?]/g,' ').replace(/\b(?:the|country|online|please)\b/gi,' '));
@@ -46328,6 +46338,9 @@ function v3440VerificationWorthiness(raw,body){
   try{if(typeof v3044MoralQuestionIntent==='function'&&v3044MoralQuestionIntent(original))return 'NONE';}catch(_e){}
   try{if(typeof v3261SubjectiveNonfactualQuestion==='function'&&v3261SubjectiveNonfactualQuestion(original))return 'NONE';}catch(_e){}
   if(typeof v3622ConsumerTimingAdviceIntent==='function'&&v3622ConsumerTimingAdviceIntent(original))return 'LIGHT';
+  // Reasoning from dates the visitor supplied needs no outside lookup (Fred S7-093: "a headline is dated today but the
+  // story says the event happened in 2018. Is it today's event?" got SOURCE LOOKUP UNAVAILABLE).
+  if(/\b(?:headline|article|story|post|video|photo|picture|email|message)\b/i.test(original)&&/\b(?:19|20)\d\d\b/.test(original)&&/\b(?:dated|posted|published|shared|today|says|said)\b/i.test(original)&&/\b(?:is\s+(?:it|this|that)|does\s+(?:that|this|it)\s+mean|did\s+it\s+happen|was\s+it)\b/i.test(original))return 'NONE';
 
   // Explicitly attributed facts must actually be checked against the named authority.
   try{if(typeof v3328ExplicitAuthorityPlan==='function'&&v3328ExplicitAuthorityPlan(original))return 'STRONG';}catch(_e){}
@@ -51251,7 +51264,7 @@ async function v5102AnswerCheck(raw,body){
     if(failed&&!cannedNonAnswer&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     if(failed&&/credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
-    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). Write the answer and explanation for the visitor about the subject itself: never mention or critique the shown answer, a draft, a contradiction, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true; do not replace a sourced figure with uncertainty. No markdown.';
+    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). A sudden new symptom needs medical assessment right away, never a waiting window; an appliance that keeps tripping a GFCI or breaker should be unplugged and checked, never tried in another outlet. Write the answer and explanation for the visitor about the subject itself: never mention or critique the shown answer, a draft, a contradiction, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true; do not replace a sourced figure with uncertainty. No markdown.';
     const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
     const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5',text:{format:{type:'json_object'}}},6000); // speed: Haiku for the check
     if(!r||!r.ok)return null;
