@@ -2996,7 +2996,7 @@ function v5102ClaudeTextBody(payload){
   sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer truly depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No: give the most common safe answer first, then what it depends on. Do not open with It depends when a direct answer exists (a dog bite that broke the skin: yes, clean it and see a doctor).');
   sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer. Never offer a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen). A sudden new symptom (sudden hearing loss, sudden vision loss, sudden weakness) needs medical assessment right away: never give a waiting window such as within 24 to 72 hours. When an appliance or tool keeps tripping a GFCI or breaker, sparks, smokes or overheats, say to stop using and unplug it and have it checked or replaced; never suggest trying it in another outlet. When suggesting deleting photos or files to free space, warn that deleting from a synced service (iCloud Photos, Google Photos) deletes it from every device and the cloud; point to the device-only option (Optimize Storage, Free up space) or a separate verified copy.');
   sys.push('Exact rules: state a legal deadline, fee, dollar limit or tax rule only when you are sure of the current figure for that place; otherwise say it has a deadline and name the official page to check. Never state a legal or tax ownership rule as absolute when it depends on the facts (say it can be treated as, or may).');
-  sys.push('Use the facts the visitor already gave (a state, a date, who is involved) and answer from them: never ask again for a place or detail they stated, and when they quote dates (a 2018 event in today’s headline) reason from those dates. Keep separate things separate: forgiving a person who owes money means letting go of resentment; it does not cancel the debt (they can still be asked to repay) and does not require lending again, so never describe forgiving them as forgiving the debt unless the visitor said so; an authorized payment is not an unauthorized charge.');
+  sys.push('Use the facts the visitor already gave (a state, a date, who is involved) and answer from them: never ask again for a place or detail they stated, and when they quote dates (a 2018 event in today’s headline) reason from those dates. For an either/or question (X, or Y?), name which option is right in the first words; never answer it with a bare Yes or No. Keep separate things separate: forgiving a person who owes money means letting go of resentment; it does not cancel the debt (they can still be asked to repay) and does not require lending again, so never describe forgiving them as forgiving the debt unless the visitor said so; an authorized payment is not an unauthorized charge.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
 }
@@ -33061,7 +33061,7 @@ function v5001AdministrativeContext(raw){
 // asking "which country?". Other countries are a later release. Links checked November 25, 2026.
 const V5100_US_DEFAULT_SERVICES=[
   {test:/\bpassport\b/i,answer:'Apply for or renew a U.S. passport through the U.S. Department of State.',why:'The State Department’s passport site has the application forms, renewal steps, fees, and where to apply in person. Not a U.S. citizen? Use your own country’s passport office.',source:'U.S. Department of State — Passports',url:'https://travel.state.gov/content/travel/en/passports.html',label:'Open U.S. Passports'},
-  {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Apply for a new or replacement Social Security card through the Social Security Administration.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
+  {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Apply for a new or replacement Social Security card through the Social Security Administration; replacement cards are free.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
   {test:/\bfood\s+assistance\b/i,answer:'Apply for food assistance (SNAP) through your state’s office; the U.S. Department of Agriculture lists every state’s application page.',why:'SNAP (Supplemental Nutrition Assistance Program) is run by each state. Choose your state on the directory to reach its official application, including online applications where offered.',source:'U.S. Department of Agriculture — SNAP State Directory',url:'https://www.fna.usda.gov/snap/state-directory',label:'Open SNAP State Directory'},
   {test:/\bmedicare\s+card\b/i,answer:'Order a replacement Medicare card through Medicare.',why:'Medicare’s page explains how to print or order a replacement card online through your Medicare account, or by calling 1-800-MEDICARE (1-800-633-4227).',source:'Medicare — Your Medicare Card',url:'https://www.medicare.gov/basics/get-started-with-medicare/using-medicare/your-medicare-card',label:'Open Your Medicare Card'},
   {test:/\bdriver'?s?\s+licen[cs]e\b/i,answer:'Driver’s licenses are issued by each state’s motor vehicle office; USA.gov links to every state’s office.',why:'Choose your state on USA.gov’s State Motor Vehicle Services page to reach its official office for renewals, replacements and new licenses.',source:'USA.gov — State Motor Vehicle Services',url:'https://www.usa.gov/state-motor-vehicle-services',label:'Open State Motor Vehicle Services'},
@@ -33076,6 +33076,8 @@ function v5100UsDefaultService(raw,x){
   // Fred v5100 recheck: the U.S. default is used only when every word of the request is a known, ordinary word (case does
   // not matter). Any other word, such as a country, demonym or state name, keeps the existing question.
   const KNOWN=new Set('i we me my our a an the to for of in on at by from with and or please help can could would will should do does how where what need want like get got apply application applications applying replace mail mailing online moving move moved moving another new old after before just recently state states child childs children kid kids son daughter baby babys infant minor teen teenager newborn newborns born grandchild grandson granddaughter expired expiring expire lost stolen damaged first time replacement renew renewal request order obtain new lost stolen damaged old expired copy copies certified online form forms card social security ss passport passports birth death marriage divorce certificate certificates record records food assistance benefits snap us u.s u.s. usa america american united states my child son daughter baby kid kids medicare driver driver\'s drivers license licence licenses dmv state'.split(' '));
+  // Fred set 8 (S8-058): ordinary condition words ("free", "worn off", "faded") no longer block the U.S. default.
+  'free if has is it lettering worn off faded torn ripped broken unreadable damaged name changed'.split(' ').forEach(function(w){KNOWN.add(w);});
   // v5102 (Cary, Nov 29 2026: "How do I renew my driver's license in North Carolina?" was asked "Which country?"): a U.S.
   // state name is a U.S. place, so it no longer blocks the U.S. default. Georgia is left out (also a country).
   ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','hampshire','jersey','mexico','york','north','south','carolina','dakota','ohio','oklahoma','oregon','pennsylvania','rhode','island','tennessee','texas','utah','vermont','virginia','west','washington','wisconsin','wyoming','dc','columbia','district','s'].forEach(function(w){KNOWN.add(w);});
@@ -33567,6 +33569,8 @@ function v3044AuditActorAcceptable(raw,auditActor){
     // Generic conduct has no personal identity to match. A specific third-person
     // subject still cannot be replaced by the user or by a different named role.
     if(/^(?:person|someone|somebody|one|individual|actor|agent)\b/.test(a))return true;
+    // "Is it wrong to lie to MY boss?": the visitor is the actor, so "you" is the right binding (Dec 2: valid Claude answers were rejected).
+    if(cue==='person'&&/^(?:you|i|me|user|questioner)\b/.test(a)&&/\b(?:my|mine|myself|me|i)\b/i.test(String(raw||'')))return true;
     if(cue==='someone')return false;
     const requested=v3044RequestedActionVerb(raw);
     if(!requested)return false;
@@ -33767,6 +33771,7 @@ async function v3044ModelMoralProfile(raw){
   const recovery=await v3228GeminiMoralRequestJson(v3044MoralPrompt(raw,repair,primary&&typeof primary==='object'?primary:null),2200,5200);
   profile=v3228ValidatedMoralProfile(raw,recovery,'Gemini');
   if(!profile)moralFailure.recovery=moralFailureReason(recovery);
+  if(!profile&&process.env.AIV_DEBUG_MORAL==='1')console.log('AIV_DEBUG_MORAL',JSON.stringify(moralFailure),JSON.stringify(primary).slice(0,900));
   return profile||null;
 }
 const BOUNDED_MORAL_PROVIDER_FAILOVER_STARTUP_VALIDATION_V3228=Object.freeze({
@@ -34089,7 +34094,10 @@ if(!Object.keys(R1_SHARED_MORAL_CLEANUP_STARTUP_V3548).every(function(k){return 
 
 async function v3044CanonicalMoralResponse(raw,origin){
   const t310Scope=V5003_POLICY_CONTEXT.getStore();
-  if(t310Scope&&t310Scope.raw===raw&&!['moral_decision','spiritual_guidance'].includes(t310Scope.policy.goal)&&t310Scope.policy.confidence==='high')return '';
+  // An explicit right/wrong question always reaches the moral engine, whatever the goal classifier said (Dec 2: "Is it
+  // wrong to lie to my boss about being sick?" was classified non-moral and got no Supporting Scriptures).
+  const explicitMoral=/\b(?:is\s+it|was\s+it|would\s+it\s+be)\s+(?:a\s+)?(?:wrong|sin|sinful|immoral|unethical|evil)\b|\bright\s+or\s+wrong\b/i.test(clean(raw));
+  if(!explicitMoral&&t310Scope&&t310Scope.raw===raw&&!['moral_decision','spiritual_guidance'].includes(t310Scope.policy.goal)&&t310Scope.policy.confidence==='high')return '';
   // BE_AIV_v5102 (Cary, Dec 1): answers written in advance are used only when no AI answer passes validation, so
   // visitors see an answer from a named AI whenever one is available.
   const storedMoralAnswer=function(){
@@ -51483,7 +51491,8 @@ function v3603CompletenessPrompt(raw,contract){
 
   const jurisdictionCue=/\b(?:varies by|depends on|different in|rules? (?:vary|depend)|law (?:varies|depends)|requirements? (?:vary|depend))\b[\s\S]{0,90}\b(?:state|county|city|country|jurisdiction|local)\b/i.test(blob)
     || /\b(?:your state|your county|your city|your jurisdiction|local law|local code)\b/i.test(blob);
-  if(jurisdictionCue&&!v3603RawHasJurisdiction(q)){
+  // A direct Yes/No answer already answers the question; a leftover "tell us your state" only adds noise (Fred S8-054 door, S8-060 Medicare).
+  if(jurisdictionCue&&!v3603RawHasJurisdiction(q)&&!/^(?:yes|no)\b/i.test(answer)){
     return 'Tell AIVerify the state or country involved (and the county or city if the rule is local) so it can give the applicable answer.';
   }
 
