@@ -2993,7 +2993,7 @@ function v5102ClaudeTextBody(payload){
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
   // advice were dropped in some answers).
-  sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No; say what it depends on.');
+  sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer truly depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No: give the most common safe answer first, then what it depends on. Do not open with It depends when a direct answer exists (a dog bite that broke the skin: yes, clean it and see a doctor).');
   sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer.');
   if(sys.length)body.system=sys.join('\n\n');
   return body;
@@ -26499,7 +26499,7 @@ async function v2760SinglePassStableEvaluation(raw){
     creativeWorkCreator?'For a creator-attribution question about an unqualified work title, resolve the conventional and most widely recognized work normally meant by that bare title. Do not select a lesser-known different work merely because it has the same title. If attribution of the conventional work is genuinely disputed, put the conventional attribution in answer and state the dispute briefly in explanation.':'',
     broadList?'This asks for multiple entities. Return a concise comma-separated answer or answerList containing the requested entities. If an exhaustive list depends on definitions or cannot be guaranteed, say so briefly in explanation but still give the best established list or clearly labeled examples.':'',
     'For why/how questions, answer should directly state the cause or mechanism in one concise sentence.',
-    'For a personal decision (Should I..., Is it okay for me to..., Is it a good idea for me to...), do not answer with only Yes or No: start with It depends and name the two or three deciding factors, unless safety or the law makes one answer clear.',
+    'For a personal decision (Should I..., Is it okay for me to..., Is it a good idea for me to...), do not answer with only Yes or No: give the usual sensible answer for most people first, then name the two or three deciding factors; start with It depends only when there is no usual answer, and never when safety or the law makes one answer clear.',
     'For an either/or question (Is X an A or a B?), answer with the option(s), never Yes or No.',
     'Never drop a safety condition that the official guidance requires: food safety rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, and manufacturer warnings (do not suggest shortcuts such as heat guns or hair dryers where manufacturers warn against them). For scams, never suggest sending money, gifts or tickets to the person.',
     'When the user asks how a statistic, metric, score, ratio, or measurement is determined, explain the actual calculation or rule in plain language first. Prefer concrete arithmetic or step wording (what is added, subtracted, divided, counted, or compared) over naming an abstract concept such as “point differential” without showing how it is obtained.',
@@ -51242,18 +51242,20 @@ async function v5102AnswerCheck(raw,body){
     if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c)))return null;
     if(failed&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
-    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question (a reasonable "It depends" that names the deciding factors is fine). ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. No markdown.';
+    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. No markdown.';
     const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
     const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:900,text:{format:{type:'json_object'}}},8000);
     if(!r||!r.ok)return null;
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
-    if(!j||j.ok===true||typeof j.answer!=='string'||!clean(j.answer))return null;
+    if(j&&j.ok===true)return /INCOMPLETE/i.test(String(c.status||''))&&clean(String(c.answer||''))?{approved:true,inputHash:v3700IntegrityHash(String(raw))}:null;
+    if(!j||typeof j.answer!=='string'||!clean(j.answer))return null;
     return {answer:clean(j.answer),explanation:clean(String(j.explanation||'')),inputHash:v3700IntegrityHash(String(raw))};
   }catch(_e){return null;}
 }
 function v5102ApplyAnswerCheck(c,raw){
   let fix=null;try{const sc=V5003_POLICY_CONTEXT.getStore();fix=sc&&sc.answerCheckV5102;}catch(_e){}
   if(!fix||!c||typeof c!=='object'||fix.inputHash!==v3700IntegrityHash(String(raw)))return c;
+  if(fix.approved){if(/INCOMPLETE/i.test(String(c.status||''))){c.status='ANSWERED';c.analysisResult='Answer';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'APPROVED_COMPLETE'});}return c;}
   c.answer=fix.answer;c.why=fix.explanation;c.explanation=fix.explanation;c.summary='';c.evidence='';
   c.answerList=[];c.bullets=[];c.status='ANSWERED';c.analysisResult='Answer';
   c.suppressExplanation=!fix.explanation;c.hideExplanation=!fix.explanation;c.explanationRequired=false;
