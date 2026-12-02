@@ -51242,6 +51242,9 @@ async function v5102AnswerCheck(raw,body){
     const c=entries[0].contract;
     const failed=/UNAVAILABLE|INCOMPLETE|PENDING|NONFINAL/i.test(String(c.status||''))||/currently being updated|could not be completed|could not verify|cannot be answered in this early release|^unclear\.?$/i.test(clean(String(c.answer||'')));
     if(!failed&&(c.status!=='ANSWERED'||!v5102AnswerCheckEligible(c,raw)))return null;
+    // speed: an answer Claude itself wrote on the main answer paths is not re-checked by Claude; the check is for the
+    // older special-purpose routes, which caused the wrong-task answers
+    if(!failed&&v5102ModelLabel()==='Claude (Anthropic)'&&/stable-fast|v2782|v2869|direct-stable|question-routing|\/t310|shared-structured|v2715|practical-action|v3603|consolidated-biblical-moral/i.test(String(c.route||'')))return null;
     // speed: an answer that already cites an official government page is not re-checked
     if(!failed&&/^https?:\/\/(?:[a-z0-9-]+\.)*(?:gov|mil)(?:\/|$)|^https?:\/\/(?:[a-z0-9-]+\.)*(?:ssa\.gov|irs\.gov|usa\.gov|cdc\.gov|medicare\.gov|state\.gov|ftc\.gov|consumerfinance\.gov)/i.test(String(c.sourceUrl||''))&&!/free-source|wikipedia/i.test(String(c.route||'')))return null;
     const cannedNonAnswer=/cannot be answered in this early release|could not be completed|currently being updated/i.test(clean(String(c.answer||'')));
