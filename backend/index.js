@@ -25062,7 +25062,10 @@ function v3491PracticalUxIntent(raw){
   // Fred set 10: "How can I keep my outside faucet from freezing?" got only a YouTube button. Prevention and
   // protection questions are answered in words, not with a repair video.
   const prevention=/\b(?:keep\s+(?:\w+\s+){0,4}from|prevent\w*|protect\w*|winteriz\w*|stop\s+(?:\w+\s+){0,4}from|avoid\w*)\b/.test(s);
-  if(howTo&&visualTask&&!simpleInspection&&!paperwork&&!prevention)return 'VISUAL_HOWTO';
+  // Fred set 12: "How can I remove a price sticker from a glass jar?" got only a YouTube button. A video-only answer
+  // needs a real hands-on object (plumbing, wiring, vehicle, appliance...), not just a verb such as remove or fix.
+  const handsOnObject=/\b(?:gfci|outlet|light\s+switch|tie|knot|faucet|toilet|sink|pipe|drain|brake|brakes|headlight|taillight|oil\s+change|filter|belt|battery|alternator|starter|thermostat|drywall|tile|flooring|floor|door|doorknob|window|cabinet|furniture|appliance|mower|trimmer|chainsaw|vehicle|car|truck|motorcycle|bicycle|bike|wiring|plumbing|fixture|fan|water\s+heater|garbage\s+disposal|dishwasher|washer|dryer)\b/.test(s);
+  if(howTo&&visualTask&&handsOnObject&&!simpleInspection&&!paperwork&&!prevention)return 'VISUAL_HOWTO';
   return '';
 }
 function v3491YoutubeSearchUrl(query){
