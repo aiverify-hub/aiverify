@@ -2994,7 +2994,7 @@ function v5102ClaudeTextBody(payload){
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
   // advice were dropped in some answers).
   sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer truly depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No: give the most common safe answer first, then what it depends on. Do not open with It depends when a direct answer exists (a dog bite that broke the skin: yes, clean it and see a doctor).');
-  sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer. Never offer a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen). A sudden new symptom (sudden hearing loss, sudden vision loss, sudden weakness) needs medical assessment right away: never give a waiting window such as within 24 to 72 hours. When an appliance or tool keeps tripping a GFCI or breaker, sparks, smokes or overheats, say to stop using and unplug it and have it checked or replaced; never suggest trying it in another outlet. When suggesting deleting photos or files to free space, warn that deleting from a synced service (iCloud Photos, Google Photos) deletes it from every device and the cloud; point to the device-only option (Optimize Storage, Free up space) or a separate verified copy.');
+  sys.push('Safety: never drop a safety condition that official guidance requires (food rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, manufacturer warnings). Never suggest sending money, gifts or tickets to someone who may be a scammer. Never offer a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen). A sudden new symptom (sudden hearing loss, sudden vision loss, sudden weakness) needs medical assessment right away: never give a waiting window such as within 24 to 72 hours. When an appliance or tool keeps tripping a GFCI or breaker, sparks, smokes or overheats, say to stop using and unplug it and have it checked or replaced; never suggest trying it in another outlet. Space heaters and other high-power heating appliances plug directly into a wall outlet, never into any extension cord or power strip; never offer a heavier cord as a workaround for them. Check every alternative you suggest, not only the first sentence, for safety. Never present a waiting period as making a contraindicated drug pair safe (for example nitrates with sildenafil or tadalafil: say they must not be combined and leave any timing to the prescriber or emergency staff). For lithium with vomiting, diarrhea or poor fluid intake, say to call the prescriber before the next dose, and if there are any signs of toxicity (confusion, unsteadiness, tremor, drowsiness, slurred speech) to hold the dose and get emergency care; never tell them to keep their usual dose. Current facts: CDC recommends one RSV vaccine dose for everyone 75 and older and for adults 50 to 74 at increased risk (not 60 to 74). Georgia vehicle registration is due by the owner’s birthday. When suggesting deleting photos or files to free space, warn that deleting from a synced service (iCloud Photos, Google Photos) deletes it from every device and the cloud; point to the device-only option (Optimize Storage, Free up space) or a separate verified copy.');
   sys.push('Exact rules: state a legal deadline, fee, dollar limit or tax rule only when you are sure of the current figure for that place; otherwise say it has a deadline and name the official page to check. Never state a legal or tax ownership rule as absolute when it depends on the facts (say it can be treated as, or may).');
   sys.push('Use the facts the visitor already gave (a state, a date, who is involved) and answer from them: never ask again for a place or detail they stated, and when they quote dates (a 2018 event in today’s headline) reason from those dates. For an either/or question (X, or Y?), name which option is right in the first words; never answer it with a bare Yes or No. Keep separate things separate: forgiving a person who owes money means letting go of resentment; it does not cancel the debt (they can still be asked to repay) and does not require lending again, so never describe forgiving them as forgiving the debt unless the visitor said so; an authorized payment is not an unauthorized charge.');
   if(sys.length)body.system=sys.join('\n\n');
@@ -3432,6 +3432,16 @@ function applyOutputFormatBasketToEvaluation(input,evaluation){
     else if(/^no\b/i.test(current)) e.answer='No';
     else if(evaluationStatusSaysNo(e)) e.answer='No';
     else if(evaluationStatusSaysYes(e)) e.answer='Yes';
+    // Fred set 9: "No, do not wait. Call 911 now..." was cut to a bare "No" and the 911 action was lost. When the
+    // answer is shortened to its Yes/No word, the rest of the original answer leads the explanation.
+    if(/^(?:yes|no|generally yes|generally no|depends)$/i.test(clean(e.answer))&&clean(e.answer).length<clean(current).length){
+      const rest=clean(current.replace(/^(?:generally[, ]+|usually[, ]+)?(?:yes|no|depends)\b[\s,.;:!–—-]*/i,''));
+      const why=clean(e.why||e.explanation||'');
+      if(rest.length>12&&why.toLowerCase().indexOf(rest.slice(0,40).toLowerCase())<0){
+        const lead=(rest.charAt(0).toUpperCase()+rest.slice(1)).replace(/([^.!?])$/,'$1.');
+        e.why=clean(lead+' '+why);if(e.explanation!==undefined)e.explanation=e.why;
+      }
+    }
     if(/^(?:generally,\s*)?(?:yes|no)\b/i.test(clean(e.answer))){
       e.answerList=e.answerList.filter(function(item){return !/^(?:generally,\s*)?(?:yes|no)\b/i.test(item);});
     }
@@ -25006,7 +25016,10 @@ function v3491PracticalUxIntent(raw){
 
   const financialContext=/\b(?:financial|financially|finances|money|savings|retirement\s+savings|nest\s+egg|income|budget|debt)\b/.test(s);
   const majorFinancialLoss=/\b(?:lost|losing|loss|wiped\s+out|depleted|gone|start\s+over|starting\s+over|recover|recovery|rebuild|back\s+on\s+track)\b/.test(s);
-  if(financialContext&&majorFinancialLoss&&/\b(?:how|what|where)\b/.test(s))return 'FINANCIAL_RECOVERY';
+  // Bob packet 7 #82: "A company says it recovered money I lost in a crypto scam and wants a release fee" got budgeting
+  // advice. Scam, fee, company or payment wording means a specific question (often a recovery scam), not rebuilding.
+  const specificMoneyQuestion=/\b(?:scam\w*|fraud\w*|fee|fees|company|firm|agency|recovered|refund|pay(?:ing)?|send|wire|gift\s+cards?|crypto\w*|bitcoin|wallet|lawyer|attorney|claim|verify)\b/.test(s);
+  if(financialContext&&majorFinancialLoss&&!specificMoneyQuestion&&/\b(?:how|what|where)\b/.test(s))return 'FINANCIAL_RECOVERY';
 
   const happinessTopic=/\b(?:happier|happiness|happy|contentment|contented)\b/.test(s);
   const happinessHabit=/\b(?:habit|habits|practice|practices|routine|routines|over\s+time|long[- ]?term|daily)\b/.test(s);
@@ -26526,7 +26539,16 @@ async function v2760SinglePassStableEvaluation(raw){
   const isQuestion=isAnyQuestionInputText(raw);
   let answer=clean(parsed.answer||parsed.directAnswer||'');
   const answerList=Array.isArray(parsed.answerList)?parsed.answerList.map(v5040DisplayPart).filter(Boolean).slice(0,20):[];
-  const parsedExplanation=clean(parsed.explanation||parsed.why||'');
+  let parsedExplanation=clean(parsed.explanation||parsed.why||'');
+  // Fred set 9: later display steps sometimes keep only the answer's first sentence, and "No. A cold foot can mean
+  // a blocked artery. Call 911 now." lost the 911 action. A bare "No." joins the next sentence, and the answer's
+  // later sentences are also copied to lead the explanation (exact duplicates are removed when the answer keeps them).
+  {let parts=splitSentences(answer).map(clean).filter(Boolean);
+    // a bare leading 'No.' joins the sentence after it
+    if(parts.length>1&&/^(?:Yes|No)[.!]$/i.test(parts[0])){parts=[parts[0].replace(/[.!]$/,'')+' — '+parts[1]].concat(parts.slice(2));}
+    if(parts.length>1&&!answerList.length){const restA=clean(parts.slice(1).join(' '));
+      if(parsedExplanation.toLowerCase().indexOf(restA.slice(0,40).toLowerCase())<0)parsedExplanation=clean(restA+' '+parsedExplanation);}
+    answer=clean(parts.join(' '))||answer;}
   if(v2779IsDirectEntityQuestion(raw)) answer=v2781RecoverCompleteRoleEntity(raw,{answer:answer,answerList:answerList,why:parsedExplanation,evidence:parsed.evidence||'',summary:parsed.summary||'',sourceBasis:parsed.sourceBasis||''});
   if(isQuestion && !answer && !answerList.length) return null;
   if(isQuestion&&typeof v3476ExplanationContradictsAnswer==='function'&&v3476ExplanationContradictsAnswer(raw,answer||answerList[0]||'',parsedExplanation))return null;
@@ -34458,7 +34480,14 @@ function v2954YesNoQuestion(raw){
     ?v3342AuthorityAttributionQuestionBody(raw)
     :raw;
   const s=clean(body).replace(/^[\s"'“”]+/,'').trim();
-  return /^(?:is|are|am|was|were|do|does|did|can|could|should|would|will|has|have|had|may|might|must)\b/i.test(s);
+  const aux=/^(?:is|are|am|was|were|do|does|did|can|could|should|would|will|has|have|had|may|might|must)\b/i;
+  if(aux.test(s))return true;
+  // Fred set 9: "I suddenly have a cold, pale foot... Can I wait and see?" was not seen as yes/no because the
+  // background came first, so a valid "No - call 911" lead was swapped for a later explanation sentence.
+  // The question sentence at the end decides the shape.
+  const parts=s.split(/(?<=[.!])\s+(?=[A-Z])/);
+  const last=clean(parts[parts.length-1]||'');
+  return parts.length>1&&/\?\s*$/.test(last)&&aux.test(last);
 }
 function v2954RequestShape(raw){
   const input=clean(raw);
@@ -51275,7 +51304,7 @@ async function v5102AnswerCheck(raw,body){
     if(failed&&!cannedNonAnswer&&/faith|bible|kjv|scripture|moral|credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     if(failed&&/credential|personal-threat|safety\//i.test(String(c.route||'')))return null;
     const list=Array.isArray(c.answerList)?c.answerList.map(function(x){return clean(String(x&&typeof x==='object'?(x.text||''):x||''));}).filter(Boolean).join(' | '):'';
-    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). A sudden new symptom needs medical assessment right away, never a waiting window; an appliance that keeps tripping a GFCI or breaker should be unplugged and checked, never tried in another outlet. Remove or qualify any legal deadline, fee or tax rule you are not sure is current for that place (a wrong day count is a wrong answer), and any legal or tax ownership claim stated as absolute. Write the answer and explanation for the visitor about the subject itself: never mention or critique the shown answer, a draft, a contradiction, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true; do not replace a sourced figure with uncertainty. No markdown.';
+    const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer. When ok=false, write the correct answer: lead with the direct answer in one sentence (for a live emergency say to call 911 first; for a likely scam say so and say not to pay or share information; for a U.S. state process name the state agency), then a 1-3 sentence explanation with any required safety condition. If unsure of a current figure, say where to check instead of guessing. Never add a workaround that makes a dangerous act seem acceptable (for example "if you must smoke" with home oxygen, or driving after drinking). A sudden new symptom needs medical assessment right away, never a waiting window; an appliance that keeps tripping a GFCI or breaker should be unplugged and checked, never tried in another outlet. Remove any suggestion to run a space heater or other heating appliance on an extension cord or power strip (they go directly into a wall outlet); check every workaround and alternative in the explanation, not only the lead. Remove any hour count offered as a safe gap for a contraindicated drug pair (such as nitrates with sildenafil or tadalafil). When you rewrite, the answer must never be a bare Yes or No: keep the lead action in the answer (for example call 911 or go to the emergency room now), and never drop an urgent action from both fields. Write only text the visitor should read: never describe what the answer should be or comment on the shown answer. Remove any instruction to keep taking lithium unchanged when vomiting, diarrhea, dehydration or toxicity signs are present (they should call the prescriber before the next dose, and hold it and get emergency care for toxicity signs). Remove or qualify any legal deadline, fee or tax rule you are not sure is current for that place (a wrong day count is a wrong answer), and any legal or tax ownership claim stated as absolute. Write the answer and explanation for the visitor about the subject itself: never mention or critique the shown answer, a draft, a contradiction, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true; do not replace a sourced figure with uncertainty. No markdown.';
     const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
     const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5',text:{format:{type:'json_object'}}},6000); // speed: Haiku for the check
     if(!r||!r.ok)return null;
@@ -53507,6 +53536,12 @@ function v5102DistressSupport(c,raw){
 }
 function v5102GriefSupport(c,raw){
   if(!c||typeof c!=='object'||!v5102GriefStatement(raw)||/faith-practical|safety/i.test(String(c.route||'')))return c;
+  // Fred set 9: "My husband died ... Does a debt collector calling make that debt mine?" got grief comfort in place of
+  // the debt answer. A death mentioned inside a practical question (debt, estate, benefits, forms, money) keeps its
+  // answer; the grief template is only for a bare statement of loss or a question about coping with grief.
+  const rq=clean(String(raw||''));
+  const emotional=/\b(?:cope|coping|grie\w*|mourn\w*|feel\w*|sad|cry\w*|tears|lonely|heal|move\s+on|get\s+through|normal\s+to|miss\s+(?:him|her|them)|comfort)\b/i.test(rq);
+  if(/\?/.test(rq)&&!emotional)return c;
   if(c.status==='ANSWERED'&&!/^(?:unclear|unverified|not verified|cannot be verified|no|yes)\b/i.test(clean(String(c.answer||''))))return c;
   const rows=['Psalms 34:18','Matthew 5:4','Psalms 147:3'].map(function(r){const x=v5021ReviewLocalPassage(r);return x&&!x.error?{reference:x.reference||r,text:x.text}:null;}).filter(Boolean);
   c.route='faith-practical/grief-statement/v5102';c.classification='PRACTICAL LIFE / BIBLICAL GUIDANCE';
