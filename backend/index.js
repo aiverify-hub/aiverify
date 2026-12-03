@@ -33679,7 +33679,10 @@ function v5018MoralProfileRejectionReason(raw,parsed,refs){
   let answer=clean(parsed.answer||''),explanation=clean(parsed.explanation||'');
   if(!answer||!explanation||!v3044ExplanationUseful(answer,explanation))return 'missing_or_redundant_explanation';
   if(/\b(?:KJV|King James Version|Scripture|Scriptures)\b/i.test(answer+' '+explanation))return 'prohibited_version_words';
-  const frame=v3044MoralQuestionFrame(raw),direct=/^(?:yes|no)\b/i.test(answer);
+  // Dec 3: a qualified moral answer ("It depends: smoking is not named, but it is wrong when it harms...") is a direct
+  // answer too; rejecting it sent "Is it a sin to smoke?" to fallbacks with no Scriptures.
+  const qualifiedLead=/^it\s+depends\b/i.test(answer);
+  const frame=v3044MoralQuestionFrame(raw),direct=/^(?:yes|no)\b/i.test(answer)||qualifiedLead;
   if(['WRONGNESS','PERMISSION','DUTY'].includes(frame)&&!direct)return 'missing_direct_yes_no';
   const audit=v3044PolarityAuditObject(parsed),auditActor=clean(audit.askedActor||audit.actor||''),auditAction=clean(audit.askedAction||audit.action||''),auditQualifiers=v3044AuditQualifierText(audit),auditFrame=clean(audit.questionFrame||audit.frame||'').toUpperCase(),auditPolarity=clean(audit.answerPolarity||audit.polarity||'').toUpperCase();
   if(!auditActor||!auditAction||!auditFrame||!auditPolarity||!['YES','NO','QUALIFIED'].includes(auditPolarity))return 'missing_polarity_audit';
@@ -33687,8 +33690,8 @@ function v5018MoralProfileRejectionReason(raw,parsed,refs){
   if(!v3044QualifierBindingAcceptable(raw,auditAction,auditQualifiers,answer+' '+explanation))return 'qualifier_binding';
   if(frame!=='OTHER'&&auditFrame!==frame)return 'question_frame_mismatch';
   const first=(answer.match(/^(yes|no)\b/i)||[])[1];
-  if(first&&auditPolarity!==first.toUpperCase())return 'answer_polarity_mismatch';
-  if(!first&&['WRONGNESS','PERMISSION','DUTY'].includes(frame))return 'missing_direct_yes_no';
+  if(first&&auditPolarity!==first.toUpperCase()&&auditPolarity!=='QUALIFIED')return 'answer_polarity_mismatch';
+  if(!first&&!(qualifiedLead&&auditPolarity==='QUALIFIED')&&['WRONGNESS','PERMISSION','DUTY'].includes(frame))return 'missing_direct_yes_no';
   if(!v3044RequestedActionVerb(raw)){
     const actionTokens=v2834NormText(auditAction).split(' ').filter(function(t){return t.length>=3&&!['the','this','that','someone','person','another','their','with','from','when','because','should','would','action','conduct','described','asked'].includes(t);});
     const actionStems=actionTokens.map(v3044MoralWordStem).filter(Boolean);
@@ -33711,7 +33714,7 @@ function v3044MoralPrompt(raw,repair,prior){
     'First bind the exact actor and exact action the user asks about. Keep neighboring actions separate: reporting wrongdoing is not the wrongdoing; forgiving debt is not refusing repayment; forgiveness is not restored trust; apologizing for harmful handling is not admitting a factual position was false.',
     'Account for every material qualifier, exception, competing duty, and negation before choosing the conclusion. polarityAudit.qualifiers must explicitly preserve conditions such as if/unless/even if/when/while/because/without and must not silently drop a not/never/refusal/absence-of-permission condition. Protection of innocent life and prevention of serious harm take priority over ordinary secrecy or promises that would enable that harm.',
     'When the question asks whether an action is wrong, sinful, immoral, unethical, dishonest, or unjust, Answer MUST begin Yes or No and answer that exact action. When the question asks Should/Must/May/Can/Could, normally begin Yes or No when a direct moral conclusion is possible. When questionFrame is GUIDANCE (including How can/could/do/should/would), give the requested method or action directly, not a Yes/No permission answer.',
-    'If the Bible directly addresses the conduct, apply that rule. If the exact modern activity is not named, do not pretend that it is; apply the closest biblical principles, but do not say in the Explanation that the Bible does or does not name it: the Explanation gives the practical reason and any safety step (Fred set 8: unrequested faith remarks in practical answers).',
+    'If the Bible directly addresses the conduct, apply that rule. If the exact modern activity is not named, do not pretend that it is; apply the closest biblical principles, but do not say in the Answer or the Explanation that the Bible or the Scriptures do or do not name it, forbid it in a context, or what a passage means: the Explanation gives the practical reason and any safety step (Fred set 8: unrequested faith remarks in practical answers).',
     'Answer should normally be 5 to 28 words. Explanation must be one useful public-facing sentence and must not merely restate the Answer.',
     'Do not use the words KJV, King James Version, Scripture, or Scriptures in Answer or Explanation.',
     'references may contain up to 4 objects with only reference; use an empty array when no passage meaningfully applies. Use a single verse or a same-chapter range of no more than five verses. Select passages for clear, meaningful relevance to the INPUT and situation, not to prove the answer. Do not stretch or twist their meaning. Do not provide application descriptions.',
@@ -33780,6 +33783,7 @@ async function v3044ModelMoralProfile(raw){
   // or failed Claude call adds at most about 2.5 seconds (9 s Claude limit vs 6.5 s ChatGPT limit).
   // The primary pass goes through the shared text request, which asks Claude first and OpenAI if Claude fails.
   const primary=await v2829RequestJson(v3044MoralPrompt(raw,'',''),2200,9000);
+  if(primary&&typeof primary==='object'&&typeof primary.answer==='string'&&/^\s*qualified\s*[:—-]\s*/i.test(primary.answer)){const rest=primary.answer.replace(/^\s*qualified\s*[:—-]\s*/i,'');primary.answer='It depends: '+rest;}
   let profile=v3228ValidatedMoralProfile(raw,primary,'OpenAI');
   if(profile)return profile;
   const moralFailureScope=V5003_POLICY_CONTEXT.getStore();
