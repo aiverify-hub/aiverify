@@ -281,7 +281,7 @@
     var firm = cl.filter(function (c) { return !c.sourcesOnly; }), so = n - firm.length;
     var f = function (pred) { return firm.filter(pred).length; };
     if (!firm.length) return 'Claims found: ' + n + '. The sources AIVerify read are listed with each one.';
-    return 'Claims checked: ' + n + '. ' + f(function (c) { return c.verdict === 'supported'; }) + ' supported, ' + f(function (c) { return c.verdict === 'contradicted' || c.verdict === 'misleading'; }) + ' shown false, ' + f(function (c) { return c.verdict === 'insufficient'; }) + ' not established' + (so ? ', ' + so + ' with sources to read' : '') + '.';
+    return 'Claims checked: ' + n + '. ' + f(function (c) { return c.verdict === 'supported'; }) + ' supported, ' + f(function (c) { return c.verdict === 'contradicted' || c.verdict === 'misleading'; }) + ' contradicted by the sources found, ' + f(function (c) { return c.verdict === 'insufficient'; }) + ' not established' + (so ? ', ' + so + ' with sources to read' : '') + '.';
   }
   function renderResult(r, withReview) {
     var wrap = el('div');
