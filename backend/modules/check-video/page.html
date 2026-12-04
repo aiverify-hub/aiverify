@@ -239,7 +239,7 @@
   // How this works (Cary): help for new visitors lives here, not on the results.
   var HELP = [
     ['What it does', 'Paste a link to a YouTube video at least 3 minutes long and press Check Video. AIVerify reads the video’s transcript (not the pictures), finds its main point and claims, and compares them with Scriptures and other sources.'],
-    ['Claims about Scriptures', 'Each one is marked Supported, Shown false, or Not established. Not established means the sources checked did not settle the claim either way; it does not mean the claim is false.'],
+    ['Claims about Scriptures', 'Each one is marked Supported, Contradicted by sources, or Not established. Not established means the sources checked did not settle the claim either way; it does not mean the claim is false.'],
     ['Health, science and news claims', 'In this beta these get no verdict. Instead, each source is marked with AIVerify’s reading of it: Supports, Disagrees, or Mixed (a source with no label either does not address the claim, or AIVerify could not assess it). These readings have not yet been fully tested; open the sources and judge for yourself.'],
     ['Related Scriptures', 'Passages that speak to the same subject as the video. AIVerify does not say whether they agree with the video.'],
     ['About AIVerify and the Scriptures', 'AIVerify shows the Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.'],
@@ -333,7 +333,7 @@
       if (c.sourcesOnly && !(c.sources || []).length && c.reason) d.appendChild(el('p', { text: tw(c.reason) }));
       // Parts only when the claim is not simply backed, so a disproven part is identified precisely (Bob decision 3).
       if (c.parts && c.parts.length > 1 && c.verdict !== 'supported') {
-        var PS = { backed: '✓ supported', shown_false: '✗ shown false', not_established: '? not established' }, ulp = el('ul', { cls: 'src' });
+        var PS = { backed: '✓ supported', shown_false: '✗ contradicted by sources', not_established: '? not established' }, ulp = el('ul', { cls: 'src' });
         c.parts.forEach(function (p) { ulp.appendChild(el('li', { text: (PS[p.status] || p.status) + ': ' + p.part })); });
         var det = el('details', {}, [el('summary', { text: 'Parts of this claim (' + c.parts.length + ')' }), ulp]); d.appendChild(det);
       }
