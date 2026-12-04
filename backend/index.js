@@ -51340,7 +51340,8 @@ function v5106SafeModeFinish(c,raw){
     const link=v5106SafeModeLink(raw);
     const cur=clean(String(c.actionLinkUrl||''));
     if(!cur||/youtube\.com/i.test(cur)){c.actionLinkUrl=link.url;c.actionLinkLabel='Official information: '+link.label;}
-    const note='This is general information, not medical advice. In an emergency, call 911.';
+    const petOnly=/\b(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|birds?|parrots?)\b/i.test(String(raw||''))&&!/\b(?:child|children|kids?|baby|toddler|son|daughter|me|myself|i)\b/i.test(String(raw||''));
+    const note=petOnly?'This is general information, not veterinary advice. In a pet emergency, call an emergency vet.':'This is general information, not medical advice. In an emergency, call 911.';
     const why=clean(String(c.why||c.explanation||''));
     if(why.indexOf(note)<0){const w=(why?why+' ':'')+note;c.why=w;c.explanation=w;c.suppressExplanation=false;c.hideExplanation=false;}
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5106SafeMode:true});
