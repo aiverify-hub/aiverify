@@ -51461,7 +51461,9 @@ function v5110PlainProviderNames(c){
 function v5110MoralNoExplanation(c){
   if(!c||typeof c!=='object')return;
   const route=String(c.route||'');
-  if(!/biblical-moral|spiritual_guidance|consolidated-biblical|faith/i.test(route)&&!c.scriptureLedV5102)return;
+  // Any answer that carries Supporting Scriptures is a moral or faith answer (Cary, Dec 5: no Explanation on those either).
+  const hasScr=Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0;
+  if(!/biblical-moral|spiritual_guidance|consolidated-biblical|faith/i.test(route)&&!c.scriptureLedV5102&&!hasScr)return;
   if(/grief|distress|emergency|personal-threat|crisis/i.test(route))return;
   if(/\b(?:988|911|hotline|poison\s+control|crisis)\b/i.test(String(c.answer||'')+' '+String(c.why||'')+' '+String(c.explanation||'')))return;
   c.why='';c.explanation='';
