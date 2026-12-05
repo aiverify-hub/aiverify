@@ -51359,7 +51359,7 @@ function v5106SafeModeLink(raw){
 function v5106SafeModeFinish(c,raw){
   try{
     const topic=v5108Topic(raw);
-    if(!c||typeof c!=='object'||c.status!=='ANSWERED')return c;
+    if(!c||typeof c!=='object'||/CLARIF/i.test(String(c.status||'')))return c;
     if(topic==='none'||topic==='state_rule'||topic==='local_rule'){if(!(topic==='none'&&v5106SafeModeTopic(raw)&&/\b(?:911|poison\s+control|emergency|veterinar\w*|vet)\b/i.test(String(c.answer||'')+' '+String(c.why||''))))return c;}
     else if(!v5108IsSafeTopic(topic)&&!v5106SafeModeTopic(raw))return c;
     const hasScriptures=Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0;
@@ -51373,9 +51373,24 @@ function v5106SafeModeFinish(c,raw){
     const petOnly=V5107_PET_RE.test(String(raw||'').toLowerCase())&&!/\b(?:i|me|myself)\s+(?:\w+\s+)?(?:took|swallowed|ate|drank|used|applied)\b/i.test(String(raw||''))&&!/\b(?:child|children|kids?|baby|babies|toddlers?|infants?|son|daughter)\b/i.test(String(raw||''));
     const homeTopic=/^(?:fire|wildfire|flood|storm_power|home_emergency|product_hazard|asbestos|well_water|child_product|car_seat)$/.test(String(topic||''));
     const note=(petOnly||topic==='pet_health'||topic==='pet_poison')?'This is general information, not veterinary advice. In a pet emergency, call an emergency vet.':homeTopic?'This is general safety information. In an emergency, call 911.':'This is general information, not medical advice. In an emergency, call 911.';
-    const why=clean(String(c.why||c.explanation||''));
-    if(why.indexOf(note)<0){const w=(why?why+' ':'')+note;c.why=w;c.explanation=w;c.suppressExplanation=false;c.hideExplanation=false;}
-    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5106SafeMode:true});
+    // Dec 4 (Cary, firm): these topics get a fixed decline, never an AI-written answer; only the contacts and the
+    // official link are given. One lawsuit would end AIVerify.
+    void note;
+    const pet=petOnly||topic==='pet_health'||topic==='pet_poison';
+    const decline='AIVerify cannot respond to health, medicine, child-safety, pet-health or home-emergency questions, because a wrong answer could affect someone’s safety.';
+    const contact=pet
+      ?'In a pet emergency, call an emergency veterinarian. If your pet may have eaten, chewed or touched something toxic, call ASPCA Animal Poison Control at 888-426-4435.'
+      :/^(?:child_product|car_seat)$/.test(String(topic||''))
+        ?'In an emergency, call 911. For product safety rules and recalls, use the official link below.'
+      :homeTopic
+        ?'In an emergency, call 911. If you smell gas, see smoke or hear a smoke or carbon monoxide alarm, get everyone out and call 911 from outside.'
+        :'In an emergency, call 911. For anything swallowed, splashed or breathed in, call Poison Control at 1-800-222-1222. For other questions, ask your doctor or pharmacist.';
+    c.answer=decline;c.why=contact;c.explanation=contact;c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
+    c.status='ANSWERED';c.analysisResult='Answer';c.suppressExplanation=false;c.hideExplanation=false;c.explanationRequired=false;
+    c.policyScripturesT310=[];
+    c.source='';c.sourceUrl='';c.primarySourceUrl='';c.secondarySources=[];c.sourceRemovedV3700=true;
+    c.sourceDecisionV3700={version:1,state:'SUPPRESSED',record:null,reason:'v5109_safety_decline'};
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5106SafeMode:true,v5109SafetyDecline:topic||'keyword'});
   }catch(_e){}
   return c;
 }
@@ -51503,6 +51518,7 @@ async function v5102AnswerCheck(raw,body){
     // on these main paths, which skipped this check for speed. Those topics now always get a stronger safety review.
     const highRisk=String(process.env.AIV_SAFETY_REVIEW||'').toLowerCase()!=='off'&&v5104HighRiskTopic(raw);
     const safeMode=v5106SafeModeTopic(raw);
+    if(safeMode&&String(process.env.AIV_SAFETY_DECLINE||'').toLowerCase()!=='off')return null;
     // Dec 3 (Fred 400C): a bare Yes/No lead often drops the condition that decides the answer; always check it
     const bareYesNo=/^(?:yes|no)[.!]?$/i.test(clean(String(c.answer||'')))||/^[a-z]/.test(clean(String(c.answer||''))); // also a broken lead such as 'county office and department involved.'
     if(!failed&&!highRisk&&!bareYesNo&&v5102ModelLabel()==='Claude (Anthropic)'&&/stable-fast|v2782|v2869|direct-stable|question-routing|\/t310|shared-structured|v2715|practical-action|v3603|consolidated-biblical-moral/i.test(String(c.route||'')))return null;
