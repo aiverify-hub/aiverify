@@ -913,7 +913,7 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .faithScriptureDetails>summary::before{background:#7651a1;color:#fff}
 .faithScriptureDetails>summary::after,.faithScriptureDirectTitle,.faithScriptureDirect>strong,.faithVerseReference,.faithVerseText strong{color:#67458d}
 .faithScriptureBody{background:#fff;border-color:#e3d8f1}
-.faithVerseText{background:#faf7ff;border-color:#e3d8f1;color:#252c33}.faithScriptureLed{margin-top:14px}.faithLedLine{font-weight:900;color:#67458d;margin:6px 0}
+.faithVerseText{background:#faf7ff;border-color:#e3d8f1;color:#252c33}.faithScriptureLed{margin-top:14px}.faithTier2{background:#eef6fb;border-color:#b9d6ea;border-left-color:#005A8D}.faithTier2 .faithScriptureBody{border-color:#cfe2ef}.faithTier2 .faithVerseText{background:#f5fafd;border-color:#cfe2ef}.faithTier2 .faithVerseText strong{color:#005A8D}.faithLedLine{font-weight:900;color:#67458d;margin:6px 0}
 
 /* FE5012: direct categories and the accepted lavender faith palette. */
 .sampleCategoryGrid{grid-template-columns:1fr}
@@ -6154,7 +6154,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         const v5110VerseRe=/^((?:[1-3]\s)?[A-Z][A-Za-z]+(?:\s(?:of\s)?[A-Z][A-Za-z]+)*\s\d+:\d+(?:[-–]\d+)?)\s+—\s+“([\s\S]+)”$/;
         const v5110Paras=answer&&!isMeaning?String(resultValue).split(/\n\s*\n/).map(function(x){return x.trim();}).filter(Boolean):[];
         if(v5110Paras.some(function(x){return v5110VerseRe.test(x);})){
-          html+='<div class="faithScriptureDetails faithScriptureLed" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
+          html+='<div class="faithScriptureDetails faithScriptureLed'+(/Enoch|Jubilees/.test(String(resultValue))?' faithTier2':'')+'" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
         }else if(answer && !isMeaning){
           html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+resultRendered+'</div>';
         }else{
