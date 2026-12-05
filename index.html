@@ -913,7 +913,7 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .faithScriptureDetails>summary::before{background:#7651a1;color:#fff}
 .faithScriptureDetails>summary::after,.faithScriptureDirectTitle,.faithScriptureDirect>strong,.faithVerseReference,.faithVerseText strong{color:#67458d}
 .faithScriptureBody{background:#fff;border-color:#e3d8f1}
-.faithVerseText{background:#faf7ff;border-color:#e3d8f1;color:#252c33}
+.faithVerseText{background:#faf7ff;border-color:#e3d8f1;color:#252c33}.faithScriptureLed{margin-top:14px}.faithLedLine{font-weight:900;color:#67458d;margin:6px 0}
 
 /* FE5012: direct categories and the accepted lavender faith palette. */
 .sampleCategoryGrid{grid-template-columns:1fr}
@@ -6150,7 +6150,12 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         const directPolarity=answer&&!isMeaning&&/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(resultValue);
         const resultRendered=(answer && !isMeaning) ? renderAnswerOrVerdictBadge(resultValue,c,preserveContractAnswer) : (isMeaning ? esc(resultValue) : renderAnalysisResultBadge(resultValue));
         if(exactSubmittedInput) html+='<div class="verifiedResultLine repeatedInputLine"><strong>Input:</strong>&nbsp;&nbsp;'+esc(exactSubmittedInput)+'</div>';
-        if(answer && !isMeaning){
+        // Cary (Dec 5): an answer made of Scriptures uses the same purple verse cards as Supporting Scriptures, with space below the Input line.
+        const v5110VerseRe=/^((?:[1-3]\s)?[A-Z][A-Za-z]+(?:\s(?:of\s)?[A-Z][A-Za-z]+)*\s\d+:\d+(?:[-–]\d+)?)\s+—\s+“([\s\S]+)”$/;
+        const v5110Paras=answer&&!isMeaning?String(resultValue).split(/\n\s*\n/).map(function(x){return x.trim();}).filter(Boolean):[];
+        if(v5110Paras.some(function(x){return v5110VerseRe.test(x);})){
+          html+='<div class="faithScriptureDetails faithScriptureLed" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
+        }else if(answer && !isMeaning){
           html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+resultRendered+'</div>';
         }else{
           html+='<div class="verifiedResultLine answerPrimaryLine" data-analysis-result-row="true"><strong>'+esc(resultLabel)+':</strong>&nbsp;&nbsp;'+resultRendered+'</div>';
@@ -6173,7 +6178,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const detailsHtml=legacyScriptures?renderSupportingInformationList(detailItems):detailItems.length?'<div class="supportingInformationList">'+detailItems.map(function(item){return '<div>'+esc(item)+'</div>';}).join('')+'</div>':'';
       if(detailsHtml) html+='<details class="supportingInfo resultDetailsGap"><summary>Additional Information</summary><div class="supportingInfoBody">'+detailsHtml+'</div></details>';
       if(policyScriptures.length && c.scripturePresentationV5013!=='answer' && !c.scriptureLedV5102)html+='<details class="faithScriptureDetails"><summary>Supporting Scriptures</summary><div class="faithScriptureBody">'+policyScriptures.map(r=>'<div class="faithVerseText"><strong>'+esc(r.reference)+'</strong><div>'+esc(r.text)+'</div>'+'</div>').join('')+'</div></details>';
-      if(policyScriptures.length && c.scriptureConcordanceV5031 && c.scriptureConcordanceV5031.note)html+='<div class="verifiedResultLine">'+esc(c.scriptureConcordanceV5031.note)+'</div>';
       if(sourceOnMainCard){
         const sourceRendered=/^https?:\/\//i.test(visibleSource)?'<a href="'+esc(visibleSource)+'" target="_blank" rel="noopener noreferrer">'+esc(visibleSource)+'</a>':esc(visibleSource);
         html+='<div class="verifiedResultLine resultSourceLastLine"><strong>Source:</strong>&nbsp;&nbsp;'+sourceRendered+'</div>';

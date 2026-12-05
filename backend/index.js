@@ -441,7 +441,7 @@ function v5031ConcordanceEvidence(parsed,selected){
   const extra=v5021ReviewAddress(evidence.additionalReference);
   if(extra.error||selected.some(r=>{const a=v5021ReviewAddress(r.reference);return !a.error&&a.book===extra.book&&a.chapter===extra.chapter&&a.start<=extra.end&&extra.start<=a.end;}))return null;
   const local=v5021ReviewLocalPassage(evidence.additionalReference);if(local.error)return null;
-  return {additionalReference:local.reference,relevanceBasis:'input_bound_review_judgment',validation:'exact_local_kjv',note:'For more passages on this broad subject, a concordance lists each word of the Scriptures and where it appears.'};
+  return {additionalReference:local.reference,relevanceBasis:'input_bound_review_judgment',validation:'exact_local_kjv',note:''};
 }
 function v5020AuditBiblicalSupport(raw,parsed){
   const errors=[],fail=code=>({decision:null,errors:[{code}],limits:V5021_REVIEW_LIMITS});
