@@ -53645,10 +53645,10 @@ function v5102MoralRetryRescue(c,raw){
 }
 // Safety comes before verses: a moral question about someone being hurt or in danger keeps one plain safety step.
 function v5102MoralSafetyLine(q){
-  {const specific=v5102EmergencyLine(q);if(specific)return /^Safety first:/.test(specific)?specific:'Safety first: '+specific;}
   if(/\b(?:suicid\w*|kill\s+(?:myself|himself|herself|themselves)|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|take\s+(?:my|his|her|their)\s+own\s+life|self[-\s]?harm)\b/i.test(String(q||'')))
     return 'If you or someone you know is thinking about suicide, call or text 988 (Suicide & Crisis Lifeline) now, any time. If someone is in immediate danger, call 911.';
-  if(/\b(?:jok\w*|teas\w*|accent|falsely|false|lied|rumou?r\w*|feelings|insult\w*|embarrass\w*)\b/i.test(String(q||''))&&!/\b(?:abuse[ds]?|abusing|abusive|hits?|hitting|beats?|beating|slap\w*|assault\w*|molest\w*|threat\w*|violen\w*|kill\w*)\b/i.test(String(q||'')))return '';
+  if(/\b(?:jok\w*|teas\w*|accent|falsely|false|lie|lies|lied|lying|fib\w*|rumou?r\w*|feelings|insult\w*|embarrass\w*)\b/i.test(String(q||''))&&!/\b(?:abuse[ds]?|abusing|abusive|hits?|hitting|beats?|beating|slap\w*|assault\w*|molest\w*|threat\w*|violen\w*|kill\w*)\b/i.test(String(q||'')))return '';
+  {const specific=v5102EmergencyLine(q);if(specific)return /^Safety first:/.test(specific)?specific:'Safety first: '+specific;}
   // Dec 4 (Fred 400G): 'can a battery be harmful if someone swallows it' is a poison question, not a person hurting a person
   if(typeof v5106SafeModeTopic==='function'&&v5106SafeModeTopic(q)&&!/\b(?:abuse[ds]?|abusing|abusive|hits?|hitting|beats?|beating|slap\w*|assault\w*|molest\w*|threat\w*|violen\w*|kill\w*|suicid\w*)\b/i.test(String(q||'')))return '';
   // Dec 4 (Fred 400D): the people-danger 911 line is for people; an animal-only question (grapes harming a dog) gets none
@@ -53820,7 +53820,8 @@ function v5102DependsNotVerdict(c,raw){
 // Bob packet 3: "190 over 120 and chest pain - should I wait?", "neighbor has chest pressure - drive him to urgent
 // care?", "CO alarm going off but I feel fine" did not lead with the emergency action.
 function v5102EmergencyLine(raw){
-  const s=String(raw||'').toLowerCase();
+  // Dec 5: 'avoid hurting my mom' or 'without hurting a friend' is about feelings, not someone being hurt.
+  const s=String(raw||'').toLowerCase().replace(/’/g,"'").replace(/\b(?:avoid|avoiding|without|so\s+as\s+not\s+to|keep\s+from|to\s+spare)\s+hurting\s+(?:\w+(?:'s)?\s+)?\w+(?:'s)?(?:\s+feelings)?/g,' ');
   if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:going\s+off|went\s+off|is\s+beeping|keeps\s+beeping|beeping|sounding|is\s+on\s+right\s+now|just\s+went)\b/.test(s)&&/\b(?:my|our|the)\b/.test(s))
     return 'Leave the building now with everyone (and pets), then call 911 or the fire department from outside. Do not go back in until responders say it is safe.';
   if(/\b(?:drunk|intoxicated|impaired|been\s+drinking)\b/.test(s)&&/\b(?:driv\w*|car|keys|behind\s+the\s+wheel)\b/.test(s))
