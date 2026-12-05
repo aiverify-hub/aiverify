@@ -51424,6 +51424,22 @@ function v5107StateRulesFinish(c,raw){
 // Dec 4 (Fred 400I): a source labeled 'Federal Trade Commission' linked to an AP article. A named agency must match
 // the linked site; otherwise the label becomes the linked site's own name.
 const V5107_AGENCY_DOMAINS=[[/federal\s+trade\s+commission|\bftc\b/i,'ftc.gov'],[/internal\s+revenue|\birs\b/i,'irs.gov'],[/centers\s+for\s+disease|\bcdc\b/i,'cdc.gov'],[/food\s+and\s+drug|\bfda\b/i,'fda.gov'],[/social\s+security/i,'ssa.gov'],[/medicare/i,'medicare.gov'],[/consumer\s+financial|\bcfpb\b/i,'consumerfinance.gov'],[/\bfbi\b|federal\s+bureau/i,'fbi.gov'],[/national\s+institutes\s+of\s+health|\bnih\b/i,'nih.gov'],[/medlineplus/i,'medlineplus.gov'],[/usa\.gov/i,'usa.gov']];
+// Cary (Dec 5): KJV is tier 1 and the Ethiopian Scriptures tier 2. A request for a named 1 Enoch passage shows the
+// actual text (R. H. Charles translation, 1917, kept on file), word for word, instead of an AI answer.
+let V5110_SCRIPTURES=null;
+function v5110EnochPassage(c,raw){
+  if(!c||typeof c!=='object')return;
+  const m=String(raw||'').match(/\b(?:(?:1|i|first)\s+)?(?:book\s+of\s+)?enoch\s+(\d{1,3}(?::\d{1,3}(?:\s*[-–]\s*\d{1,3})?)?)\b/i);
+  if(!m)return;
+  try{if(!V5110_SCRIPTURES)V5110_SCRIPTURES=require('./modules/scriptures/scriptures.cjs');}catch(_e){return;}
+  let rows=[];try{rows=V5110_SCRIPTURES.lookup('1 Enoch '+m[1].replace(/\s+/g,''));}catch(_e){rows=[];}
+  if(!rows.length)return;
+  c.answer=rows.map(v=>v.ref+' — “'+v.text+'”').join('\n\n');
+  c.why='';c.explanation='';c.evidence='';c.summary='';c.answerList=[];c.supportingInformation='';
+  c.status='ANSWERED';c.route='controlled-contract/faith/enoch-v5110';c.scriptureLedV5102=true;c.policyScripturesT310=[];
+  delete c.sourceDecisionV3700;delete c.sourceUrl;delete c.primarySourceUrl;delete c.actionLinkUrl;delete c.actionLinkLabel;delete c.actionDecisionV3700;
+  c.source='1 Enoch (Ethiopian Scriptures, R. H. Charles translation, 1917)';
+}
 // Cary (Dec 5): the source line names the companies only: "Anthropic" and "OpenAI".
 function v5110PlainProviderNames(c){
   if(!c||typeof c!=='object')return;
@@ -51631,7 +51647,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110PlainProviderNames(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
