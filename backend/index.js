@@ -547,7 +547,7 @@ async function v5016DecideBiblicalSupport(raw,state){
   if(state?.aborted)return {status:'cancelled',input:String(raw),references:[]};
   if(!v5016BiblicalSupportCandidate(raw))return {status:'skipped',input:String(raw),references:[]};
   let timer;const started=Date.now(),deadline={deadline:true},requestDiagnostic={};
-  const op=SCRIPTURE_DIAGNOSTICS_V5052.start(V5003_POLICY_CONTEXT.getStore()?.scriptureTrace,requestDiagnostic,{deadlineMs:6000,socketTimeoutMs:5800});
+  const op=SCRIPTURE_DIAGNOSTICS_V5052.start(V5003_POLICY_CONTEXT.getStore()?.scriptureTrace,requestDiagnostic,{deadlineMs:12000,socketTimeoutMs:11800});
   const observeLate=parsed=>{
     if(op.returned||op.request.finalized){
       // Observe only: late validation never enters the response/cache/publication path.
@@ -558,10 +558,10 @@ async function v5016DecideBiblicalSupport(raw,state){
   };
   try{
     const parsed=await Promise.race([
-      v2829RequestJson(v5016BiblicalSupportPrompt(raw),650,5800,requestDiagnostic).then(observeLate,error=>{
+      v2829RequestJson(v5016BiblicalSupportPrompt(raw),650,11800,requestDiagnostic).then(observeLate,error=>{
         SCRIPTURE_DIAGNOSTICS_V5052.emit(op,op.returned?'late_completion':'completion',{reason:'request_exception',late:op.returned});throw error;
       }),
-      new Promise(resolve=>{timer=setTimeout(()=>resolve(deadline),6000);})
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(deadline),12000);})
     ]);
     if(state?.aborted){if(parsed!==deadline&&!op.completionCaptured)SCRIPTURE_DIAGNOSTICS_V5052.parsed(op,requestDiagnostic,null,{aborted:true});SCRIPTURE_DIAGNOSTICS_V5052.delivered(op,'cancelled',true);return {status:'cancelled',input:String(raw),references:[]};}
     const audit=parsed===deadline?null:v5020AuditBiblicalSupport(raw,parsed);
@@ -51468,6 +51468,19 @@ function v5110MoralNoExplanation(c){
   if(/\b(?:988|911|hotline|poison\s+control|crisis)\b/i.test(String(c.answer||'')+' '+String(c.why||'')+' '+String(c.explanation||'')))return;
   c.why='';c.explanation='';
 }
+function v5111PruneOrphanDefinitions(c){
+  // Dec 5: a word definition shows only when its word is on the page (no leftovers after Scriptures drop out).
+  if(!c||typeof c!=='object')return;
+  const s=String(c.supportingInformation||'');const m=s.match(/(?:^|\s*\|\s*)Definitions\s*:\s*/i);if(!m)return;
+  const head=s.slice(0,m.index).replace(/\s*\|\s*$/,'').trim(),tail=s.slice(m.index+m[0].length);
+  const items=tail.split(/\s+(?=\d{1,2}\.\s+[A-Z][^:]{0,60}:)/).map(x=>x.trim()).filter(Boolean);
+  const scr=Array.isArray(c.policyScripturesT310)?c.policyScripturesT310.map(x=>x&&x.text||'').join(' '):'';
+  const context=[c.answer,c.why,c.explanation,c.evidence,c.summary,head,scr].map(x=>String(x||'')).join(' ');
+  const keep=items.filter(it=>{const t=it.match(/^(?:\d{1,2}\.\s+)?([^:]{1,60}):/);return !t||v2680DefinitionTermPresent(context,t[1]);});
+  if(keep.length===items.length)return;
+  const list=keep.map((it,i)=>it.replace(/^\d{1,2}\.\s+/,(i+1)+'. ')).join(' ');
+  c.supportingInformation=[head,list?'Definitions: '+list:''].filter(Boolean).join(' | ');
+}
 function v5107SourceNameMatch(c){
   try{
     if(!c||typeof c!=='object')return c;
@@ -51659,7 +51672,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);v5111PruneOrphanDefinitions(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
