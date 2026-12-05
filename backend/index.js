@@ -51466,6 +51466,18 @@ function v5110MoralNoExplanation(c){
   if(!/biblical-moral|spiritual_guidance|consolidated-biblical|faith/i.test(route)&&!c.scriptureLedV5102&&!hasScr)return;
   if(/grief|distress|emergency|personal-threat|crisis/i.test(route))return;
   if(/\b(?:988|911|hotline|poison\s+control|crisis)\b/i.test(String(c.answer||'')+' '+String(c.why||'')+' '+String(c.explanation||'')))return;
+  // Dec 5: a bare "Yes"/"No" keeps its reason. Move the first sentence of the reason into the answer before the Explanation is removed.
+  const ans=String(c.answer||'').trim();
+  if(ans&&ans.split(/\s+/).length<=3){
+    const reason=String(c.why||c.explanation||'').replace(/\s+/g,' ').trim();
+    const first=(reason.match(/^.*?[.!?](?=\s|$)/)||[reason])[0].trim();
+    if(first){
+      const lead=ans.replace(/[.!,;:]+$/,'');
+      const yn=/^(?:yes|no)\b/i;
+      c.answer=yn.test(first)&&yn.test(lead)&&first.slice(0,3).toLowerCase()===lead.slice(0,3).toLowerCase()?first:lead+'. '+first;
+      if(c.summary!=null&&String(c.summary).trim()===ans)c.summary=c.answer;
+    }
+  }
   c.why='';c.explanation='';
 }
 function v5111PruneOrphanDefinitions(c){
