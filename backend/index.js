@@ -51424,21 +51424,31 @@ function v5107StateRulesFinish(c,raw){
 // Dec 4 (Fred 400I): a source labeled 'Federal Trade Commission' linked to an AP article. A named agency must match
 // the linked site; otherwise the label becomes the linked site's own name.
 const V5107_AGENCY_DOMAINS=[[/federal\s+trade\s+commission|\bftc\b/i,'ftc.gov'],[/internal\s+revenue|\birs\b/i,'irs.gov'],[/centers\s+for\s+disease|\bcdc\b/i,'cdc.gov'],[/food\s+and\s+drug|\bfda\b/i,'fda.gov'],[/social\s+security/i,'ssa.gov'],[/medicare/i,'medicare.gov'],[/consumer\s+financial|\bcfpb\b/i,'consumerfinance.gov'],[/\bfbi\b|federal\s+bureau/i,'fbi.gov'],[/national\s+institutes\s+of\s+health|\bnih\b/i,'nih.gov'],[/medlineplus/i,'medlineplus.gov'],[/usa\.gov/i,'usa.gov']];
-// Cary (Dec 5): KJV is tier 1 and the Ethiopian Scriptures tier 2. A request for a named 1 Enoch passage shows the
-// actual text (R. H. Charles translation, 1917, kept on file), word for word, instead of an AI answer.
+// Cary (Dec 5): KJV is tier 1 and the Ethiopian Scriptures tier 2. A request about 1 Enoch or Jubilees (a named passage,
+// or what the book says about a subject) shows that book's actual text, word for word, instead of an AI answer.
 let V5110_SCRIPTURES=null;
+const V5110_TIER2={ENO:{name:'1 Enoch',re:/(?:(?:1|i|first)\s+)?(?:the\s+)?(?:book\s+of\s+)?enoch/.source,src:'1 Enoch (Ethiopian Scriptures, R. H. Charles translation, 1917)'},
+  JUB:{name:'Jubilees',re:/(?:the\s+)?(?:book\s+of\s+)?jubilees/.source,src:'Jubilees (Ethiopian Scriptures, R. H. Charles translation, 1917)'}};
 function v5110EnochPassage(c,raw){
   if(!c||typeof c!=='object')return;
-  const m=String(raw||'').match(/\b(?:(?:1|i|first)\s+)?(?:book\s+of\s+)?enoch\s+(\d{1,3}(?::\d{1,3}(?:\s*[-–]\s*\d{1,3})?)?)\b/i);
-  if(!m)return;
+  const q=String(raw||'');
   try{if(!V5110_SCRIPTURES)V5110_SCRIPTURES=require('./modules/scriptures/scriptures.cjs');}catch(_e){return;}
-  let rows=[];try{rows=V5110_SCRIPTURES.lookup('1 Enoch '+m[1].replace(/\s+/g,''));}catch(_e){rows=[];}
-  if(!rows.length)return;
-  c.answer=rows.map(v=>v.ref+' — “'+v.text+'”').join('\n\n');
-  c.why='';c.explanation='';c.evidence='';c.summary='';c.answerList=[];c.supportingInformation='';
-  c.status='ANSWERED';c.route='controlled-contract/faith/enoch-v5110';c.scriptureLedV5102=true;c.policyScripturesT310=[];
-  delete c.sourceDecisionV3700;delete c.sourceUrl;delete c.primarySourceUrl;delete c.actionLinkUrl;delete c.actionLinkLabel;delete c.actionDecisionV3700;
-  c.source='1 Enoch (Ethiopian Scriptures, R. H. Charles translation, 1917)';
+  for(const code of Object.keys(V5110_TIER2)){
+    const b=V5110_TIER2[code];let rows=[];
+    const ref=q.match(new RegExp(String.raw`\b`+b.re+String.raw`\s+(\d{1,3}(?::\d{1,3}(?:\s*[-–]\s*\d{1,3})?)?)\b`,'i'));
+    if(ref){try{rows=V5110_SCRIPTURES.lookup(b.name+' '+ref[1].replace(/\s+/g,''));}catch(_e){rows=[];}}
+    else{
+      const top=q.match(new RegExp(String.raw`\b`+b.re+String.raw`\b[^?]*?\b(?:say|says|said|teach|teaches|tell|tells|about|on|regarding|concerning)\b\s+(?:about\s+)?(.+?)\s*\??$`,'i'));
+      if(top){const subject=top[1].replace(/^(?:the|a|an)\s+/i,'');try{rows=V5110_SCRIPTURES.search(subject,400,{tierMax:2}).filter(v=>v.code===code).slice(0,4);}catch(_e){rows=[];}}
+    }
+    if(!rows.length)continue;
+    c.answer=rows.map(v=>v.ref+' — “'+v.text+'”').join('\n\n');
+    c.why='';c.explanation='';c.evidence='';c.summary='';c.answerList=[];c.supportingInformation='';
+    c.status='ANSWERED';c.route='controlled-contract/faith/tier2-'+code.toLowerCase()+'-v5110';c.scriptureLedV5102=true;c.policyScripturesT310=[];
+    delete c.sourceDecisionV3700;delete c.sourceUrl;delete c.primarySourceUrl;delete c.actionLinkUrl;delete c.actionLinkLabel;delete c.actionDecisionV3700;
+    c.source=b.src;
+    return;
+  }
 }
 // Cary (Dec 5): the source line names the companies only: "Anthropic" and "OpenAI".
 function v5110PlainProviderNames(c){
