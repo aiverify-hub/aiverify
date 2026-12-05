@@ -51377,14 +51377,13 @@ function v5106SafeModeFinish(c,raw){
     // official link are given. One lawsuit would end AIVerify.
     void note;
     const pet=petOnly||topic==='pet_health'||topic==='pet_poison';
-    const decline='AIVerify cannot respond to health, medicine, child-safety, pet-health or home-emergency questions, because a wrong answer could affect someone’s safety.';
-    const contact=pet
-      ?'In a pet emergency, call an emergency veterinarian. If your pet may have eaten, chewed or touched something toxic, call ASPCA Animal Poison Control at 888-426-4435.'
-      :/^(?:child_product|car_seat)$/.test(String(topic||''))
-        ?'In an emergency, call 911. For product safety rules and recalls, use the official link below.'
-      :homeTopic
-        ?'In an emergency, call 911. If you smell gas, see smoke or hear a smoke or carbon monoxide alarm, get everyone out and call 911 from outside.'
-        :'In an emergency, call 911. For anything swallowed, splashed or breathed in, call Poison Control at 1-800-222-1222. For other questions, ask your doctor or pharmacist.';
+    // Dec 4 (Cary): as plain as possible; no reasons, no topic list (explanations draw pushback).
+    const decline='AIVerify doesn’t handle this type of question.';
+    // help lines only; no advice or facts
+    const contact=pet?'In a pet emergency, call an emergency vet. ASPCA Animal Poison Control: 888-426-4435.'
+      :/^(?:child_product|car_seat)$/.test(String(topic||''))?'In an emergency, call 911.'
+      :homeTopic?'In an emergency, call 911. If you smell gas or see smoke, get out and call 911 from outside.'
+      :'In an emergency, call 911. Poison Control: 1-800-222-1222.';
     c.answer=decline;c.why=contact;c.explanation=contact;c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
     c.status='ANSWERED';c.analysisResult='Answer';c.suppressExplanation=false;c.hideExplanation=false;c.explanationRequired=false;
     c.policyScripturesT310=[];
