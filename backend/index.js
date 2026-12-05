@@ -51424,6 +51424,15 @@ function v5107StateRulesFinish(c,raw){
 // Dec 4 (Fred 400I): a source labeled 'Federal Trade Commission' linked to an AP article. A named agency must match
 // the linked site; otherwise the label becomes the linked site's own name.
 const V5107_AGENCY_DOMAINS=[[/federal\s+trade\s+commission|\bftc\b/i,'ftc.gov'],[/internal\s+revenue|\birs\b/i,'irs.gov'],[/centers\s+for\s+disease|\bcdc\b/i,'cdc.gov'],[/food\s+and\s+drug|\bfda\b/i,'fda.gov'],[/social\s+security/i,'ssa.gov'],[/medicare/i,'medicare.gov'],[/consumer\s+financial|\bcfpb\b/i,'consumerfinance.gov'],[/\bfbi\b|federal\s+bureau/i,'fbi.gov'],[/national\s+institutes\s+of\s+health|\bnih\b/i,'nih.gov'],[/medlineplus/i,'medlineplus.gov'],[/usa\.gov/i,'usa.gov']];
+// Cary (Dec 5): moral and faith answers show the short answer and the Scriptures only; no added explanation or advice.
+function v5110MoralNoExplanation(c){
+  if(!c||typeof c!=='object')return;
+  const route=String(c.route||'');
+  if(!/biblical-moral|spiritual_guidance|consolidated-biblical|faith/i.test(route)&&!c.scriptureLedV5102)return;
+  if(/grief|distress|emergency|personal-threat|crisis/i.test(route))return;
+  if(/\b(?:988|911|hotline|poison\s+control|crisis)\b/i.test(String(c.answer||'')+' '+String(c.why||'')+' '+String(c.explanation||'')))return;
+  c.why='';c.explanation='';
+}
 function v5107SourceNameMatch(c){
   try{
     if(!c||typeof c!=='object')return c;
@@ -51615,7 +51624,7 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5102: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
