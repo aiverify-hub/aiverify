@@ -51489,6 +51489,22 @@ function v5108Topic(raw){
   return null;
 }
 function v5108IsSafeTopic(t){return !!t&&t!=='none'&&t!=='state_rule'&&t!=='local_rule';}
+// Dec 4 (Cary): declined topics are decided before any answer is written, so no answer model is paid for a reply
+// that would be thrown away. Moral and Scripture questions keep their normal path.
+async function v5109EarlyDecline(raw){
+  try{
+    if(String(process.env.AIV_SAFETY_DECLINE||'').toLowerCase()==='off')return '';
+    const q=String(raw||'');
+    if(/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|sin|sinful|moral\w*|wrong|right\s+thing|honest\w*|dishonest\w*|lie|lying|lied|church|pray\w*|faith|forgive\w*|ethical)\b/i.test(q))return '';
+    const topic=await v5108TopicClassify(q);
+    if(!(v5108IsSafeTopic(topic)||((topic===null||topic===undefined)&&v5106SafeModeTopic(q))))return '';
+    try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===q)sc.topicV5108=topic;}catch(_e){}
+    const c=v2844Contract(q,{route:'safety/decline/v5109',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:'AIVerify doesn’t handle this type of question.',explanation:'In an emergency, call 911.',source:'',sourceUrl:'',classification:'POLICY_DECLINE',status:'ANSWERED'});
+    c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:'NO'});
+    return v2844Serialize(q,c,'safety-decline-v5109');
+  }catch(_e){return '';}
+}
 function v5102AnswerCheckEligible(c,raw){
   if(!c||typeof c!=='object'||!clean(String(c.answer||'')))return false;
   const route=String(c.route||'');
@@ -54473,6 +54489,8 @@ const server=http.createServer(async (req,res)=>{
         if(measurementV5032)return v3700PublishInformationResponse(res,input,measurementV5032,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'deterministic-conversion/us-volume/v5032'});
         const personalThreatV5016=v5016PersonalThreatResponse(input);
         if(personalThreatV5016)return v3700PublishInformationResponse(res,input,personalThreatV5016,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/personal-threat/v5016'});
+        const declineV5109=await v5109EarlyDecline(input);if(requestState.aborted)return;
+        if(declineV5109)return v3700PublishInformationResponse(res,input,declineV5109,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/decline/v5109'});
         // v3617: current federal senior-deduction questions are high-value money-saving requests.
         // Answer directly from the current Internal Revenue Service rule before slower source discovery.
         const v3617SeniorDeductionPreflight=v3617SeniorDeductionResponse(input);
