@@ -1083,8 +1083,8 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   <div class="overallTesterFeedbackActions"><button type="button" id="overallTesterFeedbackSave" class="overallTesterFeedbackSave">Save / Update Overall Feedback</button><span id="overallTesterFeedbackStatus" class="overallTesterFeedbackStatus"></span></div>
   </details>
 </section>
-<section id="aboutScriptures" class="overallTesterFeedback" aria-label="About AIVerify and the Scriptures">
-  <details class="aivFeedbackDetails"><summary>About AIVerify and the Scriptures</summary>
+<section id="aboutScriptures" class="overallTesterFeedback" aria-label="About AIVerify">
+  <details class="aivFeedbackDetails"><summary>About AIVerify</summary>
   <div class="overallTesterFeedbackHelp" style="font-size:16px;line-height:1.5;margin-top:8px">AIVerify shows the Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.</div>
   </details>
 </section>
@@ -1119,7 +1119,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5104";
+  const FRONTEND_VERSION="FE_AIV_v5105";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   const HEALTH_URL=BACKEND_BASE_URL+"/health";
   window.setTimeout(aivPreloadScanCartoons,0);
