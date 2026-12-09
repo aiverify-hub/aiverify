@@ -1120,7 +1120,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5107";
+  const FRONTEND_VERSION="FE_AIV_v5108";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   const HEALTH_URL=BACKEND_BASE_URL+"/health";
   window.setTimeout(aivPreloadScanCartoons,0);
@@ -6357,7 +6357,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     return urls.slice(0,3);
   }
   function aivFeNow(){try{return performance.now();}catch(_e){return Date.now();}}
-  async function fetchCompactTextV1734(value,runId){
+  async function fetchCompactTextV1734(value,runId,aivAuthRetried){
     // v2306: do not launch /health beside every scan. The version badge is refreshed
     // independently; competing same-origin health work must not delay the scan request.
     const now=new Date();
@@ -6398,6 +6398,14 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     }
     const aivHeadersAt=aivFeNow();
     if(runId!==activeRenderRun)return null;
+    // v5108: after a backend update, an open tab's saved pass is no longer valid. On the public
+    // page, get a fresh visitor pass and send the same scan once, instead of failing the scan.
+    if(res.status===401&&!aivAuthRetried&&!aivPrivateAdminPage()){
+      aivRemoveStoredRecord(aivStoredSessionRecord());
+      await aivStartGuest();
+      if(runId!==activeRenderRun)return null;
+      if(activeTesterSession){setText("lastAction","Still analyzing...");return fetchCompactTextV1734(value,runId,true);}
+    }
     if(res.status===401){aivHandleUnauthorized();throw new Error("Beta sign-in required");}
     if(!res.ok)throw new Error("HTTP "+res.status);
     const txt=await res.text();
@@ -6460,6 +6468,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
 
   async function newAnalyze(){
     const aivAnalyzeStart=aivFeNow();
+    if(!activeTesterSession&&!aivPrivateAdminPage()){await aivStartGuest();}
     if(!activeTesterSession){aivShowSignIn('Access is not ready. Please wait or refresh.');return;}
     const i=input();
     const raw=sanitizeInputForAnalyze(i?i.value.trim():"");
