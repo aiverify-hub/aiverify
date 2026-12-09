@@ -575,7 +575,7 @@ const NO_FAITH_ANSWER = "AIVerify can't answer this one.";
 // Cary's wording: "Scriptures" without "the", never "Bible"; quoted words stay as said.
 function scripText(t) {
   return String(userText(t)).split(/("[^"]*"|“[^”]*”)/).map((p, i) => i % 2 ? p : p
-    .replace(/\b[Tt]he Scriptures\b/g, 'Scriptures').replace(/\b([Dd])oes Scriptures\b/g, '$1o Scriptures')
+    .replace(/\b[Tt]he Scripture (show|say|teach|state|warn|call|record|describe|tell|give)s\b/g, 'Scriptures $1').replace(/\b[Tt]he Scriptures\b/g, 'Scriptures').replace(/\b([Dd])oes Scriptures\b/g, '$1o Scriptures')
     .replace(/\bScriptures (says|teaches|states|does|warns|calls|shows|tells)\b/g, (m, v) => 'Scriptures ' + ({ does: 'do', teaches: 'teach' }[v] || v.replace(/s$/, '')))).join('')
     .replace(/(^|[.!?]\s+)scriptures\b/g, '$1Scriptures');
 }

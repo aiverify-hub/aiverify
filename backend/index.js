@@ -53596,7 +53596,7 @@ function v5102PluralVerb(w){
 function v5106DropTheScriptures(t){
   return String(t||'').split('\n').map(function(line){
     // v5107: plural agreement for our own capital-S "Scriptures" (KJV verse text writes lower-case "scriptures").
-    line=line.replace(/\bScripture\s+passages\b(?=\s+(?:do|does|say|says|call|calls|name|names|forbid|forbids|command|commands|condemn|condemns|teach|teaches|record|records|show|shows|describe|describes|warn|warns|tell|tells|give|gives)\b)/g,'Scriptures').replace(/\b(?:[Tt]he\s+)?Scripture\s+says\b/g,'Scriptures say').replace(/\bScriptures\s+does\b/g,'Scriptures do').replace(/\bScriptures\s+(say|teach|state|forbid|command|warn|call|describe|record|speak|give|tell|show|invite|condemn|encourage)s\b/g,'Scriptures $1').replace(/\bScriptures\s+teaches\b/g,'Scriptures teach');
+    line=line.replace(/\b[Tt]he\s+Scripture\s+(show|say|teach|state|warn|call|record|describe|tell|give)s\b/g,'Scriptures $1').replace(/\bScripture\s+passages\b(?=\s+(?:do|does|say|says|call|calls|name|names|forbid|forbids|command|commands|condemn|condemns|teach|teaches|record|records|show|shows|describe|describes|warn|warns|tell|tells|give|gives)\b)/g,'Scriptures').replace(/\b(?:[Tt]he\s+)?Scripture\s+says\b/g,'Scriptures say').replace(/\bScriptures\s+does\b/g,'Scriptures do').replace(/\bScriptures\s+(say|teach|state|forbid|command|warn|call|describe|record|speak|give|tell|show|invite|condemn|encourage)s\b/g,'Scriptures $1').replace(/\bScriptures\s+teaches\b/g,'Scriptures teach');
     if(/\b\d{1,3}:\d{1,3}\b/.test(line)||/["\u201c\u201d]/.test(line))return line;
     return line.replace(/\bthe\s+Scriptures\b/g,'Scriptures').replace(/\bThe\s+Scriptures\b/g,'Scriptures');
   }).join('\n');
@@ -54355,7 +54355,7 @@ const CHECK_VIDEO_PUB_LIMITS_PH1=new Map(),CHECK_VIDEO_PUB_CACHE_PH1=new Map();
 let CHECK_VIDEO_PUB_ACTIVE_PH1=0;
 const CHECK_VIDEO_PUB_RULES_PH1={check:{perHour:5,active:1},suggest:{perHour:20,active:0},siteActive:3,cacheMs:Infinity,cacheMax:500,suggestFileMax:5000000,maxRunFiles:20000};
 // Public runs are stamped with this policy; only matching runs are reused (change it when answers must not carry over).
-const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-4 2026-12-09'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
+const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-5 2026-12-09'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
 const CHECK_VIDEO_PUBLIC_POLICY_OLD_PH1='public-beta-3 2026-11-25'; // beta-2: sources carry AIVerify's reading (older saved answers have none)
 // Local preview of the public beta (run-local.ps1 -Preview): this computer only, plain http.
 const CHECK_VIDEO_PREVIEW_PH1=process.env.AIV_CHECK_VIDEO_PREVIEW==='1'&&!process.env.RENDER;
