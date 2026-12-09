@@ -546,7 +546,7 @@ button:active{transform:translateY(1px)}
 /* v2054 confidence-last Additional Information order; v2053 sample queue refresh; v2052 mobile render readiness. */
 /* v2051 polish: URL detail dedupe, consistent visible Depends answers, narrative-video claim routing support, and readable positive badges; preserves v2050 layout. */
 /* v2048 mobile responsive cleanup: keep desktop stable while improving phone layout and removing temporary version/backend clutter from visible results. */
-.aivAnalysisResultBadgeInfo{background:#e7f3ff!important;color:#0f4f86!important;border:1px solid #a8d4ff!important}
+.aivAnalysisResultBadgeInfo{background:#e7f3ff!important;color:#0f4f86!important;border:1px solid #a8d4ff!important}.aivAnalysisResultBadgeFaith{background:#e8f1fb!important;color:#1d3f66!important;border:1px solid #b5cde8!important}
 .versionLine{display:none!important}
 .loadingWave{display:inline-flex;align-items:center;gap:2px;font-style:normal;font-weight:800;color:#46525c}
 .loadingWaveText{margin-right:2px}
@@ -1120,7 +1120,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5106";
+  const FRONTEND_VERSION="FE_AIV_v5107";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   const HEALTH_URL=BACKEND_BASE_URL+"/health";
   window.setTimeout(aivPreloadScanCartoons,0);
@@ -4241,6 +4241,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     if(kind==='Inaccurate') return base+'background:#f8dddd!important;color:#8a1f16!important;border:1px solid #e5aaa6!important;';
     if(kind==='Amber') return base+'background:#fff1c9!important;color:#684200!important;border:1px solid #e7c96f!important;';
     if(kind==='Info') return base+'background:#e7f3ff!important;color:#0f4f86!important;border:1px solid #a8d4ff!important;';
+    if(kind==='Faith') return base+'background:#e8f1fb!important;color:#1d3f66!important;border:1px solid #b5cde8!important;';
     if(kind==='Unsupported') return base+'background:#eee7ff!important;color:#3f2c72!important;border:1px solid #c8b8f0!important;';
     return base+'background:#e6e8eb!important;color:#26313a!important;border:1px solid #aeb8c2!important;';
   }
@@ -5981,9 +5982,20 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(!v) return false;
     return /^(?:accurate|inaccurate|true|false|contradicted|mixed(?:\s*\/\s*partly accurate)?|partly accurate|mostly accurate|needs more evidence|unsupported(?:\s*\/\s*not verified)?|not verified|unverified|unclear|depends|likely accurate|likely inaccurate|likely not accurate)$/i.test(v);
   }
+  // Cary (Dec 9): faith and moral answers are never green/red verdicts. A "No" there is often comfort, not "wrong", so they always use one calm blue.
+  function isFaithAnswerContract(c){
+    if(!c) return false;
+    if(v5026PolicyScriptures(c).length) return true;
+    if(isFaithContract(c)) return true;
+    return /Supporting Scriptures|Scripture you can share|Bible references|What Scriptures say/i.test(String(c.supportingInformation||'')+' '+String(c.answer||''));
+  }
+  function renderFaithAnswerBadge(v){
+    return '<span class="aivAnalysisResultBadge aivAnalysisResultBadgeFaith" data-aiv-analysis-result-badge="Faith" style="'+analysisResultBadgeStyle('Faith')+'">'+esc(v)+'</span>';
+  }
   function renderAnswerOrVerdictBadge(value,c,preserveContractAnswer){
     const v=String(value==null?'':value).trim();
     if(!v) return '';
+    if(isFaithAnswerContract(c) && /^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderFaithAnswerBadge(v);
     if(/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderDirectAnswerBadge(v);
     if(isStandaloneVerdictValue(v)) return renderAnalysisResultBadge(v);
     return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
