@@ -26717,6 +26717,9 @@ function v3054FinalizedExactCacheTtlMs(input){
 }
 function v3056FinalizedExactBodyCacheable(body){
   if(v3700ContractLines(body).entries.some(e=>e.contract.cacheEligible===false))return false;
+  // Dec 9: a failed or 'cannot be answered' result is never saved, or one slow scan (e.g. right after a restart)
+  // keeps repeating that non-answer for the exact question until the cache is cleared. Also drops one already saved.
+  if(v3700ContractLines(body).entries.some(function(e){const c=e.contract||{};return /UNAVAILABLE|INCOMPLETE|PENDING|NONFINAL|TIMEOUT|ERROR/i.test(String(c.status||''))||/cannot be answered in this early release|could not be completed|currently being updated|could not verify/i.test(clean(String(c.answer||'')));}))return false;
   // T428: this legacy startup banner is not an unavailable result. Retain every
   // actual failure/content guard and the complete stored response.
   const text=String(body||'').replace(/^DATA_UNAVAILABLE_NOT_DEPENDS_REPAIR_V2666: active\s*$/gm,'');
