@@ -26733,6 +26733,7 @@ function v3056FinalizedExactBodyCacheable(body){
 }
 function v3054FinalizedExactCacheGet(input,requestContext){
   const ttl=v3054FinalizedExactCacheTtlMs(input),key=v3054FinalizedExactCacheKey(input,requestContext);
+  if(ttl&&key&&!FINALIZED_EXACT_INPUT_CACHE_V3054.has(key)){const lib=v5107FaithLibraryGet(input);if(lib)return lib;}
   if(!ttl||!key||!FINALIZED_EXACT_INPUT_CACHE_V3054.has(key))return '';
   const entry=FINALIZED_EXACT_INPUT_CACHE_V3054.get(key);
   if(!entry||Date.now()-Number(entry.storedAt||0)>ttl){FINALIZED_EXACT_INPUT_CACHE_V3054.delete(key);return '';}
@@ -26742,9 +26743,36 @@ function v3054FinalizedExactCacheGet(input,requestContext){
   FINALIZED_EXACT_INPUT_CACHE_V3054.delete(key);FINALIZED_EXACT_INPUT_CACHE_V3054.set(key,entry);
   return body;
 }
+// FAITH_ANSWER_LIBRARY_V5107 (Cary, Dec 9): faith and moral answers are saved on the server's storage disk and reused
+// for the same question across days, restarts and updates. Scriptures
+// do not change, so a saved answer is kept until FAITH_LIBRARY_POLICY_V5107 changes (change it when answer rules change).
+const FAITH_LIBRARY_POLICY_V5107='faith-lib-1 2026-12-09';
+function v5107FaithLibraryDir(){return require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'faith-library');}
+function v5107FaithLibraryKey(input){
+  // Answers are sealed to the exact words asked, so the library reuses an answer only for the same exact words (Check a Video asks the same generated questions again).
+  const n=String(input||'');
+  return n.length>=6&&n.length<=300?require('crypto').createHash('sha256').update(n).digest('hex'):'';
+}
+function v5107FaithBody(body){
+  try{const e=v3700ContractLines(body).entries;if(e.length!==1)return false;const c=e[0].contract||{};
+    return /faith|moral|biblical|kjv|scripture/i.test(String(c.route||''))||(Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0);}catch(_e){return false;}
+}
+function v5107FaithLibraryGet(input){
+  const key=v5107FaithLibraryKey(input);if(!key)return '';
+  try{const row=JSON.parse(require('fs').readFileSync(require('path').join(v5107FaithLibraryDir(),key+'.json'),'utf8'));
+    if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body))return '';
+    return row.body;}catch(_e){return '';}
+}
+function v5107FaithLibraryPut(input,body){
+  const key=v5107FaithLibraryKey(input),text=String(body||'');if(!key||!v5107FaithBody(text))return false;
+  try{const dir=v5107FaithLibraryDir();require('fs').mkdirSync(dir,{recursive:true});const file=require('path').join(dir,key+'.json');
+    if(require('fs').existsSync(file))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
+    const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
+}
 function v3054FinalizedExactCachePut(input,requestContext,body){
   const ttl=v3054FinalizedExactCacheTtlMs(input),key=v3054FinalizedExactCacheKey(input,requestContext),text=String(body||'');
   if(!ttl||!key||!v3056FinalizedExactBodyCacheable(text))return false;
+  v5107FaithLibraryPut(input,text);
   if(FINALIZED_EXACT_INPUT_CACHE_V3054.size>=300&&!FINALIZED_EXACT_INPUT_CACHE_V3054.has(key)){
     const oldest=FINALIZED_EXACT_INPUT_CACHE_V3054.keys().next().value;if(oldest)FINALIZED_EXACT_INPUT_CACHE_V3054.delete(oldest);
   }
@@ -54325,7 +54353,7 @@ async function checkVideoHandlePh1(req,res,u){
 // default $5) still apply. A video checked successfully in the last 7 days is answered from memory at no cost.
 const CHECK_VIDEO_PUB_LIMITS_PH1=new Map(),CHECK_VIDEO_PUB_CACHE_PH1=new Map();
 let CHECK_VIDEO_PUB_ACTIVE_PH1=0;
-const CHECK_VIDEO_PUB_RULES_PH1={check:{perHour:5,active:1},suggest:{perHour:20,active:0},siteActive:3,cacheMs:7*86400000,cacheMax:500,suggestFileMax:5000000,maxRunFiles:20000};
+const CHECK_VIDEO_PUB_RULES_PH1={check:{perHour:5,active:1},suggest:{perHour:20,active:0},siteActive:3,cacheMs:Infinity,cacheMax:500,suggestFileMax:5000000,maxRunFiles:20000};
 // Public runs are stamped with this policy; only matching runs are reused (change it when answers must not carry over).
 const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-4 2026-12-09'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
 const CHECK_VIDEO_PUBLIC_POLICY_OLD_PH1='public-beta-3 2026-11-25'; // beta-2: sources carry AIVerify's reading (older saved answers have none)
@@ -54353,6 +54381,15 @@ function checkVideoPublicLimitPh1(req,res,kind,reply){
   return row;
 }
 function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(path.join(CHECK_VIDEO_RUNS_DIR_PH1,name)).size<CHECK_VIDEO_PUB_RULES_PH1.suggestFileMax;}catch(_e){return true;}}
+function checkVideoSavedFilePh1(id){return /^[A-Za-z0-9_-]{11}$/.test(String(id||''))&&CHECK_VIDEO_RUNS_DIR_PH1?path.join(CHECK_VIDEO_RUNS_DIR_PH1,'by-video',id+'.json'):'';}
+function checkVideoSavedGetPh1(id){
+  const f=checkVideoSavedFilePh1(id);if(!f)return null;
+  try{const pub=JSON.parse(fs.readFileSync(f,'utf8'));return pub&&pub.ok===true&&pub.policy===CHECK_VIDEO_PUBLIC_POLICY_PH1&&pub.video&&pub.video.videoId===id?pub:null;}catch(_e){return null;}
+}
+function checkVideoSavedPutPh1(id,pub){
+  const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||pub.policy!==CHECK_VIDEO_PUBLIC_POLICY_PH1)return;
+  try{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=f+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(pub));fs.renameSync(tmp,f);}catch(_e){}
+}
 function checkVideoPublicResultPh1(r){const pub=Object.assign({},r);delete pub.cost;delete pub.timings;return pub;}
 // Cartoons shown while a check runs (Cary, November 24, 2026): four fixed files, served by name only.
 function checkVideoImagePh1(res,u,H){
@@ -54413,6 +54450,10 @@ async function checkVideoHandlePublicPh1(req,res,u){
   if(!yt)return reply(400,{ok:false,error:'Please paste a link to a single YouTube video.'});
   const cached=CHECK_VIDEO_PUB_CACHE_PH1.get(yt.videoId);
   if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs)return reply(200,cached.pub);
+  // v5107 (Cary, Dec 9): every successful check is kept on disk by video ID (not title) and reused permanently, until
+  // the public policy changes. The memory map above holds only the most recent 500.
+  const saved=checkVideoSavedGetPh1(yt.videoId);
+  if(saved){CHECK_VIDEO_PUB_CACHE_PH1.set(yt.videoId,{at:Date.now(),pub:saved});return reply(200,saved);}
   // A page opened from a link only asks for a saved answer; new paid work needs the visitor to press Check Video.
   if(body&&body.savedOnly===true)return reply(200,{ok:false,notSaved:true});
   const row=checkVideoPublicLimitPh1(req,res,'check',reply);if(!row)return;
@@ -54429,6 +54470,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
     if(r&&r.ok===true&&!r.stoppedEarly&&r.video&&/^[A-Za-z0-9_-]{11}$/.test(String(r.video.videoId||''))){
       if(CHECK_VIDEO_PUB_CACHE_PH1.size>=CHECK_VIDEO_PUB_RULES_PH1.cacheMax)CHECK_VIDEO_PUB_CACHE_PH1.delete(CHECK_VIDEO_PUB_CACHE_PH1.keys().next().value);
       CHECK_VIDEO_PUB_CACHE_PH1.set(r.video.videoId,{at:Date.now(),pub:pub});
+      checkVideoSavedPutPh1(r.video.videoId,pub);
     }
     return reply(200,pub);
   }catch(e){console.log('CHECK_VIDEO_PUBLIC error '+clean(e&&e.message||e).slice(0,200));return reply(500,{ok:false,error:'The check failed unexpectedly. Please try again later.'});}
