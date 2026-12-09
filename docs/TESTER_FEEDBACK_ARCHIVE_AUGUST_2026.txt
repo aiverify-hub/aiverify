@@ -1,0 +1,76 @@
+AIVerify overall tester feedback, archived Dec 8, 2026 (22 entries, all from Aug 27, 2026).
+Removed from the Scan Review page at Cary's request.
+
+2026-08-04T16:45:15.320Z  Cary Lee
+Paid tester overall feedback test 4
+
+2026-08-04T18:24:50.062Z  660cda55786e37b1cbb49717
+The answer did not give enough detail, it need to expound more.
+
+2026-08-04T18:25:05.951Z  60d3c30a1e7df1e4547d071c
+The YouTube link couldn't be analyzed. I tried it more than once. This was the link. https://www.youtube.com/watch?v=2oRlBmwKzy4&list=RD2oRlBmwKzy4&start_radio=1
+
+2026-08-04T18:25:19.377Z  Tobi
+Overall it was okay but much improvement is needed for it to compete with other AI
+
+2026-08-04T18:25:51.844Z  6977d2cfec2a7bb1a1f9cfee
+I migliori vini sono francesi
+
+2026-08-04T18:29:09.914Z  6928a6394052fbe76783ed32
+It is slow and mostly incorrect.
+Needs improvement on its searches and factuality claim .
+It seems to get it right with youtube video links.
+
+In summary it could do better.
+
+2026-08-04T18:39:51.820Z  6a00d9031edd8554ba4f83d4
+Factual question - Working
+Factual claim - Working
+Any Youtube URL - This scan could not be completed. The request ended before a structured result was returned
+Everyday-life question - Working
+
+2026-08-04T18:44:15.728Z  697a6b7b9aabee3f87764438
+Nice, overall the model is very assertive with its binary answers, but gives solid responses with sources when the themes are easier.
+
+2026-08-04T18:44:51.185Z  66b304ef9f056814fafad710
+The system gave the correct answers for all the questions I asked.it is working correctly and user friendly.
+
+2026-08-27T21:44:06.079Z  611450f477b323832c3d9bb7
+Nun
+
+2026-08-27T21:47:04.341Z  6a237b3782fc441af1edad83
+None
+
+2026-08-27T21:47:31.019Z  698befe13322c6b9e901eecb
+The interface was straightforward to navigate.
+
+2026-08-27T21:48:28.384Z  JB
+This is pretty good.
+
+2026-08-27T21:50:18.671Z  69fcae27988b5a4105fdf077
+How would anyone really know. I mean if they die right away they may have smelled something bad and it jut couldnt be told.
+
+2026-08-27T21:56:23.122Z  5f18a43ed0b0db0b6f0fc067
+How to use the tool was a little bit confusing without additional information. And some of the answers were helpful or straightforward but sometimes too sparse with detail.
+
+2026-08-27T22:02:49.595Z  5e7b6486b704ac034e3f01c8
+This is an accurate answer
+
+2026-08-27T22:08:51.600Z  6a05cc9fdc3fd289748bfa5e
+True to its search.
+
+2026-08-27T22:44:41.088Z  5fd6dd92bd1eb165c677833c
+The double letters are not consecutive but they did include double letters
+
+2026-08-27T23:01:00.623Z  63483c4522d65d46028da7a7
+The translation is accurate and understandable
+
+2026-08-27T23:48:04.619Z  6266a599c7361af8b51a95e0
+It is not current
+
+2026-08-27T23:56:42.601Z  57dd186e6598aa0001992616
+The Porsche 919 EVO is a racing sports car.
+
+2026-08-28T00:12:06.546Z  5e9f3f09ccc75a0c345e4845
+none
+

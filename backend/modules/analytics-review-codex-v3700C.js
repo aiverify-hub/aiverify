@@ -962,6 +962,7 @@ function createAnalyticsReviewFoundation(options) {
   let persistenceFailures = 0;
   let durableRecordCount = 0;
   const overallFeedbacks = [];
+  const FEEDBACK_ARCHIVE_CUTOFF = '2026-12-01';
   let reviewRounds = [];
   let currentReviewRound = { id: 'all', number: 0, label: 'All stored scans', startedAt: '' };
   const contextStorage = new AsyncLocalStorage();
@@ -1574,7 +1575,7 @@ function createAnalyticsReviewFoundation(options) {
 
   function feedbackForRound(selectedRound) {
     const round = selectedRound && typeof selectedRound === 'object' ? selectedRound : resolveReviewRound(selectedRound);
-    if (!round || clean(round.id) === 'all') return clone(overallFeedbacks).sort(function (a, b) { return String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')); });
+    if (!round || clean(round.id) === 'all') return clone(overallFeedbacks.filter(function (item) { return String(item.submittedAt || '') >= FEEDBACK_ARCHIVE_CUTOFF; })).sort(function (a, b) { return String(b.submittedAt || '').localeCompare(String(a.submittedAt || '')); });
     const selectedNumber = Math.max(0, Math.round(finiteNumber(round.number, 0)));
     return clone(overallFeedbacks.filter(function (item) {
       if (clean(item.roundId) === clean(round.id)) return true;
@@ -1786,7 +1787,9 @@ function createAnalyticsReviewFoundation(options) {
       reviewQueue: queue({ limit: 500, includeReviewed: true, includeArchived: true }),
       currentReviewRound: clone(currentReviewRound),
       reviewRounds: publicReviewRounds(),
-      overallFeedbacks: clone(overallFeedbacks),
+      // Dec 8, 2026 (Cary): feedback before the cutoff is archived off the Review page; still stored and exported.
+      overallFeedbacks: clone(overallFeedbacks.filter(function (item) { return String(item.submittedAt || '') >= FEEDBACK_ARCHIVE_CUTOFF; })),
+      archivedOverallFeedbacks: clone(overallFeedbacks.filter(function (item) { return String(item.submittedAt || '') < FEEDBACK_ARCHIVE_CUTOFF; })),
       events: clone(events)
     };
   }
