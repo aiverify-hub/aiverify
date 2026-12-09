@@ -576,7 +576,7 @@ const NO_FAITH_ANSWER = "AIVerify can't answer this one.";
 function scripText(t) {
   return String(userText(t)).split(/("[^"]*"|“[^”]*”)/).map((p, i) => i % 2 ? p : p
     .replace(/\b[Tt]he Scripture (show|say|teach|state|warn|call|record|describe|tell|give)s\b/g, 'Scriptures $1').replace(/\b[Tt]he Scriptures\b/g, 'Scriptures').replace(/\b([Dd])oes Scriptures\b/g, '$1o Scriptures')
-    .replace(/\bScriptures (says|teaches|states|does|warns|calls|shows|tells)\b/g, (m, v) => 'Scriptures ' + ({ does: 'do', teaches: 'teach' }[v] || v.replace(/s$/, '')))).join('')
+    .replace(/\bScriptures ((?:nowhere|never|also|only|clearly|plainly|directly) )?(says|teaches|states|does|warns|calls|shows|tells|forbids|names|commands|mentions|requires|records|describes|gives|condemns|allows|permits)\b/g, (m, adv, v) => 'Scriptures ' + (adv || '') + ({ does: 'do', teaches: 'teach' }[v] || v.replace(/s$/, '')))).join('')
     .replace(/(^|[.!?]\s+)scriptures\b/g, '$1Scriptures');
 }
 // One answer form only, at most two sentences.
@@ -1161,4 +1161,4 @@ function saveSourceSuggestion(dir, s) {
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, 'source-suggestions.jsonl'), JSON.stringify({ at: new Date().toISOString(), url: u.toString(), publisher: publishers.describe(u.toString()).publisher, note, runId }) + '\n'); return true; } catch (_e) { return false; }
 }
 
-module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };
+module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, scripText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };
