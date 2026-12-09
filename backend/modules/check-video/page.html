@@ -75,6 +75,9 @@
   .rsBody { margin-top:8px; background:#fff; border:1px solid #e3d8f1; border-radius:8px; padding:8px 10px; }
   .rsTeach { font-weight:700; color:#2b2140; margin:6px 0; }
   .verse { margin:7px 0; padding:8px 10px; border-radius:7px; background:#faf7ff; border:1px solid #e3d8f1; line-height:1.38; }
+  .tq { margin:0 0 6px; color:#33475b; }
+  .faithAns { background:#e8f1fb; border-left:5px solid #2b6cb0; border-radius:8px; padding:10px 14px; font-weight:800; color:#17354c; margin:6px 0 10px; line-height:1.4; }
+  .whyNote { background:#f3f6f9; border:1px solid #d5dee6; border-radius:8px; padding:8px 12px; margin-top:8px; }
   .verse .ref { color:var(--purple); font-weight:900; font-size:14px; margin-bottom:2px; }
   .rs details > summary { color:var(--purple); }
   .stance { display:inline-block; font:700 12px Arial, Helvetica, sans-serif; padding:1px 7px; border-radius:5px; margin-right:6px; }
@@ -138,7 +141,7 @@
   <div class="panel">
     <div class="panelHead">Check a Video<div class="beta" id="modeTag">Local test, not public</div></div>
     <div class="panelBody">
-      <p class="introMain">Enter a YouTube video address to check it for accuracy or deception.</p>
+      <p class="introMain">Enter a YouTube video address to check what it says about faith against Scriptures.</p>
       <nav id="tabs"><button id="tabCheck" aria-pressed="true">Check a video</button><button id="tabReview" aria-pressed="false">Review answers</button></nav>
       <section id="check">
         <textarea id="url" aria-label="YouTube video link" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link (3+ minute video).&#10;Need an idea? Tap Samples."></textarea>
@@ -146,7 +149,7 @@
         <details id="txBox"><summary>No transcript available? Paste one instead (optional)</summary>
           <label for="tx">Transcript text</label><textarea id="tx"></textarea></details>
         <div class="btnRow"><button class="btn go" id="go">Check Video</button><button class="btn clear" id="clearBtn" type="button">Clear</button><button class="btn paste" id="pasteBtn" type="button">Paste</button><button class="btn samples" id="samplesBtn" type="button">Samples</button><button class="btn samples" id="helpBtn" type="button">How this works</button></div>
-        <p class="fine">AIVerify marks each health, science or news source as Supports, Disagrees or Mixed. You can open the sources to judge for yourself.</p>
+        <p class="fine">AIVerify answers what the video teaches from Scriptures and shows you the verses. Why only faith? See How this works.</p>
         <div class="status" id="status" role="status"></div>
       </section>
     </div>
@@ -177,7 +180,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('goInfo').href = MAIN_PAGE; $('goAi').href = MAIN_PAGE + '?check=ai';
-  var CV_VERSION = 'CV_AIV_v5103', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5104', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
@@ -185,19 +188,19 @@
   // ---------- Samples (Cary, November 25, 2026): two steps like the main page's Sample Set (categories, then
   // numbered videos); each video shows its link first, then its title, so visitors see exactly what to paste ----------
   var SAMPLE_GROUPS = [
-    // Cary, November 25, 2026: four categories; the anger video moved to Faith & Life (it is answered with Scriptures).
-    { name: 'Health', items: [{ id: 'x1SIEftYSvY', title: 'Cancer HATES This!' }] },
-    { name: 'Money & Scams', items: [
-      { id: 'n-LcT3W_muA', title: 'DON’T FALL For This New Discord Crypto Scam...' },
-      { id: 'hBNWInRS6hM', title: 'Exposing a $10,000,000,000 Debt Industry' }] },
-    { name: 'History & Science', items: [
-      { id: 'q9cUTBzd-u4', title: 'Do These Ancient Artworks Prove Dinosaurs Lived with Humans?' },
-      { id: 'HTqwmQlsgOM', title: 'Grand Canyon Flood: The Burn Scar Above Bright Angel' }] },
-    { name: 'Faith & Life', faith: true, items: [
-      { id: 'aus5hqtIX9s', title: 'If YOU get Angry Easily, Do THIS to Get Rid of Your Anger FAST' },
-      { id: 'KbB24Sdh3is', title: 'REVELATION 12 FINAL SIGNS HAPPENING THIS WEEK!!!' },
-      { id: 'hWNGfzpaRjg', title: 'The Prosperity Gospel: Masterpiece Of Deception' },
-      { id: '8Qd2MBaj0jU', title: 'What Is Grace, Really? The Truth Most Christians Miss' }] }
+    // v5107 (Cary, Dec 9): videos are checked against Scriptures only, so every sample is a faith video.
+    { name: 'Prayer & Faith', faith: true, items: [
+      { id: 'sH6ESIFwpzI', title: 'How to ACTUALLY Pray SIMPLY & EFFECTIVELY' },
+      { id: 'vn0e7YXucbQ', title: 'The Prosperity Gospel Exposed' }] },
+    { name: 'Giving & Money', faith: true, items: [
+      { id: '-zFpXQAL53A', title: 'Debunking The Myth of Mandatory 10% Tithing' }] },
+    { name: 'Life Choices', faith: true, items: [
+      { id: 'xlvb_1PwwNE', title: 'Is Alcohol a SIN?' },
+      { id: 'nmdM3NI0Cis', title: 'Should Christians Practice Cremation When They Die?' },
+      { id: 'LSEvFe5eTt0', title: 'Should Christians celebrate Halloween?' }] },
+    { name: 'Marriage & End Times', faith: true, items: [
+      { id: 'aNv_W4TOIhA', title: 'To the Christian Who is Tormented About Divorce, Remarriage and Adultery' },
+      { id: 'KbB24Sdh3is', title: 'REVELATION 12 FINAL SIGNS HAPPENING THIS WEEK!!!' }] }
   ];
   function ytUrl(id) { return 'https://www.youtube.com/watch?v=' + id; }
   var VIEW = { gen: 0 }; // bumped by every new check, so late replies for an older view are ignored
@@ -238,12 +241,12 @@
   }
   // How this works (Cary): help for new visitors lives here, not on the results.
   var HELP = [
-    ['What it does', 'Paste a link to a YouTube video at least 3 minutes long and press Check Video. AIVerify reads the video’s transcript (not the pictures), finds its main point and claims, and compares them with Scriptures and other sources.'],
-    ['Claims about Scriptures', 'Each one is marked Supported, Contradicted by sources, or Not established. Not established means the sources checked did not settle the claim either way; it does not mean the claim is false.'],
-    ['Health, science and news claims', 'In this beta these get no verdict. Instead, each source is marked with AIVerify’s reading of it: Supports, Disagrees, or Mixed (a source with no label either does not address the claim, or AIVerify could not assess it). These readings have not yet been fully tested; open the sources and judge for yourself.'],
-    ['Related Scriptures', 'Passages that speak to the same subject as the video. AIVerify does not say whether they agree with the video.'],
+    ['What it does', 'Paste a link to a YouTube video at least 3 minutes long and press Check Video. AIVerify reads the video’s transcript (not the pictures), finds what it teaches about faith and any quotes of Scriptures, and answers each one from Scriptures.'],
+    ['The answers', 'Each teaching gets one plain answer: what Scriptures say, that Scriptures do not name it, or that readers have conflicting interpretations of it. AIVerify shows how it read the video’s teaching, so you can tell if it misread it. A quote of Scriptures is marked Matches Scriptures or Differs from Scriptures.'],
+    ['Why only faith videos?', 'Most video claims about health, science or news depend on web sources that often disagree, which leaves results you would have to sort out yourself. Scriptures are one fixed text, so AIVerify can give you a clear answer. Videos with no teaching about faith are not checked.'],
+
     ['About AIVerify', 'AIVerify shows Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.'],
-    ['What is not checked','Only the claims listed are checked, not the whole video. A supported claim does not mean everything in the video is true.'],
+    ['What is not checked','Only what the video says about faith and Scriptures is checked, not the whole video or the person who made it.'],
     ['Limits of this check', 'Transcript errors: automatic captions can get names and numbers wrong, and AIVerify does not see the pictures. Claim wording: AIVerify restates each claim and may lose a word like some or may. Search: only a few sources are found per claim, and they may not address the exact claim; some sites cannot be read. Partial reading: only part of each source page is read. Vague claims: opinions, predictions and very recent news often cannot be settled by any source.'],
     ['Saved answers and limits', 'A video checked in the last 7 days opens at once. Each visitor can start 5 new checks an hour.'],
     ['Questions about faith or life', 'For a question rather than a video, use Check Information on AIVerify’s main page.'],
@@ -303,6 +306,25 @@
     if (!r.headline && r.summary) head.appendChild(el('p', { text: tw(r.summary) }));
     // Related Scriptures (named "Related" on video results so they never seem to endorse the video's teaching). Text only; AIVerify never interprets them.
     var ts = r.teachings || [];
+    var verseBox = function (box2, x) { var d = el('div', { cls: 'verse' }); d.appendChild(el('div', { cls: 'ref', text: x.ref })); d.appendChild(el('div', { text: x.text })); box2.appendChild(d); };
+    if (r.noFaithClaims) head.appendChild(el('p', { cls: 'small whyNote', text: 'Why only faith videos? Most video claims depend on web sources that often disagree, which leaves results you would have to sort out yourself. Scriptures are one fixed text, so AIVerify can give you a clear answer.' }));
+    // v5107 (Cary, Dec 9): each teaching shows how AIVerify read it, one plain answer from Scriptures, and the verses to read.
+    if (ts.length && typeof ts[0].answer === 'string') {
+      ts.forEach(function (t) {
+        var d = el('div', { cls: 'card' });
+        d.appendChild(el('p', { cls: 'claimLbl', text: 'What the video teaches' }));
+        d.appendChild(el('h3', { text: t.teaching }));
+        d.appendChild(el('p', { cls: 'tq', text: 'We read this as: ' + t.question }));
+        d.appendChild(el('div', { cls: 'faithAns', text: t.answer }));
+        if (t.scriptures && t.scriptures.length) {
+          var sd = el('details', { cls: 'rs' }); sd.open = true;
+          sd.appendChild(el('summary', { text: 'Related Scriptures' }));
+          var sb = el('div', { cls: 'rsBody' }); t.scriptures.forEach(function (x) { verseBox(sb, x); }); sd.appendChild(sb); d.appendChild(sd);
+        }
+        wrap.appendChild(d);
+      });
+      ts = [];
+    }
     if (ts.length) {
       var rs = el('details', { cls: 'rs card' }); // starts closed, like the main page's Supporting Scriptures (Cary)
       rs.appendChild(el('summary', { text: 'Related Scriptures to Consider and Share' }));
@@ -316,7 +338,7 @@
       });
       rs.appendChild(body); wrap.appendChild(rs);
     }
-    claims.slice().sort(function (a, b) { return (a.kind === 'scripture' ? 0 : 1) - (b.kind === 'scripture' ? 0 : 1); }).forEach(function (c) {
+    claims.filter(function (c) { return !c.hidden; }).sort(function (a, b) { return (a.kind === 'scripture' ? 0 : 1) - (b.kind === 'scripture' ? 0 : 1); }).forEach(function (c) {
       var d = el('div', { cls: 'card' });
       d.appendChild(el('p', { cls: 'claimLbl', text: 'Video Claim ' + c.n }));
       d.appendChild(el('h3', { text: c.claim }));
@@ -327,7 +349,7 @@
         d.appendChild(said); }
       // Corrections that change a name, place, number, date or meaning stay visible; spelling fixes are no longer listed.
       (c.corrections || []).filter(function (x) { return x.kind !== 'word'; }).forEach(function (x) { d.appendChild(el('p', { cls: 'small', text: 'The transcript reads “' + x.heard + '”; understood as “' + x.written + '”.' })); });
-      if (!c.sourcesOnly) d.appendChild(el('span', { cls: 'verdict v-' + c.verdict, text: c.verdict === 'supported' ? 'Supported' : c.label }));
+      if (!c.sourcesOnly) d.appendChild(el('span', { cls: 'verdict v-' + c.verdict, text: c.kind === 'scripture' && /Scriptures/.test(c.label || '') ? c.label : c.verdict === 'supported' ? 'Supported' : c.label }));
       if (withReview && c.wouldHaveBeen) d.appendChild(el('span', { cls: 'small', text: '  (reviewer note: without the caption rule this would have been “' + c.wouldHaveBeen + '”)' }));
       if (c.reason && !c.sourcesOnly) d.appendChild(el('p', { text: tw(c.reason) }));
       if (c.sourcesOnly && !(c.sources || []).length && c.reason) d.appendChild(el('p', { text: tw(c.reason) }));
@@ -357,7 +379,7 @@
     });
     if (r.cost) wrap.appendChild(el('p', { cls: 'small', style: 'color:#fff', text: 'Cost of this check: about $' + Number(r.cost.usd || 0).toFixed(3) + (r.cost.estimated ? ' (includes estimated caption-service cost)' : '') + (r.timings && r.timings.totalMs ? ' · ' + Math.round(r.timings.totalMs / 1000) + ' seconds' : '') }));
     // Claude's call (Cary left it to me): one small line so a green Supported is not read as approval of the whole video.
-    if (r.ok && claims.length) wrap.appendChild(el('p', { cls: 'small', style: 'color:#fff;margin-top:10px' }, ['Only the claims listed were checked, not the whole video. To check another statement from it, type it into ', (function () { var l = el('a', { href: MAIN_PAGE, text: 'Check Information' }); l.style.color = '#fff'; return l; })(), '.']));
+    if (r.ok && (claims.length || (r.teachings || []).length)) wrap.appendChild(el('p', { cls: 'small', style: 'color:#fff;margin-top:10px' }, [r.limits || 'AIVerify checks only what this video says about faith and Scriptures, not the whole video or the person who made it.']));
     if (withReview) { var rv = el('div', { cls: 'card' }); rv.appendChild(reviewBlock(r)); wrap.appendChild(rv); }
     return wrap;
   }
