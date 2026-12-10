@@ -180,7 +180,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('goInfo').href = MAIN_PAGE; $('goAi').href = MAIN_PAGE + '?check=ai';
-  var CV_VERSION = 'CV_AIV_v5105', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5106', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
@@ -242,7 +242,7 @@
   // How this works (Cary): help for new visitors lives here, not on the results.
   // Cary, Dec 9: simpler help. A line starting with "• " is a list item; words in "double quotes" show in bold.
   var HELP = [
-    ['What it does', 'Paste a link to a YouTube video at least 3 minutes long and press Check Video. AIVerify reads the video’s transcript, finds what it teaches about faith and any quotes of Scriptures, and answers each one from Scriptures.'],
+    ['What it does', 'Paste a link to a YouTube video at least 3 minutes long and press Check Video. AIVerify reads the video’s transcript, picks out what it teaches about faith, turns each teaching into a plain question, and answers it from Scriptures. Any quotes of Scriptures in the video are checked too.'],
     ['The answers', 'Each teaching gets one of three answers:\n• what Scriptures say about it\n• Scriptures do not name it\n• readers have conflicting interpretations\n"We read this as" shows how AIVerify understood the teaching, so you can tell if it misread the video. A quote of Scriptures is marked "Matches Scriptures" or "Differs from Scriptures".'],
     ['Why only faith videos?', 'AIVerify exists to expose deception. Scriptures are one fixed text, so a faith teaching can be checked accurately and given a clear answer. Health, science and news claims depend on web sources that often disagree, so those videos are not checked.'],
     ['About AIVerify', 'AIVerify shows Scriptures as written and does not tell you what they mean. We believe God gives understanding to a heart that truly seeks it, and that the same Scripture often speaks to us in more than one way. So we share the verses and leave the meaning between you and God.'],
