@@ -923,6 +923,11 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .sampleChooserTitle.sampleFaithTitle{color:#67458d;background:#f7f2ff;border:1px solid #d9c9ee;border-left:5px solid #9a76c4;border-radius:9px;padding:8px 10px}
 #result .resultSectionTitle{scroll-margin-top:12px}
 .resultVersion{font-size:12px;color:#31536d;text-align:center;margin:0 0 12px;overflow-wrap:anywhere}
+/* V5123 HELP BOX: safety help shown first, on its own, on every answer and every error. */
+.aivHelpBoxV5123{margin:0 0 16px 0;padding:16px 18px;border:3px solid #b45309;border-radius:12px;background:#fff7e6;color:#1f2937;font-size:1.15rem;line-height:1.5;font-weight:600;white-space:pre-line}
+.aivHelpGo,#result .aivHelpGo{display:inline;margin:0 !important;padding:0 !important;min-width:0;min-height:0;width:auto;box-shadow:none !important;border:0;background:none;color:#1d4ed8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+#aivHelpContacts li.aivHelpHit{background:#fff7e6;outline:3px solid #b45309;outline-offset:2px;border-radius:8px}
+.aivHelpBoxV5123 .aivHelpTitleV5123{display:block;font-size:1.2rem;font-weight:800;margin-bottom:6px;color:#92400e}
 </style>
 <style>
 body.aivReviewOnly .betaReviewDashboard{max-width:1200px;width:auto;margin:20px auto;padding:18px;box-sizing:border-box}
@@ -952,8 +957,10 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
    return '$'+amount.toFixed(6)+' recorded estimate'+(missing?' subtotal; '+missing+' operation cost(s) unknown':'; completeness not independently verified')+' (not invoice-confirmed)';
  }
  function status(e){
-   const contracts=arr(e.resultContracts), precise=contracts.map(c=>c.sourceFirstScriptureT484?.status||c.sourceFirstScripture?.status||c.clarificationStatus||c.status||c.analysisResult).filter(Boolean);
-   return {recorded:str(e.outcome)||'Unknown',published:[...new Set(precise.map(str))].join(' · ')||'Not recorded separately'};
+   const contracts=arr(e.resultContracts).length?arr(e.resultContracts):arr(e.resultSummary), precise=contracts.map(c=>c.sourceFirstScriptureT484?.status||c.sourceFirstScripture?.status||c.clarificationStatus||c.status||c.analysisResult).filter(Boolean);
+   const declared=[...new Set(precise.map(str))].join(' / ');
+   const states={WITHHELD_VALIDATION_FAILURE:'Withheld - validation failed',WITHHELD_ERROR:'Withheld - request failed',INTERNAL_RESULT_ONLY:'Internal result only (not a visitor display)',RESULT_PREPARED:e.frontendVisibleResultExact?'Screen text recorded':'Prepared for delivery; screen capture not received'};
+   return {recorded:str(e.outcome)||'Unknown',published:states[e.publicationStatus]||(e.outcome==='VALIDATION_FAILURE'?'Unknown - validation failed; contract declared '+(declared||'unknown'):'Not recorded separately'+(declared?' (contract declared '+declared+')':''))};
  }
  function automatic(e){return !!(e.automaticFlag||e.reviewRequired||e.failureCategory);}
  function flagged(e){return !!e.userFlag?.flagged||['Needs Improvement','Incorrect'].includes(e.testerFeedback?.rating);}
@@ -982,8 +989,8 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
    return {ok:true,events,count:events.length,counts:{...counts,total:groups.size,rawAttempts:counts.totalRuns,matchingRuns:scope.length},selectedRound:selected,currentRound:current,rounds,overallFeedbacks:feedback};
  }
  function diagnostics(e){
-   const raw={eventId:e.eventId,backendVersion:e.backendVersion,frontendVersion:e.frontendVersion,outcome:e.outcome,failureCategory:e.failureCategory,qualityFlags:e.qualityFlags,resultTextExact:e.resultTextExact,userVisibleResultExact:e.userVisibleResultExact,resultContracts:e.resultContracts,providerUsage:e.providerUsage,route:e.route,cacheStatus:e.cacheStatus,contractValidated:e.contractValidated};
-   return '<details class="betaTechnicalDetails"><summary>Raw backend wording and internal diagnostics</summary><pre>'+esc(JSON.stringify(raw,null,2))+'</pre></details>';
+   const raw={eventId:e.eventId,backendVersion:e.backendVersion,frontendVersion:e.frontendVersion,outcome:e.outcome,failureCategory:e.failureCategory,qualityFlags:e.qualityFlags,resultSummary:e.resultSummary,resultTextExact:e.rawDataSaved===false?undefined:e.resultTextExact,userVisibleResultExact:e.userVisibleResultExact,resultContracts:e.rawDataSaved===false?undefined:e.resultContracts,providerUsage:e.providerUsage,route:e.route,cacheStatus:e.cacheStatus,contractValidated:e.contractValidated};
+   return '<details class="betaTechnicalDetails"><summary>'+(e.rawDataSaved===false?'Short technical summary (raw data is not saved)':'Raw backend wording and internal diagnostics')+'</summary><pre>'+esc(JSON.stringify(raw,null,2))+'</pre></details>';
  }
  function runHtml(e){const v=visible(e),s=status(e),f=e.testerFeedback||{};
    return '<div class="t494RunMeta"><b>Recorded status:</b> '+esc(s.recorded)+' · <b>Published status:</b> '+esc(s.published)+'<br><b>Response time:</b> '+esc(time(e.durationMs))+' · <b>Application cache:</b> '+esc(e.cacheStatus||'Unknown')+'<br><b>Versions:</b> '+esc(e.frontendVersion||'FE unavailable')+' / '+esc(e.backendVersion||'BE unavailable')+'<br><b>Recorded scan cost:</b> '+esc(costs(e))+'</div><div class="betaSimpleLabel">Exact input</div><div class="betaSimpleInput">'+esc(e.inputExact)+'</div><div class="betaSimpleLabel">'+esc(v.label)+'</div><div class="betaSimpleResult" data-t494-display="'+v.exact+'">'+esc(v.text)+'</div><div class="t494Feedback"><b>Optional rating:</b> '+esc(f.rating||'Unrated')+(f.comment?'<br><b>Feedback:</b> '+esc(f.comment):'')+(e.failureCategory?'<br><b>Recorded limitation/flag:</b> '+esc(e.failureCategory):'')+'</div>'+diagnostics(e);
@@ -1044,7 +1051,7 @@ const api={categories,match,scope,counted,reset,undo,project,eligible,localNow};
     <div class="informationHeading">Check Information</div>
     <div class="informationBody">
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
-      <div class="box informationInputBox"><textarea id="input" autofocus placeholder="Enter a claim, question, URL, or YouTube video address
+      <div class="box informationInputBox"><textarea id="input" maxlength="10000" autofocus placeholder="Enter a claim, question, URL, or YouTube video address
 
 Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">frontend v2348</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
@@ -1077,6 +1084,40 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   </div>
 </div>
 <div id="informationResultPanel" class="resultBox"><div id="contentType"></div><div id="transcriptStatus" class="transcriptStatus" style="display:none"></div><div id="result"><div class="emptyResultTitle">Results</div></div><div id="responseReviewPanel" class="responseReviewPanel" hidden></div></div>
+<style>
+#aivHelpContacts{text-align:left;font-size:18px;line-height:1.45;color:#17232c}
+#aivHelpContacts .aivHelp911{margin:0 0 8px;font-size:20px}
+#aivHelpContacts ul{list-style:none;margin:10px 0 0;padding:0}
+#aivHelpContacts li{padding:11px 0;border-top:1px solid #c8d9e8}
+#aivHelpContacts li strong,#aivHelpContacts li span{display:block}
+#aivHelpContacts a{color:#0b4f86;font-weight:800;white-space:nowrap}
+#aivHelpContacts a.aivHelpSite{font-weight:600;font-size:16px}
+#aivHelpContacts .aivHelpNote{margin:8px 0 0;font-size:16px;color:#44535f}
+</style>
+<!-- V5126 (Cary, Dec 15, 2026): the same help list under every response; 911 first, the rest alphabetical. It is plain page
+     text, so no scan, error or slow answer can remove it. The server checks the numbers weekly on the agencies' own sites
+     (backend/modules/help-contacts.cjs) and this page applies any change; nobody has to maintain it. -->
+<section id="aivHelpContacts" class="overallTesterFeedback" aria-label="Emergency and Help Contacts">
+ <p class="aivHelp911"><strong>In an emergency, call <a href="tel:911">911</a>.</strong></p>
+ <details class="aivFeedbackDetails"><summary>Emergency and Help Contacts</summary>
+ <ul>
+  <li><strong>Emergency</strong><span>Police, fire or ambulance: <a href="tel:911">911</a></span></li>
+  <li><strong>Child abuse</strong><span>Childhelp. Call or text: <a href="tel:18004224453">1-800-422-4453</a> &nbsp; <a class="aivHelpSite" href="https://childhelp.org/contact/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Disaster distress</strong><span>Disaster Distress Helpline: <a href="tel:18009855990">1-800-985-5990</a> &nbsp; <a class="aivHelpSite" href="https://www.samhsa.gov/find-help/helplines/disaster-distress-helpline" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Domestic violence</strong><span>National Domestic Violence Hotline: <a href="tel:18007997233">1-800-799-7233</a> &nbsp; <a class="aivHelpSite" href="https://www.thehotline.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Drug, alcohol or mental health treatment</strong><span>SAMHSA National Helpline: <a href="tel:18006624357">1-800-662-4357</a> &nbsp; <a class="aivHelpSite" href="https://www.samhsa.gov/find-help/helplines/national-helpline" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Elder care and elder abuse</strong><span>Eldercare Locator: <a href="tel:18006771116">1-800-677-1116</a> &nbsp; <a class="aivHelpSite" href="https://eldercare.acl.gov/home" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Food, housing or bills</strong><span>United Way 211. Call: <a href="tel:211">211</a> &nbsp; <a class="aivHelpSite" href="https://www.211.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Human trafficking</strong><span>National Human Trafficking Hotline: <a href="tel:18883737888">1-888-373-7888</a> &nbsp; <a class="aivHelpSite" href="https://humantraffickinghotline.org/en" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Missing children</strong><span>National Center for Missing &amp; Exploited Children: <a href="tel:18008435678">1-800-843-5678</a> &nbsp; <a class="aivHelpSite" href="https://www.missingkids.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Pet poisoning</strong><span>ASPCA Poison Control (a fee may apply): <a href="tel:18884264435">1-888-426-4435</a> &nbsp; <a class="aivHelpSite" href="https://www.aspca.org/pet-care/aspca-poison-control" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Poisoning</strong><span>Poison Help: <a href="tel:18002221222">1-800-222-1222</a> &nbsp; <a class="aivHelpSite" href="https://poisonhelp.hrsa.gov/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Scams and fraud</strong><span>Federal Trade Commission: <a href="https://reportfraud.ftc.gov/" target="_blank" rel="noopener">ReportFraud.ftc.gov</a></span></li>
+  <li><strong>Sexual assault</strong><span>RAINN National Sexual Assault Hotline: <a href="tel:18006564673">1-800-656-4673</a> &nbsp; <a class="aivHelpSite" href="https://rainn.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Suicide or crisis</strong><span>988 Lifeline. Call or text: <a href="tel:988">988</a> &nbsp; <a class="aivHelpSite" href="https://988lifeline.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Veterans in crisis</strong><span>Veterans Crisis Line. Call 988, then press 1, or text 838255: <a href="tel:988">988</a> &nbsp; <a class="aivHelpSite" href="https://www.veteranscrisisline.net/" target="_blank" rel="noopener">Official website</a></span></li>
+ </ul><p class="aivHelpNote">These are United States numbers.</p></details>
+</section>
 <section id="overallTesterFeedback" class="overallTesterFeedback" aria-labelledby="overallTesterFeedbackTitle">
   <details class="aivFeedbackDetails"><summary id="overallTesterFeedbackTitle" class="overallTesterFeedbackTitle">Overall Feedback or Suggestions <span style="font-size:12px;font-weight:700;color:#5d7382">(Optional)</span></summary>
   <div class="overallTesterFeedbackHelp">After completing your tests, share anything that was useful, confusing, missing, or worth improving. Saving again updates your feedback for this test round.</div>
@@ -1120,7 +1161,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5109";
+  const FRONTEND_VERSION="FE_AIV_v5126";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   const HEALTH_URL=BACKEND_BASE_URL+"/health";
   window.setTimeout(aivPreloadScanCartoons,0);
@@ -1543,6 +1584,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   function esc(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;").replace(/'/g,"&#039;");}
   const AIV_FEEDBACK_RATINGS=['Acceptable','Needs Improvement','Incorrect'];
   let activeScanEventIds=[];
+  const aivCaptureReceipts=new Map();
   function aivUniqueEventIds(values){return Array.from(new Set((Array.isArray(values)?values:[values]).map(function(value){return String(value||'').trim();}).filter(Boolean)));}
   function aivDisclosureDetails(visibleNode){
     if(!visibleNode||!visibleNode.querySelectorAll)return [];
@@ -1728,14 +1770,24 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     comment.addEventListener('blur',function(){if(comment.value.trim()&&AIV_FEEDBACK_RATINGS.indexOf(String(node.dataset.aivSavedRating||''))>=0)saveCommentNow();});
   }
   async function aivReportVisibleResult(eventIds,visibleText){
-    const ids=aivUniqueEventIds(eventIds);if(!ids.length)return;
-    const exact=String(visibleText||'');
-    try{
-      for(let index=0;index<ids.length;index+=1){
-        const headers=aivSessionHeaders();headers['content-type']='application/json';
-        await fetch(BACKEND_BASE_URL+'/analytics/visible-result',{method:'POST',cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({eventId:ids[index],frontendVersion:FRONTEND_VERSION,visibleResult:exact})});
+    const ids=aivUniqueEventIds(eventIds),exact=String(visibleText||'');
+    if(!ids.length||!exact.trim())return false;
+    // Freeze request identity before any asynchronous work or another Analyze.
+    const headers=Object.assign({},aivSessionHeaders(),{'content-type':'application/json'});
+    const payloads=ids.map(eventId=>({eventId,frontendVersion:FRONTEND_VERSION,visibleResult:exact,captureReceipt:aivCaptureReceipts.get(eventId)||''}));
+    let allSaved=true;
+    for(const payload of payloads){
+      let saved=false;
+      for(let attempt=0;attempt<2&&!saved;attempt++){
+        try{const r=await fetch(BACKEND_BASE_URL+'/analytics/visible-result',{method:'POST',cache:'no-store',mode:'cors',headers,body:JSON.stringify(payload)});
+          const data=await r.json();saved=r.ok&&data.ok===true&&data.eventId===payload.eventId;
+          if(!saved&&r.status>=400&&r.status<500)break;
+        }catch(_){}
       }
-    }catch(_e){}
+      if(!saved)allSaved=false;
+    }
+    if(!allSaved)console.warn('Scan Review screen text could not be saved.');
+    return allSaved;
   }
   function aivCompleteRenderedResultText(visibleNode){
     if(!visibleNode)return '';
@@ -1753,9 +1805,15 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   }
   function aivFinalizeResultReview(eventIds,visibleNode,panelId){
     const ids=aivUniqueEventIds(eventIds);activeScanEventIds=ids;
+    // Capture does not depend on the optional rating/disclosure controls succeeding.
+    if(ids.length&&visibleNode){
+      visibleNode.dataset.screenTextSaved='pending';
+      aivReportVisibleResult(ids,aivCompleteRenderedResultText(visibleNode)).then(function(saved){
+        if(activeScanEventIds.join('|')===ids.join('|'))visibleNode.dataset.screenTextSaved=saved?'true':'false';
+      });
+    }
     aivPrepareDisclosureTracking(visibleNode);
     aivRenderReviewPanel(panelId||'responseReviewPanel',ids,visibleNode);
-    if(ids.length&&visibleNode)aivReportVisibleResult(ids,aivCompleteRenderedResultText(visibleNode));
   }
   async function aivSaveOverallTesterFeedback(){
     const field=el('overallTesterFeedbackText');const button=el('overallTesterFeedbackSave');const status=el('overallTesterFeedbackStatus');
@@ -1997,7 +2055,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     const serial=++T494_LOAD;aivReviewSetMessage('Loading protected review data…',true);
     try{
       const paths=T494_VIEW==='testers'?['/analytics/review-queue?limit=1','/analytics/summary?round='+encodeURIComponent(AIV_BETA_SELECTED_ROUND||'current')]:['/analytics/export'];
-      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders()});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
+      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders()});const d=await r.json();if(!r.ok||!d.ok)throw Error(r.status===401||r.status===403?'Admin token missing or wrong - enter it beside Refresh':d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
       if(T494_VIEW==='testers'){aivRenderTesterAccess(loaded[0]);AIV_RETURNED_ANALYTICS=loaded[1];aivRenderReturnedTesterResults(loaded[1]);const panel=el('t494TesterContent');panel.hidden=false;
         el('betaTesterAccess').querySelectorAll('[data-tester-block]').forEach(box=>{const b=document.createElement('button');b.type='button';b.textContent='Show Their Scans';b.onclick=()=>{sessionStorage.setItem('aiv_review_selected_testers',JSON.stringify([box.dataset.testerBlock]));location.href=t494Url('scans','selected-testers');};box.closest('label').insertAdjacentElement('afterend',b);});
       }else{T494_EXPORT=loaded[0];T494_PAGE=0;t494Render();}
@@ -2864,7 +2922,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       if(stopped)return;
       if(runId!==activeRenderRun){stop();return;}
       const result=el('result');if(!result){stop();return;}
-      const target=result.querySelector('.resultSectionTitle')||result;
+      const target=result.querySelector('.aivHelpBoxV5123')||result.querySelector('.resultSectionTitle')||result; // V5124: the help box is what comes into view first
       try{target.scrollIntoView({block:'start',inline:'nearest',behavior:'auto'});}catch(_e){}
     }
     function schedule(){if(!stopped&&!frame)frame=requestAnimationFrame(showResult);}
@@ -2893,7 +2951,68 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       replaceResultHtml(loadingWaveHtml(label||"Analyzing"));
     }
   }
-  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">The request ended before a structured result was returned.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');}
+  // V5123 HELP BOX: the server sends the help block in its own header (x-aiv-help) with every scan reply, including errors.
+  // The page shows it first, by itself, and takes the same text out of the start of the answer so it is not repeated.
+  let aivHelpV5123={run:null,text:''};
+  // V5124: help already received in this run is kept (two web addresses are two replies of one run), and it is shown as
+  // soon as it arrives, so a slow or stopped answer can never take it away.
+  function aivReadHelpV5123(res,runId){
+    let now='';try{const h=res&&res.headers&&res.headers.get('x-aiv-help');now=h?decodeURIComponent(h):'';}catch(_e){}
+    const had=aivHelpTextV5123(runId);
+    aivHelpV5123={run:runId,text:!now||had.includes(now)?had:(had?had+'\n\n':'')+now};
+    const old=el('result')&&el('result').querySelector('.aivHelpBoxV5123');if(old)old.remove();
+    aivShowHelpBoxV5123(runId);return now;
+  }
+  function aivHelpTextV5123(runId){return aivHelpV5123&&aivHelpV5123.run===runId?String(aivHelpV5123.text||''):'';}
+  function aivStripHelpV5123(text,help){
+    if(!help)return text;
+    return String(text||'').split(/\r?\n/).map(function(line){
+      if(!/^AIV_RESULT_CONTRACT:/.test(line))return line;
+      try{const c=JSON.parse(line.replace(/^AIV_RESULT_CONTRACT:\s*/,''));
+        if(c&&typeof c.answer==='string'&&c.answer.startsWith(help)){const rest=c.answer.slice(help.length).trim();if(rest){c.answer=rest;return 'AIV_RESULT_CONTRACT: '+JSON.stringify(c);}}
+      }catch(_e){}
+      return line;
+    }).join('\n');
+  }
+  // V5126: numbers the server found changed on an agency's own site. With no reply, the numbers in the page stay.
+  async function aivRefreshHelpContacts(){
+    try{
+      const j=await (await fetch(BACKEND_BASE_URL+'/help-contacts',{cache:'no-store',mode:'cors'})).json();
+      const ok=/^1-\d{3}-\d{3}-\d{4}$/,all=j&&j.changes||{};
+      Object.keys(all).forEach(function(name){const c=all[name];if(!c||!ok.test(c.was)||c.number||!/^https:\/\//.test(c.url))return;
+        document.querySelectorAll('#aivHelpContacts li').forEach(function(li){if(li.querySelector('strong').textContent!==name)return;
+          const a=li.querySelector('a[href^="tel:"]');if(!a)return;
+          a.replaceWith(document.createTextNode('see the current number on the'));});
+      });
+    }catch(_e){}
+  }
+  aivRefreshHelpContacts();
+  function aivShowHelpBoxV5123(runId){
+    const help=aivHelpTextV5123(runId),r=el('result');if(!help||!r)return;
+    if(r.querySelector('.aivHelpBoxV5123'))return;
+    const box=document.createElement('div');box.className='aivHelpBoxV5123';box.setAttribute('role','alert');
+    const t=document.createElement('span');t.className='aivHelpTitleV5123';t.textContent='Get help now';box.appendChild(t);
+    box.appendChild(document.createTextNode(help));
+    r.insertBefore(box,r.firstChild);
+  }
+  // Phone numbers are kept only in the Emergency and Help Contacts list (Cary, Dec 15, 2026). Answers name the agency and
+  // say "(see Help Contacts below)"; those words open the list at that agency.
+  const AIV_HELP_ROWS=[['Animal Poison Control','Pet poisoning'],['Poison Control','Poisoning'],['Domestic Violence Hotline','Domestic violence'],['Childhelp','Child abuse'],['Eldercare Locator','Elder care and elder abuse']];
+  function aivOpenHelpContacts(row){
+    const s=el('aivHelpContacts');if(!s)return;s.querySelector('details').open=true;let hit=null;
+    s.querySelectorAll('li').forEach(function(li){const on=li.querySelector('strong').textContent===row;li.classList.toggle('aivHelpHit',on);if(on)hit=li;});
+    (hit||s).scrollIntoView({block:'center'});const a=(hit||s).querySelector('a');if(a)a.focus({preventScroll:true});
+  }
+  function aivLinkHelpContacts(){
+    const r=el('result');if(!r)return;const words='see Help Contacts below',w=document.createTreeWalker(r,NodeFilter.SHOW_TEXT),found=[];
+    while(w.nextNode())if(w.currentNode.data.includes(words)&&!w.currentNode.parentElement.closest('button,a,textarea,script'))found.push(w.currentNode);
+    found.forEach(function(n){for(let at;(at=n.data.indexOf(words))>-1;){
+      const before=n.data.slice(0,at);let row='',end=-1;AIV_HELP_ROWS.forEach(function(x){const p=before.lastIndexOf(x[0]);if(p>-1&&p+x[0].length>end){end=p+x[0].length;row=x[1];}});
+      const m=n.splitText(at),rest=m.splitText(words.length),b=document.createElement('button');b.type='button';b.className='aivHelpGo';b.textContent=words;
+      b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();aivOpenHelpContacts(row);});m.replaceWith(b);n=rest;}});
+  }
+  new MutationObserver(aivLinkHelpContacts).observe(el('result'),{childList:true,subtree:true});
+  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">The request ended before a structured result was returned.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
 
 
   const AIV_DIAGNOSTIC_FIELD_RE=/^(?:CHILD_LINK_COUNT|CHILD_LINKS_SELECTED|CHILD_URL_RAW|CHILD_URL_NORMALIZED|CHILD_HTTP_STATUS|CHILD_CONTENT_LENGTH|CHILD_CONTENT_TYPE|CHILD_RETRIEVAL_STATUS|CHILD_REDIRECT_TARGET|CHILD_FETCH_ERROR|ACTIVE_CONTENT_SOURCE|CONTENT_SOURCE_TYPE|CLAIM_CANDIDATE_COUNT|TOP_CLAIM_CANDIDATES|CLAIM_SELECTION_REASON|CLAIM_SECTION_SOURCE|SECTION_SELECTION_REASON|URL_ROUTING_DECISION|URL_PATH_DEPTH|PORTAL_MATCH_REASON|LISTING_PAGE_OVERRIDE|CHILD_DIRECT_TARGET|CHILD_FETCH_ERROR|AI_ROUTING_DECISION|REQUEST_TYPE|REQUEST_SPECIFICITY|REQUEST_ACCEPTABILITY|REQUEST_GATE_STATE|CURL_ROUTE_VERIFY|CLASSIFICATION_|GIBBERISH_AUDIT|BROAD_SUBJECT_PROTECTION_AUDIT|MULTI_TARGET_CONTENT_DETECTED|MULTI_TARGET_REASON|SPECIFICITY_ENFORCEMENT_ACTION|TARGET_TYPE_NEEDED|TARGET_SELECTION_HINT|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE)\s*[:=]/i;
@@ -6107,7 +6226,15 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const contractBasket=String(c.outputBasket||'').toUpperCase();
       const preserveContractAnswer=true;
       const policyScriptures=v5026PolicyScriptures(c);
-      let answer=c.scripturePresentationV5013==='answer'&&policyScriptures.length&&!c.scriptureLedV5102?policyScriptures.map(function(r){return r.reference+' — “'+r.text+'”';}).join('\n\n'):v2700ContractAnswer(c.answer==null?'':c.answer);
+      // Rule 1 (Cary, Dec 14): words the backend put before the verses (a safety line, the plain answer) are always shown.
+      const versePreface=(function(){
+        const text=String(c.answer==null?'':c.answer);
+        const starts=policyScriptures.map(function(r){return text.indexOf(r.reference+' — ');}).filter(function(n){return n>=0;});
+        if(starts.length)return text.slice(0,Math.min.apply(null,starts)).trim();
+        // No passage inside the answer: every word of it is shown, before the passages.
+        return text.trim();
+      })();
+      let answer=c.scripturePresentationV5013==='answer'&&policyScriptures.length&&!c.scriptureLedV5102?[versePreface].concat(policyScriptures.map(function(r){return r.reference+' — “'+r.text+'”';})).filter(Boolean).join('\n\n'):v2700ContractAnswer(c.answer==null?'':c.answer);
       const preparedAnswer=preserveContractAnswer?{answer:answer,explanation:''}:prepareContractAnswerForDisplay(answer,c);
       answer=preparedAnswer.answer;
       const preserveRequiredExplanation=v2212ExplanationMustRemain(c,contractBasket,claim);
@@ -6167,6 +6294,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         const v5110VerseRe=/^((?:[1-3]\s)?[A-Z][A-Za-z]+(?:\s(?:of\s)?[A-Z][A-Za-z]+)*\s\d+:\d+(?:[-–]\d+)?)\s+—\s+“([\s\S]+)”$/;
         const v5110Paras=answer&&!isMeaning?String(resultValue).split(/\n\s*\n/).map(function(x){return x.trim();}).filter(Boolean):[];
         if(v5110Paras.some(function(x){return v5110VerseRe.test(x);})){
+          while(v5110Paras.length&&!v5110VerseRe.test(v5110Paras[0]))html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel">'+esc(v5110Paras.shift())+'</div>';
           html+='<div class="faithScriptureDetails faithScriptureLed'+(/\bEnoch\b|\bJubilees\b/.test(String(resultValue))?' faithTier2':'')+'" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
         }else if(answer && !isMeaning){
           html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+resultRendered+'</div>';
@@ -6184,17 +6312,25 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       // v2350: when practical help already includes a useful action/resource link or How-To Videos,
       // hide only the generic OpenAI source label. Verified external sources remain visible.
       // Backend contract owns source visibility.
-      if(mainCardExplanation) html+='<div class="verifiedResultExplanation highImpactMedicalExplanation"><strong>Explanation:</strong> '+esc(mainCardExplanation)+'</div>';
+      if(mainCardExplanation) html+='<div class="verifiedResultExplanation highImpactMedicalExplanation">'+(/^(?:Please read the Supporting Scriptures|The same verse can)/.test(mainCardExplanation)?'':'<strong>Explanation:</strong> ')+esc(mainCardExplanation)+'</div>';
       // v5102 (Cary, Nov 30): a failed Scripture check shows no notice; the answer simply has no Scriptures.
       const countDetailsHtml='';
       const legacyScriptures=detailItems.some(function(item){return /^(?:Supporting Scriptures to Consider and Share|Scripture you can share|Bible references)\s*:/i.test(item);});
       const detailsHtml=legacyScriptures?renderSupportingInformationList(detailItems):detailItems.length?'<div class="supportingInformationList">'+detailItems.map(function(item){return '<div>'+esc(item)+'</div>';}).join('')+'</div>':'';
       if(detailsHtml) html+='<details class="supportingInfo resultDetailsGap"><summary>Additional Information</summary><div class="supportingInfoBody">'+detailsHtml+'</div></details>';
       if(policyScriptures.length && c.scripturePresentationV5013!=='answer' && !c.scriptureLedV5102)html+='<details class="faithScriptureDetails"><summary>Supporting Scriptures</summary><div class="faithScriptureBody">'+policyScriptures.map(r=>'<div class="faithVerseText"><strong>'+esc(r.reference)+'</strong><div>'+esc(r.text)+'</div>'+'</div>').join('')+'</div></details>';
+      // FE_AIV_v5110 (Cary, Dec 11): the three most important Scriptures are above; every other passage found for the
+      // question is in a second dropdown. The backend ranks and de-duplicates them; a passage already shown (as a
+      // Supporting Scripture or in the answer) is never shown again here.
+      {const shownRefs=policyScriptures.map(function(r){return String(r.reference||'').trim();});
+       const answerText=String(answer||'');
+       const extraScriptures=(Array.isArray(c.additionalScripturesV5113)?c.additionalScripturesV5113:[]).filter(function(r){const ref=r&&typeof r.reference==='string'?r.reference.trim():'';return ref&&typeof r.text==='string'&&r.text.trim()&&shownRefs.indexOf(ref)<0&&answerText.indexOf(ref+' — ')<0&&answerText.indexOf(r.text.trim())<0;});
+       if(extraScriptures.length)html+='<details class="faithScriptureDetails additionalScripturesDetails"><summary>Additional Scriptures</summary><div class="faithScriptureBody">'+extraScriptures.map(function(r){return '<div class="faithVerseText"><strong>'+esc(r.reference)+'</strong><div>'+esc(r.text)+'</div></div>';}).join('')+'</div></details>';}
       if(policyScriptures.length && c.scriptureConcordanceV5031 && c.scriptureConcordanceV5031.note)html+='<div class="verifiedResultLine">'+esc(c.scriptureConcordanceV5031.note)+'</div>';
       if(sourceOnMainCard){
-        const sourceRendered=/^https?:\/\//i.test(visibleSource)?'<a href="'+esc(visibleSource)+'" target="_blank" rel="noopener noreferrer">'+esc(visibleSource)+'</a>':esc(visibleSource);
+        const sourceRendered=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(source||sourceUrl)+'</a>':esc(source);
         html+='<div class="verifiedResultLine resultSourceLastLine"><strong>Source:</strong>&nbsp;&nbsp;'+sourceRendered+'</div>';
+        if(c.sourceNote)html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote)+'</div>';
       }
       const secondarySources=sourceView.secondarySources;
       const primarySourceKey=String(sourceUrl||'').trim().toLowerCase();
@@ -6398,6 +6534,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     }
     const aivHeadersAt=aivFeNow();
     if(runId!==activeRenderRun)return null;
+    const aivHelpNow=aivReadHelpV5123(res,runId);
     // v5108: after a backend update, an open tab's saved pass is no longer valid. On the public
     // page, get a fresh visitor pass and send the same scan once, instead of failing the scan.
     if(res.status===401&&!aivAuthRetried&&!aivPrivateAdminPage()){
@@ -6407,12 +6544,15 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(activeTesterSession){setText("lastAction","Still analyzing...");return fetchCompactTextV1734(value,runId,true);}
     }
     if(res.status===401){aivHandleUnauthorized();throw new Error("Beta sign-in required");}
+    if(res.status===413){let msg='';try{const j=await res.json();msg=String(j&&j.error||'');}catch(_e){}const err=new Error("HTTP 413");err.aivUserMessageV5123=msg||'This question is too long to check. Please shorten it and try again.';throw err;}
     if(!res.ok)throw new Error("HTTP "+res.status);
     const txt=await res.text();
     const aivBodyAt=aivFeNow();
     const eventId=String(res.headers.get('x-aiv-scan-event')||'').trim();
+    const captureReceipt=res.headers.get('x-aiv-capture-receipt');
+    if(eventId&&captureReceipt){if(aivCaptureReceipts.size>=100)aivCaptureReceipts.delete(aivCaptureReceipts.keys().next().value);aivCaptureReceipts.set(eventId,captureReceipt);}
     // Serving version is response-header owned; cached body route labels are not provenance.
-    return {text:txt,eventId:eventId,backendVersion:aivResponseBackendVersion(res.headers.get('x-aiv-backend-version')),aivTiming:{fetchWaitMs:Math.round(aivHeadersAt-aivFetchStart),bodyReadMs:Math.round(aivBodyAt-aivHeadersAt),fetchTotalMs:Math.round(aivBodyAt-aivFetchStart)}};
+    return {text:txt,help:aivHelpNow,eventId:eventId,backendVersion:aivResponseBackendVersion(res.headers.get('x-aiv-backend-version')),aivTiming:{fetchWaitMs:Math.round(aivHeadersAt-aivFetchStart),bodyReadMs:Math.round(aivBodyAt-aivHeadersAt),fetchTotalMs:Math.round(aivBodyAt-aivFetchStart)}};
   }
   function renderSeparatedUrlResultsV1734(rows){
     let html='';
@@ -6473,6 +6613,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const i=input();
     const raw=sanitizeInputForAnalyze(i?i.value.trim():"");
     if(!raw){if(i)i.focus(); return;}
+    if(aivInputTooLong(raw)){if(i)i.focus();return;}
     if(isRetryTimeoutTestInput(raw)){startRetryTimeoutTest(raw);return;}
     if(await aivOpenCheckVideo(raw))return;
     cancelActiveRender();
@@ -6491,6 +6632,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(activeAbortController){try{activeAbortController.abort();}catch(_e){}}
       activeAbortController=null;
       renderGeneralScanTimeoutPanel();
+      aivShowHelpBoxV5123(runId);
     },45000);
     try{
       const separatedUrls=urlSeparationCandidatesV1734(raw);
@@ -6500,7 +6642,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           const response=await fetchCompactTextV1734(separatedUrls[u],runId);
           if(runId!==activeRenderRun)return;
           if(response==null)return;
-          rows.push({url:separatedUrls[u],text:response.text,eventId:response.eventId,backendVersion:response.backendVersion});
+          rows.push({url:separatedUrls[u],text:aivStripHelpV5123(response.text,response.help),eventId:response.eventId,backendVersion:response.backendVersion});
         }
         if(runId!==activeRenderRun)return;
         clearGeneralScanTimers();
@@ -6509,6 +6651,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         setTranscriptStatus(null,"");
         replaceResultHtml(renderSeparatedUrlResultsV1734(rows));
         aivShowResultVersions(rows);
+        aivShowHelpBoxV5123(runId);
         setText("subjectCountInline","Content subjects detected: "+rows.length);
         aivFinalizeResultReview(rows.map(function(row){return row.eventId;}),el('result'),'responseReviewPanel');
         if(runId===activeRenderRun)setText("lastAction","Done");
@@ -6535,7 +6678,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         if(transcriptInfo)setTranscriptStatus(transcriptInfo.state,transcriptInfo.detail);
       }
       const aivRenderStart=aivFeNow();
-      replaceResultHtml(renderStructuredResult(text));
+      replaceResultHtml(renderStructuredResult(aivStripHelpV5123(text,aivHelpTextV5123(runId))));
+      aivShowHelpBoxV5123(runId);
       v2347EnsurePracticalHowToVideoButton();
       const aivRenderDone=aivFeNow();
       aivShowResultVersions([response]);
@@ -6714,7 +6858,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   async function writeClipboard(v){try{if(navigator.clipboard){await navigator.clipboard.writeText(String(v||"")); return true;}}catch(e){} try{const ta=document.createElement("textarea"); ta.value=String(v||""); ta.style.position="fixed"; ta.style.left="-9999px"; document.body.appendChild(ta); ta.focus(); ta.select(); const ok=document.execCommand("copy"); document.body.removeChild(ta); return ok;}catch(e){return false;}}
   async function readClipboard(){try{if(navigator.clipboard)return await navigator.clipboard.readText();}catch(e){} return "";}
   async function copyInput(){const i=input(); const ok=await writeClipboard(i?i.value:""); setText("lastAction",ok?"Input copied":"Copy unavailable"); if(i)i.focus();}
-  async function pasteInput(){const i=input(); const v=await readClipboard(); if(i&&v){i.value=v;i.dataset.aivLoadedTemplate='false';activeLoadedTemplateSample=false; i.focus();} updateCounts(); setText("lastAction",v?"Pasted":"Paste unavailable");}
+  // One length limit for both paste routes and Analyze; nothing is cut off silently.
+  function aivInputTooLong(v){if(String(v||'').length<=10000)return false;setText('lastAction','Too long (limit 10,000 characters). Please shorten it.');return true;}
+  async function pasteInput(){const i=input(); const v=await readClipboard(); if(i&&v&&aivInputTooLong(v)){i.focus();return;} if(i&&v){i.value=v;i.dataset.aivLoadedTemplate='false';activeLoadedTemplateSample=false; i.focus();} updateCounts(); setText("lastAction",v?"Pasted":"Paste unavailable");}
   function analyzeVideoTopicFromButton(btn){
     const topic=btn && btn.getAttribute ? String(btn.getAttribute('data-aiv-analyze-topic')||'').trim() : '';
     const i=input();
@@ -6971,6 +7117,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         const pasted=e.clipboardData&&e.clipboardData.getData?e.clipboardData.getData('text'):'';
         if(!pasted)return;
         e.preventDefault();
+        if(aivInputTooLong(pasted))return;
         i.dataset.aivNativeTemplatePaste='true';
         i.value=pasted;
         i.dataset.aivLoadedTemplate='false';
@@ -7008,7 +7155,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   // v1593 serialization-boundary guards: preserves v1592 visible behavior while preventing evidence/source/summary/confidence metadata crossover between protected claim instances.
   // v1584 release-readiness polish: preserves v1581/v1582/v1583 route isolation while tightening structured evidence density and reducing low-value debug visual dominance.
 </script>
-<div id="aivLegalFooter" style="text-align:center;padding:18px 10px 26px;font-size:18px;"><a href="legal.html" style="color:#1d4e89;">Terms, Privacy and Disclaimers</a> &nbsp;·&nbsp; Not medical, legal or financial advice. In an emergency, call 911.</div>
+<div id="aivLegalFooter" style="text-align:center;padding:18px 10px 26px;font-size:18px;"><a href="legal.html" style="color:#1d4e89;">Terms, Privacy and Disclaimers</a> &nbsp;·&nbsp; AIVerify is not for personal advice on medical, legal or financial matters.</div>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->
 </html>

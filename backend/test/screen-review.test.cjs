@@ -1,0 +1,60 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),os=require('os'),vm=require('vm'),http=require('http');
+const {request}=require('./route-harness.cjs'),{createReceipts,assertValidated}=require('../modules/screen-capture.cjs');
+const store=fs.mkdtempSync(path.join(os.tmpdir(),'aiv-screen-review-'));
+for(const k of Object.keys(process.env))if(/API_KEY|ACCESS_TOKEN|AUTH_TOKEN/.test(k))delete process.env[k];
+Object.assign(process.env,{PORT:'0',AIV_TEST_EXPORTS:'1',AIV_ANALYTICS_STORAGE_DIR:store,AIV_CHECK_VIDEO_RUNS_DIR:store+'/video',AIV_CHECK_VIDEO:'public',AIV_ANALYTICS_ADMIN_TOKEN:'screen-review-test-only',AIV_LOCAL_TEST_NO_GUEST_LIMIT:'1'});
+let externalAttempts=0;global.fetch=()=>{externalAttempts++;return Promise.reject(Error('External fetch disabled in offline test'));};
+const listen=http.Server.prototype.listen;http.Server.prototype.listen=function(){return this;};
+const B=require('../index.js');http.Server.prototype.listen=listen;
+const front=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8'),video=fs.readFileSync(path.resolve(__dirname,'../modules/check-video/page.html'),'utf8');
+const projectionScript=[...front.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).find(x=>x.includes('function visible(e)'));
+const ctx={module:{exports:{}}};vm.runInNewContext(projectionScript,ctx);const review=ctx.module.exports;
+let scan,guest,eventId,receipt,contract;
+test.after(()=>B.server.close());
+test('all shipped inline scripts parse',()=>{for(const html of [front,video])for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);});
+test('capture receipts are scoped, tamper resistant and expire',()=>{let now=10;const r=createReceipts('test-key-only',()=>now),token=r.issue('event-a');assert.equal(r.verify(token,'event-a'),true);assert.equal(r.verify(token,'event-b'),false);assert.equal(r.verify(token+'x','event-a'),false);now+=86400000;assert.equal(r.verify(token,'event-a'),false);});
+test('real local scan handler returns a record and event-specific receipt',async()=>{
+ guest=JSON.parse((await request(B,'/auth/guest',{})).body);
+ scan=await request(B,'/scan?compact=1',{input:'John 3:16',sessionToken:guest.sessionToken,frontendVersion:'FE_AIV_v5111'});
+ assert.equal(scan.statusCode,200);eventId=scan.headers['x-aiv-scan-event'];receipt=scan.headers['x-aiv-capture-receipt'];assert.ok(eventId);assert.ok(receipt);
+ contract=JSON.parse(scan.body.split('\n').find(x=>x.startsWith('AIV_RESULT_CONTRACT:')).slice('AIV_RESULT_CONTRACT:'.length));
+ assert.equal(contract.contractValidated,true);assertValidated(contract);
+});
+const visible='Answer: A complete result.\nSource: local Scriptures\nSupporting Scriptures\nJohn 3:16\nFor God so loved the world…\nNote: <literal> & punctuation.';
+test('capture -> protected export -> Scan Review preserves exact text',async()=>{
+ const r=await request(B,'/analytics/visible-result',{eventId,captureReceipt:receipt,visibleResult:visible,frontendVersion:'FE_AIV_v5111'});assert.equal(r.statusCode,200);
+ const exp=await request(B,'/analytics/export',undefined,{'x-aiv-admin-token':'screen-review-test-only'});assert.equal(exp.statusCode,200);
+ const e=JSON.parse(exp.body).events.find(x=>x.eventId===eventId);assert.equal(e.frontendVisibleResultExact,visible);assert.equal(review.visible(e).text,visible);assert.equal(review.visible(e).exact,true);
+ assert.ok(review.runHtml(e).includes('&lt;literal&gt; &amp; punctuation.'));assert.equal(review.status(e).published,'Screen text recorded');
+});
+test('legacy capture session authentication still works',async()=>{const r=await request(B,'/analytics/visible-result',{eventId,visibleResult:visible},{'x-aiv-session':guest.sessionToken});assert.equal(r.statusCode,200);});
+test('another visitor cannot write this scan',async()=>{const g=JSON.parse((await request(B,'/auth/guest',{})).body);const r=await request(B,'/analytics/visible-result',{eventId,visibleResult:'wrong visitor'},{'x-aiv-session':g.sessionToken});assert.equal(r.statusCode,403);});
+test('wrong receipt and client-supplied authorization flag cannot grant access',async()=>{for(const body of [{eventId,captureReceipt:receipt+'x'},{eventId,captureAuthorized:true}]){const r=await request(B,'/analytics/visible-result',{...body,visibleResult:'bad'});assert.equal(r.statusCode,401);}});
+test('empty or oversized copies cannot erase the captured screen',async()=>{for(const text of ['', 'x'.repeat(1000001)]){const r=await request(B,'/analytics/visible-result',{eventId,captureReceipt:receipt,visibleResult:text});assert.equal(r.statusCode,400);}assert.equal(B.ANALYTICS_REVIEW_V2889.exportData({}).events.find(e=>e.eventId===eventId).frontendVisibleResultExact,visible);});
+test('capture survives reloading the durable history',()=>{const module=require('../modules/analytics-review-codex-v3700C.js');const reopened=module.createAnalyticsReviewFoundation({backendVersion:'BE_AIV_v5114C',backendDir:path.resolve(__dirname,'..'),env:process.env});assert.equal(reopened.exportData({}).events.find(e=>e.eventId===eventId).frontendVisibleResultExact,visible);});
+test('old scans remain honestly unavailable, with no invented publication status',()=>{assert.equal(review.visible({resultTextExact:'backend answer'}).exact,false);const s=review.status({outcome:'VALIDATION_FAILURE',resultContracts:[{status:'ANSWERED'}]});assert.match(s.published,/Unknown - validation failed/);assert.equal(review.status({publicationStatus:'INTERNAL_RESULT_ONLY'}).published,'Internal result only (not a visitor display)');});
+test('missing and wrong admin token get the requested help',async()=>{for(const headers of [{},{'x-aiv-admin-token':'wrong'}]){const r=await request(B,'/analytics/export',undefined,headers);assert.equal(r.statusCode,403);assert.equal(JSON.parse(r.body).error,'Admin token missing or wrong - enter it beside Refresh');}});
+test('modern exact Scripture support passes without interpretation',()=>{const local=B.v5021ReviewLocalPassage('John 3:16');assert.ok(local.text);assert.equal(B.v2773FaithScriptureSupportSufficient({policyScripturesT310:[{reference:local.reference,text:local.text}]},'What does John 3:16 say?'),true);});
+test('fabricated text and nonexistent references still fail Scripture support',()=>{for(const row of [{reference:'John 3:16',text:'invented words'},{reference:'John 99:99',text:'invented words'}])assert.equal(B.v2773FaithScriptureSupportSufficient({policyScripturesT310:[row]},'Question'),false);});
+test('existing direct-passage requirements remain in force',()=>{const row=B.v5021ReviewLocalPassage('John 3:16');assert.equal(B.v2773FaithScriptureSupportSufficient({policyScripturesT310:[row]},'What sin did Jesus say would not be forgiven?'),false);});
+test('final publication rejects a failed contract, even if marked ANSWERED and sealed',()=>{const bad=structuredClone(contract);bad.status='ANSWERED';bad.contractValidated=false;const body=scan.body.replace(/AIV_RESULT_CONTRACT:[^\n]*/, 'AIV_RESULT_CONTRACT: '+JSON.stringify(bad));assert.throws(()=>B.v3700AssertFinalBody(body),/final_contract_validation_failed/);assert.throws(()=>B.v3700FinalizePublicBody('John 3:16',body),/final_contract_validation_failed/);});
+test('nonempty validator errors are blocked even with an inconsistent true flag',()=>assert.throws(()=>assertValidated({contractValidated:true,validationErrors:['input_binding']}),/final_contract_validation_failed/));
+test('Check Video internal reader refuses failed and unvalidated answers',async()=>{const original=global.fetch;try{for(const value of [false,undefined]){const c={answer:'An answer that must not escape',status:'ANSWERED',contractValidated:value};global.fetch=async()=>({ok:true,status:200,text:async()=>'AIV_RESULT_CONTRACT: '+JSON.stringify(c)});assert.equal((await B.checkVideoAskFaithPh1('A teaching question?')).ok,false);}}finally{global.fetch=original;}});
+test('repeated saved video displays create distinct records and receipts',async()=>{
+ const source={ok:true,runId:'old-saved-run',summary:'Video answer',video:{videoId:'abcdefghijk'},teachings:[]};const fakeReq={headers:{},socket:{remoteAddress:'127.0.0.1'}};
+ const a=B.v5114VideoDelivery(fakeReq,source,'https://youtu.be/abcdefghijk',Date.now()),b=B.v5114VideoDelivery(fakeReq,source,'https://youtu.be/abcdefghijk',Date.now());
+ assert.notEqual(a.analyticsEventId,b.analyticsEventId);assert.equal(source.captureReceipt,undefined);
+ const wrong=await request(B,'/analytics/visible-result',{eventId:b.analyticsEventId,captureReceipt:a.captureReceipt,visibleResult:'wrong'});assert.equal(wrong.statusCode,401);
+ const r=await request(B,'/analytics/visible-result',{eventId:a.analyticsEventId,captureReceipt:a.captureReceipt,visibleResult:'Teaching\nAnswer\nSupporting Scriptures\nExact verse',frontendVersion:'CV_AIV_v5107'});assert.equal(r.statusCode,200);
+ const rows=B.ANALYTICS_REVIEW_V2889.exportData({}).events;assert.equal(review.visible(rows.find(e=>e.eventId===a.analyticsEventId)).exact,true);assert.equal(review.visible(rows.find(e=>e.eventId===b.analyticsEventId)).exact,false);
+});
+function feContext(fetch,extras={}){
+ const s=front.slice(front.indexOf('  async function aivReportVisibleResult('),front.indexOf('  async function aivSaveOverallTesterFeedback('));
+ const c={fetch,console:{warn(){}},BACKEND_BASE_URL:'http://local',FRONTEND_VERSION:'FE_AIV_v5111',aivCaptureReceipts:new Map([['a','receipt-a'],['b','receipt-b']]),aivUniqueEventIds:ids=>[...new Set(ids)],aivSessionHeaders:()=>({'x-aiv-session':'old-session'}),activeScanEventIds:[],...extras};vm.createContext(c);vm.runInContext(s,c);return c;
+}
+test('frontend transport preserves newlines and locks identity across concurrent Analyze',async()=>{const requests=[];const c=feContext(async(_,o)=>{const p=JSON.parse(o.body);requests.push(p);return {ok:true,json:async()=>({ok:true,eventId:p.eventId})};});await c.aivReportVisibleResult(['a'],visible);await c.aivReportVisibleResult(['b'],'second');assert.equal(requests[0].visibleResult,visible);assert.equal(requests[0].captureReceipt,'receipt-a');assert.equal(requests[1].captureReceipt,'receipt-b');});
+test('capture is independent of optional rating panel failures',async()=>{let called=0;const node={dataset:{},textContent:visible,cloneNode(){throw Error('fallback');}};const c=feContext(async(_,o)=>{called++;return {ok:true,json:async()=>({ok:true,eventId:JSON.parse(o.body).eventId})};},{aivPrepareDisclosureTracking(){},aivRenderReviewPanel(){throw Error('rating failure');},document:{}});assert.throws(()=>c.aivFinalizeResultReview(['a'],node),/rating failure/);await new Promise(r=>setImmediate(r));assert.equal(called,1);assert.equal(node.dataset.screenTextSaved,'true');});
+test('capture retries a transient failure once, never loops on authorization errors',async()=>{let calls=0;const c=feContext(async()=>{calls++;return {ok:false,status:503,json:async()=>({ok:false})};});assert.equal(await c.aivReportVisibleResult(['a'],visible),false);assert.equal(calls,2);calls=0;c.fetch=async()=>{calls++;return {ok:false,status:403,json:async()=>({ok:false})};};assert.equal(await c.aivReportVisibleResult(['a'],visible),false);assert.equal(calls,1);});
+test('cloned collapsed details are included without opening the visitor panel',()=>{const original={open:false},copied={open:false};let removed=false;const clone={querySelectorAll:()=>[copied],get innerText(){return copied.open?visible:'Answer only';}};const holder={style:{},setAttribute(){},appendChild(){},parentNode:{removeChild(){removed=true;}}};const c=feContext(()=>{}, {document:{createElement:()=>holder,body:{appendChild(){}}}});assert.equal(c.aivCompleteRenderedResultText({cloneNode:()=>clone}),visible);assert.equal(original.open,false);assert.equal(removed,true);});
+test('old cached videos are invalidated at the validation policy boundary',()=>{const be=fs.readFileSync(path.resolve(__dirname,'../index.js'),'utf8');assert.ok(be.includes("CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-6 2026-12-11'"));});

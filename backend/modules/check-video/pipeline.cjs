@@ -26,11 +26,12 @@ const DEFAULTS = {
   nameFixesVerified: true, repairClaims: true, wordingTolerant: true, sourceNamed: true, falseWordsBound: true, scopeGate: true, minVideoSec: 180, scriptureLocal: true, rateVerses: true, rateModel: 'claude-haiku-5-5', factsFirm: false, backedSecondModel: 'claude-opus-5-5', backedSecondEffort: 'medium', backedSecondMaxTokens: 6000, perRunUsdCap: 1.5, dailyUsdCap: 5, runDeadlineMs: 230000, minWordsPerMinute: 65,
   // Caption service (Supadata, native mode): 1 credit per transcript, polls free (Fred research, docs.supadata.ai/get-transcript).
   // Highest listed per-credit value is $0.0167 (Basic plan), so $0.02 covers one native request at any listed plan rate.
-  captionUsdReserve: 0.02
+  captionUsdReserve: 0.02,
+  memo: true, maxMemoFiles: 50000   // V5113: saved model replies for identical requests (see callClaude)
 };
 // v2 (Bob decision 3, November 22, 2026): three plain descriptions. Internal verdict names are unchanged.
 // v7 (Cary, November 23, 2026, approved wording): the purpose line shown on the page and in a declined result.
-const SCOPE_LINE = 'AIVerify checks videos to show whether they line up with the truth according to the Scriptures.';
+const SCOPE_LINE = 'AIVerify checks videos to show whether they line up with the truth according to Scriptures.';
 // Cary's rule (November 23, 2026): AIVerify's own wording on pages says "Scriptures", never "Bible" or "KJV". Applied to the
 // explanations AIVerify writes; the video's own words (claims and quotes from the captions) are shown as said.
 // Fred, v10 code review (blocker 2): when a firm answer is held back, only the reason it was held back is shown; the
@@ -242,7 +243,32 @@ function firstJson(text) {
   return null;
 }
 const FALLBACK_STATE = { enabled: true };
+// V5113 (consistency, Dec 11): the Check a Video v2 test saw 14 against 7 firm Scripture answers from two runs on the same
+// captions, because each run asked the model afresh. A model reply is now saved under a fingerprint of the exact request
+// (model, prompt, captions, passages); the same request later gets the same reply at no cost. Any change to the prompt,
+// the captions or the evidence makes a new fingerprint, so a saved reply is only ever reused for identical input.
+function memoFile(ctx, body) { return ctx.memoDir ? path.join(ctx.memoDir, sha(JSON.stringify(body)) + '.json') : ''; }
+function memoGet(ctx, body) {
+  const f = memoFile(ctx, body); if (!f) return null;
+  try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return j && j.ok === true && typeof j.text === 'string' ? Object.assign(j, { memo: true }) : null; } catch (_e) { return null; }
+}
+function memoPut(ctx, body, r) {
+  const f = memoFile(ctx, body); if (!f || !r || r.ok !== true || r.stopReason !== 'end_turn') return;
+  try {
+    fs.mkdirSync(ctx.memoDir, { recursive: true });
+    const max = Number(ctx.cfg.maxMemoFiles) || 0;
+    if (max > 0 && fs.readdirSync(ctx.memoDir).length >= max) return;
+    const tmp = f + '.' + process.pid + '.tmp'; fs.writeFileSync(tmp, JSON.stringify({ ok: true, stopReason: r.stopReason, text: r.text, usage: r.usage, model: r.model, savedAt: new Date().toISOString() })); fs.renameSync(tmp, f);
+  } catch (_e) {}
+}
 async function callClaude(ctx, body, what) {
+  const saved = memoGet(ctx, body);
+  if (saved) { ctx.budget.checkOpen(); return saved; }
+  const r = await callClaudeFresh(ctx, body, what);
+  memoPut(ctx, body, r);
+  return r;
+}
+async function callClaudeFresh(ctx, body, what) {
   const { cfg, io, budget } = ctx;
   let counted = null;
   const ct = await io.anthropic('/v1/messages/count_tokens', { model: body.model, messages: body.messages, system: body.system }); // free endpoint
@@ -596,7 +622,7 @@ async function answerTeachings(ctx, teachings) {
     if (r && r.cache === 'HIT') { try { ctx.budget.settle(led, 0); } catch (_e) {} } // a saved answer costs nothing
     if (!r || !r.ok) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: r && r.error || '' });
     const answer = tidyAnswer(r.answer);
-    return Object.assign(base, { answer, form: answerForm(answer), scriptures: r.scriptures || [], answerRoute: r.route || '', answerCache: r.cache || '' });
+    return Object.assign(base, { answer, form: answerForm(answer), scriptures: r.scriptures || [], moreScriptures: r.moreScriptures || [], answerRoute: r.route || '', answerCache: r.cache || '' });
   });
 }
 const SCRIPTURE_LABEL = { supported: 'Matches Scriptures', contradicted: 'Differs from Scriptures', misleading: 'Differs from Scriptures', insufficient: "AIVerify can't confirm this from Scriptures" };
@@ -924,7 +950,7 @@ function createCheckVideo(options) {
     if (!yt) return { ok: false, error: 'Please paste a link to a single YouTube video.' };
     const keys = io.hasKeys();
     if (!keys.anthropic) return { ok: false, error: 'Check Video is not configured on this server (missing Anthropic key).' };
-    const ctx = { cfg, io, budget: budgetFor({ shouldStop: runOpts && runOpts.shouldStop }) };
+    const ctx = { cfg, io, budget: budgetFor({ shouldStop: runOpts && runOpts.shouldStop }), memoDir: cfg.memo === false ? '' : path.join(runsDir, 'memo') };
     const result = { ok: true, runId, video: { url: yt.url, videoId: yt.videoId, title: '', captionSource: '', captionChars: 0, captionsTruncated: false }, claims: [], timings: {} };
     // Fred launch review: a saved run says which public policy produced it, so only current public results are reused.
     if (runOpts && typeof runOpts.policy === 'string' && runOpts.policy) result.policy = runOpts.policy.slice(0, 60);
@@ -945,7 +971,7 @@ function createCheckVideo(options) {
     result.video.published = /^\d{4}-\d{2}-\d{2}$/.test(String(tr && tr.published || '')) ? tr.published : '';
     const published = result.video.published ? new Date(result.video.published + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
     // Caption failures are recorded too, so coverage counts include videos that could not be checked.
-    if (!tr || !tr.ok || !squash(tr.text)) return finish(Object.assign(result, { ok: false, stage: 'captions', error: "AIVerify couldn't read this video's captions, so its claims can't be checked." + (tr && tr.error ? ' (' + String(tr.error).slice(0, 120) + ')' : '') }));
+    if (!tr || !tr.ok || !squash(tr.text)) return finish(Object.assign(result, { ok: false, stage: 'captions', error: "AIVerify couldn't read this video's captions, so its claims can't be checked." }));
     let text = squash(tr.text);
     result.video.captionSource = tr.source || ''; result.video.captionChars = text.length;
     if (text.length > cfg.transcriptMaxChars || tr.truncated) { result.video.captionsTruncated = true; text = text.slice(0, cfg.transcriptMaxChars); }
@@ -1161,4 +1187,4 @@ function saveSourceSuggestion(dir, s) {
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, 'source-suggestions.jsonl'), JSON.stringify({ at: new Date().toISOString(), url: u.toString(), publisher: publishers.describe(u.toString()).publisher, note, runId }) + '\n'); return true; } catch (_e) { return false; }
 }
 
-module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, scripText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };
+module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { callClaude, partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, scripText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };

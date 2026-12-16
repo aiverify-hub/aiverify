@@ -180,7 +180,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('goInfo').href = MAIN_PAGE; $('goAi').href = MAIN_PAGE + '?check=ai';
-  var CV_VERSION = 'CV_AIV_v5106', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5107', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
@@ -293,6 +293,23 @@
     if (!firm.length) return 'Claims found: ' + n + '. The sources AIVerify read are listed with each one.';
     return 'Claims checked: ' + n + '. ' + f(function (c) { return c.verdict === 'supported'; }) + ' supported, ' + f(function (c) { return c.verdict === 'contradicted' || c.verdict === 'misleading'; }) + ' contradicted by the sources found, ' + f(function (c) { return c.verdict === 'insufficient'; }) + ' not established' + (so ? ', ' + so + ' with sources to read' : '') + '.';
   }
+  function screenText(node) {
+    var clone=node.cloneNode(true),holder=document.createElement('div');
+    clone.querySelectorAll('details').forEach(function(d){d.open=true;});
+    holder.style.cssText='position:fixed;left:-100000px;top:0;width:900px;opacity:0;pointer-events:none';
+    holder.setAttribute('aria-hidden','true');holder.appendChild(clone);document.body.appendChild(holder);
+    try{return String(clone.innerText||clone.textContent||'').trim();}finally{holder.remove();}
+  }
+  function renderAndRecord(r) {
+    var node=renderResult(r,false);$('result').appendChild(node);
+    if(!r.analyticsEventId||!r.captureReceipt)return;
+    var payload={eventId:r.analyticsEventId,captureReceipt:r.captureReceipt,frontendVersion:CV_VERSION,visibleResult:screenText(node)};
+    node.dataset.screenTextSaved='pending';
+    function save(attempt){return fetch('/analytics/visible-result',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)})
+      .then(function(response){return response.json().then(function(data){if(response.ok&&data.ok&&data.eventId===payload.eventId){node.dataset.screenTextSaved='true';return;}if(attempt===0&&response.status>=500)return save(1);node.dataset.screenTextSaved='false';});})
+      .catch(function(){if(attempt===0)return save(1);node.dataset.screenTextSaved='false';});}
+    save(0);
+  }
   function renderResult(r, withReview) {
     var wrap = el('div');
     var head = el('div', { cls: 'card' }); wrap.appendChild(head);
@@ -330,6 +347,9 @@
           var sd = el('details', { cls: 'rs' }); sd.open = true;
           sd.appendChild(el('summary', { text: 'Related Scriptures' }));
           var sb = el('div', { cls: 'rsBody' }); t.scriptures.forEach(function (x) { verseBox(sb, x); }); sd.appendChild(sb); d.appendChild(sd);
+          // Cary (Dec 11): every other passage found for the same question, in a second dropdown; none repeats one above.
+          var more = (t.moreScriptures || []).filter(function (x) { return !t.scriptures.some(function (y) { return y.ref === x.ref; }); });
+          if (more.length) { var ad = el('details', { cls: 'rs' }); ad.appendChild(el('summary', { text: 'Additional Scriptures' })); var ab = el('div', { cls: 'rsBody' }); more.forEach(function (x) { verseBox(ab, x); }); ad.appendChild(ab); d.appendChild(ad); }
         }
         wrap.appendChild(d);
       });
@@ -466,7 +486,7 @@
     var stop = startCartoons(Date.now());
     fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(PUBLIC ? { url: url } : { url: url, transcript: $('tx').value }) })
       .then(function (x) { return x.json(); })
-      .then(function (r) { stop(); $('result').appendChild(renderResult(r, false)); })
+      .then(function (r) { stop(); renderAndRecord(r); })
       .catch(function () { stop(); $('status').textContent = 'The check failed. Please try again.'; })
       .then(function () { $('go').disabled = false; $('samplesBtn').disabled = false; });
   }
@@ -558,7 +578,7 @@
     var g = VIEW.gen, current = function () { return g === VIEW.gen && $('url').value.trim() === url; };
     fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: url, savedOnly: true }) })
       .then(function (x) { return x.json(); })
-      .then(function (r) { if (!current()) return; if (r && r.ok) { $('result').appendChild(renderResult(r, false)); return; } askToCheck(); })
+      .then(function (r) { if (!current()) return; if (r && r.ok) { renderAndRecord(r); return; } askToCheck(); })
       .catch(function () { if (current()) askToCheck(); });
   }
   function askToCheck() { $('status').textContent = 'Press Check Video to check this video.'; $('go').focus(); }

@@ -11,7 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks');
 
-const MODULE_VERSION = 'ANALYTICS_REVIEW_FOUNDATION_V25';
+const MODULE_VERSION = 'ANALYTICS_REVIEW_FOUNDATION_V26';
 const REVIEW_REASONS = Object.freeze([
   'Seems incorrect',
   'Missing important information',
@@ -476,6 +476,7 @@ function outcome(body, contracts, errorType, aborted) {
   if (/REQUEST_TYPE:\s*INVALID_INPUT/i.test(raw)) return { outcome: 'INVALID_INPUT', failureCategory: '' };
   if (/REQUEST_TYPE:\s*INVALID_REQUEST/i.test(raw)) return { outcome: 'INVALID_REQUEST', failureCategory: '' };
   if (aborted) return { outcome: 'ABORTED', failureCategory: 'CLIENT_ABORTED' };
+  if (/final_contract_validation_failed/.test(clean(errorType))) return {outcome:'VALIDATION_FAILURE',failureCategory:'CONTRACT_VALIDATION_FAILURE'};
   if (clean(errorType)) return { outcome: 'ERROR', failureCategory: clean(errorType).slice(0, 120) || 'BACKEND_ERROR' };
   if (/timed?\s*out|timeout/.test(lower)) return { outcome: 'TIMEOUT', failureCategory: 'TIMEOUT' };
   if (/select analyze\/enter again to retry|please try again/.test(lower)) return { outcome: 'RETRY', failureCategory: 'RETRY_REQUIRED' };
@@ -967,7 +968,7 @@ function createAnalyticsReviewFoundation(options) {
   let currentReviewRound = { id: 'all', number: 0, label: 'All stored scans', startedAt: '' };
   const contextStorage = new AsyncLocalStorage();
   let hashSecret = '';
-  let storageReady = false;
+  let storageReady = false, storageLoaded = false;
   let warningEmitted = false;
   const startedAt = new Date().toISOString();
 
@@ -1064,8 +1065,10 @@ function createAnalyticsReviewFoundation(options) {
   // append can land on a replaced file or reintroduce an old event after a rewrite.
   function replaceStorageFile(file,contents) {
     const temporary=file+'.tmp',fd=fs.openSync(temporary,'w',0o600);
-    try{fs.writeFileSync(fd,contents,'utf8');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-    fs.renameSync(temporary,file);
+    try{
+      try{fs.writeFileSync(fd,contents,'utf8');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      fs.renameSync(temporary,file);
+    }catch(error){try{fs.rmSync(temporary,{force:true});}catch(_e){}throw error;}
   }
   function writeOverallFeedbacks() {
     if (!storageReady) return false;
@@ -1112,22 +1115,74 @@ function createAnalyticsReviewFoundation(options) {
     const cutoff=Date.now()-retentionDays*86400000;
     return rows.filter(row=>Date.parse(row.timestamp)>=cutoff).map(row=>normalizeEvent(row,backendVersion));
   }
+  // Every rating or review mark saves a full copy of the history first. Copies were never removed and filled the live disk
+  // (found Dec 15, 2026), after which nothing could be saved. Only the newest copies are kept: at most BACKUPS_KEPT, and
+  // fewer when they pass BACKUP_BYTES, but always the newest one. The history file itself is never touched here.
+  const RAW_DATA=clean(env.AIV_SCAN_RAW_DATA)==='1';
+  const BACKUPS_KEPT=5, BACKUP_BYTES=150*1024*1024, BACKUP_DIR=path.join(storageDir,'verified-history-backups');
+  const sha=function(x){return crypto.createHash('sha256').update(x).digest('hex');};
+  // Only names this file itself writes: <history file>.<64 hex digits>.bak, newest first.
+  function backupCopies(file) {
+    if(!fs.existsSync(BACKUP_DIR))return [];
+    const base=path.basename(file);
+    return fs.readdirSync(BACKUP_DIR).filter(n=>n.startsWith(base+'.')&&/^[a-f0-9]{64}\.bak$/.test(n.slice(base.length+1))).map(n=>{const full=path.join(BACKUP_DIR,n),st=fs.lstatSync(full);return {full,digest:n.slice(base.length+1,-4),file:st.isFile(),size:st.size,at:st.mtimeMs};}).filter(x=>x.file).sort((a,b)=>b.at-a.at);
+  }
+  // A copy cut short by a full disk is not a backup: its content must match the digest in its name. A copy that cannot be
+  // read right now is not proven bad, so a read error stops the cleanup instead of deleting anything.
+  const complete=function(x){return sha(fs.readFileSync(x.full))===x.digest;};
+  function pruneBackups(file,room) {
+    let removed=0;
+    try {
+      const keep=BACKUPS_KEPT-(room?1:0);let kept=0,total=0;
+      for(const x of backupCopies(file)){
+        if(kept<keep&&(kept===0||total+x.size<=BACKUP_BYTES)&&complete(x)){kept++;total+=x.size;continue;}
+        fs.unlinkSync(x.full);removed++;
+      }
+    } catch(error) { warn(error); }
+    return removed;
+  }
   function verifiedBackup(file) {
     if(!fs.existsSync(file))return;
-    const bytes=fs.readFileSync(file), digest=crypto.createHash('sha256').update(bytes).digest('hex');
-    const directory=path.join(storageDir,'verified-history-backups');fs.mkdirSync(directory,{recursive:true});
-    const backup=path.join(directory,path.basename(file)+'.'+digest+'.bak');
-    if(!fs.existsSync(backup))fs.writeFileSync(backup,bytes,{flag:'wx',mode:0o600});
-    const fd=fs.openSync(backup,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-    if(crypto.createHash('sha256').update(fs.readFileSync(backup)).digest('hex')!==digest)throw new Error('History backup verification failed');
+    // One copy a day is enough (Cary, Dec 15, 2026): copying the whole history after every scan filled the disk with few users.
+    const newest=backupCopies(file).find(x=>{try{return complete(x);}catch(_e){return false;}});
+    if(newest&&Date.now()-newest.at<86400000)return;
+    pruneBackups(file,true);
+    const bytes=fs.readFileSync(file),digest=sha(bytes);
+    fs.mkdirSync(BACKUP_DIR,{recursive:true});
+    const backup=path.join(BACKUP_DIR,path.basename(file)+'.'+digest+'.bak'),temporary=backup+'.tmp';
+    try{
+      const fd=fs.openSync(temporary,'w',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      if(sha(fs.readFileSync(temporary))!==digest)throw new Error('History backup verification failed');
+      fs.renameSync(temporary,backup);
+    }catch(error){try{fs.rmSync(temporary,{force:true});}catch(_e){}throw error;}
+  }
+  // One failed save used to stop all recording until a restart (Fred, Dec 15, 2026). The caller holds the lock and has just
+  // read the whole history, so it is sound; recording resumes once a real write to the disk succeeds.
+  function recoverStorage() {
+    if(storageReady)return;
+    try{
+      if(!storageLoaded){hashSecret='';overallFeedbacks.length=0;initialize();return;}
+      fs.rmSync(eventFile+'.tmp',{force:true});pruneBackups(eventFile,false);
+      const probe=path.join(storageDir,'.write-check'),bytes=Buffer.alloc(262144,97);
+      try{const fd=fs.openSync(probe,'w',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+        if(fs.readFileSync(probe).length!==bytes.length)throw new Error('Write check failed');}finally{try{fs.rmSync(probe,{force:true});}catch(_e){}}
+      storageReady=true;persistenceError=null;
+    }catch(error){warn(error);}
+  }
+  // Every operation here is synchronous and short, so a lock two minutes old was left by a server that was stopped.
+  function clearStaleLock() {
+    const file=path.join(storageDir,'.scan-history.lock');
+    try{if(Date.now()-fs.statSync(file).mtimeMs>120000)fs.unlinkSync(file);}catch(_e){}
   }
   function historyOperation(fn,name,mutating) {
     return function(...args) {
       let lock; const failureCount=persistenceFailures;
       try {
         // Lock protects read/merge/write across accidentally overlapping processes too.
+        clearStaleLock();
         lock=fs.openSync(path.join(storageDir,'.scan-history.lock'),'wx',0o600);
         const rows=readHistory(); durableRecordCount=rows.length;
+        recoverStorage();
         events=retained(rows);
         const result=fn(...args);
         if(mutating&&persistenceFailures!==failureCount)return name==='recordScanEvent'?null:{ok:false,status:503,error:'Scan history could not be saved.',persisted:false};
@@ -1177,6 +1232,9 @@ function createAnalyticsReviewFoundation(options) {
   function initialize() {
     try {
       fs.mkdirSync(storageDir, { recursive: true });
+      // The history is read first; old copies are removed only when it is sound, and before anything new is written.
+      const history=readHistory();
+      pruneBackups(eventFile,false);
       const configuredSecret = clean(env.AIV_ANALYTICS_HASH_SECRET || '');
       if (configuredSecret) hashSecret = configuredSecret;
       else if (fs.existsSync(secretFile)) hashSecret = clean(fs.readFileSync(secretFile, 'utf8'));
@@ -1185,7 +1243,7 @@ function createAnalyticsReviewFoundation(options) {
         fs.writeFileSync(secretFile, hashSecret, { encoding: 'utf8', mode: 0o600 });
       }
       // Never migrate, truncate, normalize or expire history during startup.
-      const history=readHistory(); durableRecordCount=history.length;
+      durableRecordCount=history.length;
       events=retained(history).slice(-memoryLimit);
       if (fs.existsSync(overallFeedbackFile)) {
         String(fs.readFileSync(overallFeedbackFile, 'utf8') || '').split(/\r?\n/).forEach(function (line) {
@@ -1209,7 +1267,7 @@ function createAnalyticsReviewFoundation(options) {
       ensureReviewRoundHistory();
       dedupeOverallFeedbacks();
       while (events.length > memoryLimit) events.shift();
-      storageReady = true;
+      storageReady = true; storageLoaded = true;
       // Existing history and feedback files remain untouched at startup.
     } catch (error) {
       hashSecret = hashSecret || crypto.randomBytes(32).toString('hex');
@@ -1366,6 +1424,7 @@ function createAnalyticsReviewFoundation(options) {
       const timestamp = new Date().toISOString();
       const inputExact = text(data.input || '');
       const normalizedInput = normalizeDuplicateText(inputExact);
+      const keepRaw = resultOutcome.outcome !== 'ANSWERED' || flags.length > 0 || reviewRequired;
       const event = normalizeEvent({
         eventId: eventId(),
         timestamp: timestamp,
@@ -1383,10 +1442,17 @@ function createAnalyticsReviewFoundation(options) {
         inputWords: clean(inputExact).split(/\s+/).filter(Boolean).length,
         mediaSha256: clean(data.mediaSha256 || ''),
         mediaFilename: safeFilenameText(data.mediaFilename || ''),
-        resultTextExact: body,
+        // Raw data is off (Cary, Dec 15, 2026): it was 89% of every record. A failed question is rerun on a computer where
+        // AIV_SCAN_RAW_DATA=1 saves it. A short result summary says what happened and why.
+        // A scan that did not end in a normal answer keeps its full backend text, because an intermittent error may never
+        // happen again (Cary, Dec 15, 2026).
+        rawDataSaved: RAW_DATA || keepRaw,
+        resultTextExact: RAW_DATA || keepRaw ? body : '',
+        resultSummary: contracts.slice(0,6).map(function (k) { return { status: clean(k.status || k.analysisResult).slice(0, 60), route: clean(k.route).slice(0, 160), source: clean(k.source).slice(0, 160), contractValidated: k.contractValidated !== false, validationErrors: (Array.isArray(k.validationErrors) ? k.validationErrors : []).slice(0, 8).map(function (x) { return clean(x).slice(0, 80); }) }; }),
         userVisibleResultExact: text(data.userVisibleResultExact || visibleResultFromContracts(contracts.length ? contracts : (primary && Object.keys(primary).length ? [primary] : []), body)),
         frontendVisibleResultExact: '',
-        resultContracts: clone(contracts.length ? contracts : (primary && Object.keys(primary).length ? [primary] : [])),
+        publicationStatus: data.publicationStatus || (/final_contract_validation_failed/.test(clean(data.errorType))?'WITHHELD_VALIDATION_FAILURE':data.errorType?'WITHHELD_ERROR':clean(data.frontendVersion||store.frontendVersion)==='check-video-internal'?'INTERNAL_RESULT_ONLY':'RESULT_PREPARED'),
+        resultContracts: !RAW_DATA ? [] : clone(contracts.length ? contracts : (primary && Object.keys(primary).length ? [primary] : [])),
         outcome: reviewRequired && resultOutcome.outcome === 'ANSWERED' ? 'ANSWERED_REVIEW_REQUIRED' : resultOutcome.outcome,
         failureCategory: flags[0] || resultOutcome.failureCategory || '',
         reviewRequired: reviewRequired,
@@ -1441,8 +1507,10 @@ function createAnalyticsReviewFoundation(options) {
     const data = details && typeof details === 'object' ? details : {};
     const event = findEvent(data.eventId);
     if (!event) return { ok: false, status: 404, error: 'Scan record not found.' };
-    if (!data.testerId || event.testerId !== data.testerId) return { ok: false, status: 403, error: 'Forbidden' };
-    event.frontendVisibleResultExact = text(data.visibleResult || '').slice(0, 1000000);
+    if (data.captureAuthorized!==true && (!data.testerId || event.testerId !== data.testerId)) return { ok: false, status: 403, error: 'Forbidden' };
+    if(!require('./screen-capture.cjs').validText(data.visibleResult))return {ok:false,status:400,error:'Screen text is missing or too long.'};
+    event.frontendVisibleResultExact = data.visibleResult;
+    event.frontendCaptureAt=new Date().toISOString();
     if (clean(data.frontendVersion)) event.frontendVersion = clean(data.frontendVersion).slice(0, 100);
     rewriteEvents();
     return { ok: true, eventId: event.eventId };

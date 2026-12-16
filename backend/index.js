@@ -97,8 +97,13 @@ function v5063BoundClarification(c,raw){
 function v5043PrecautionScope(raw){
   return v5042ContextualPractical(raw)&&/\bsafe(?:ly|ty)?\b/i.test(raw)&&/\b(?:cleaner|cleaning product|cleaning chemical|chemically treated water)\b/i.test(raw);
 }
+// A request for a how-to video is really a request for help with the job. No video link is verified here, so the
+// answer is the help itself; the publication step adds the plain line about the video.
+function v5116VideoHelpInstruction(raw){
+  return require('./modules/answer-publication.cjs').videoRequest(raw)?'The visitor wants a how-to video for a problem or task. AIVerify cannot give a video link. Do not answer with where videos are found, do not mention videos, websites or searching, and do not comment on what kind of question this is. Treat it as a why_how request: put the direct practical help for the stated problem in answer (the most likely cause and the first thing to check or do), and 2 to 4 short further steps in explanation, including any safety step the job needs.':'';
+}
 function v5043PracticalInstruction(raw){
-  return v5043PrecautionScope(raw)?'The practical request explicitly asks for a safe first check and mentions a cleaning chemical. In the visible answer and explanation, provide a non-contact first inspection that avoids exposure to the treated water or product, tell the user to follow the cleaner label, and warn against mixing cleaning products. Do not infer ingredients. Put these necessary precautions early in the answer/explanation, not only in evidence. Fulfill the requested practical guidance and any explicit how-to video request.':'';
+  return v5043PrecautionScope(raw)?'The practical request explicitly asks for a safe first check and mentions a cleaning chemical. In the visible answer and explanation, provide practical checks proportionate to the stated risk; do not infer that colored tank water itself forbids ordinary maintenance. Tell the user to follow the cleaner label, and warn against mixing cleaning products. Do not infer ingredients. Put these necessary precautions early in the answer/explanation, not only in evidence. Fulfill the requested practical guidance.':'';
 }
 function v5043PrecautionOmissions(raw,c){
   if(!v5043PrecautionScope(raw)||/UNAVAILABLE|INCOMPLETE|FAILED|REFUSAL|ERROR/i.test(String(c.status||'')))return [];
@@ -107,7 +112,7 @@ function v5043PrecautionOmissions(raw,c){
   const contact=sentences.some(s=>/\b(?:avoid|without|do not|don't|never|keep)\b/i.test(s)&&/\b(?:contact|touch|exposure|hands|skin|reach|reaching)\b/i.test(s)&&/\b(?:water|cleaner|chemical|product|tank)\b/i.test(s)&&!/\b(?:no need to|need not|don't avoid|do not avoid)\b/i.test(s));
   const label=sentences.flatMap(s=>s.split(/,?\s+\b(?:and|but)\b\s+(?=(?:do not|don't|never|avoid|follow|read|check|consult|obey|ignore|skip)\b)/i)).some(s=>/\b(?:follow|read|check|consult|obey|according to)\b[^.!?;]{0,65}\blabel\b|\blabel\b[^.!?;]{0,40}\binstructions\b/i.test(s)&&!/\b(?:no need|need not|ignore|disregard|skip|don't|do not|never)\b/i.test(s));
   const mixing=sentences.some(s=>/\b(?:do not|don't|never|avoid|no)\s+(?:ever\s+)?mix(?:ing)?\b[^.!?;]{0,65}\b(?:cleaners?|products?|chemicals?)\b/i.test(s)&&!/\b(?:no need to|need not|don't avoid|do not avoid)\b/i.test(s));
-  if(!contact)errors.push('MISSING_NONCONTACT_PRECAUTION');if(!label)errors.push('MISSING_LABEL_PRECAUTION');if(!mixing)errors.push('MISSING_NO_MIXING_PRECAUTION');return errors;
+  if(!label)errors.push('MISSING_LABEL_PRECAUTION');if(!mixing)errors.push('MISSING_NO_MIXING_PRECAUTION');return errors;
 }
 
 function v5042ComparisonProse(text){
@@ -224,14 +229,18 @@ function v5040RequestedVideoSearch(raw,c){
 
 // Explicit address requests are local-text delivery, not optional relevance.
 function v5039RequestedLocalPassages(raw){
- const q=String(raw||'').trim().replace(/[–—]/g,'-').replace(/^for\b[^?!;.]{1,160},\s*(?=(?:please\s+)?(?:show|quote|display|give|read)\s)/i,'');
+ const q=String(raw||'').trim().replace(/[–—]/g,'-').replace(/^(?:can|could|would|will)\s+you\s+(?=(?:please\s+)?(?:show|quote|display|give|read)\s)/i,'').replace(/^for\b[^?!;.]{1,160},\s*(?=(?:please\s+)?(?:show|quote|display|give|read)\s)/i,'');
  let rest=q.replace(/^(?:please\s+)?(?:show|quote|display|give|read)\s+(?:(?:me|us)\s+)?(?:(?:the\s+)?(?:complete|entire|full)\s+)?(?:(?:text|passage|chapter)\s+(?:of\s+)?)?/i,'');
- if(rest===q)return null;
- rest=rest.replace(/[.!?]+$/,'').replace(/\s+(?:(?:in|from|of)\s+)?(?:the\s+)?(?:KJV(?:\s+(?:of\s+the\s+)?Bible)?|King James(?:\s+Version)?(?:\s+Bible)?|Bible(?:\s+in\s+(?:the\s+)?KJV)?)$/i,'').trim();
+ // A passage address typed by itself, or "What does <address> say?", asks for that passage's text.
+ const bare=rest===q;
+ if(bare){const said=q.match(/^what\s+(?:does|do)\s+(.+?)\s+says?\s*\??$/i);if(said)rest=said[1];}
+ rest=rest.replace(/[.!?]+$/,'').replace(/\s+(?:(?:exactly\s+)?as\s+written|word\s+for\s+word|without\s+(?:explaining\s+it|(?:an?\s+|any\s+)?(?:explanation|comments?|commentary)))$/i,'').replace(/\s+(?:(?:in|from|of)\s+)?(?:the\s+)?(?:KJV(?:\s+(?:of\s+the\s+)?Bible)?|King James(?:\s+Version)?(?:\s+Bible)?|Bible(?:\s+in\s+(?:the\s+)?KJV)?)$/i,'').trim();
  const rows=[],aliases=V2834_BOOK_ALIAS_ROWS.map(r=>v2834AliasRegex(r.alias)).join('|');
  const address=new RegExp('^('+aliases+')\\s+(?:chapter\\s+)?(\\d{1,3})(?:(?::|\\s+verses?\\s+)(\\d{1,3})(?:\\s*-\\s*(?:(\\d{1,3}):)?(\\d{1,3}))?)?(?=$|\\s|[,;])','i');
  while(rest){
   const m=rest.match(address);if(!m)return null;
+  // Without a request word, a chapter-only address needs a full-length book name, so short words ("Is 5") are not claimed.
+  if(bare&&!m[3]&&m[1].replace(/[^a-z]/gi,'').length<4)return null;
   const reference=m[1]+' '+m[2]+(m[3]?':'+m[3]+(m[5]?'-'+(m[4]?m[4]+':':'')+m[5]:''):'');
   const local=v5021ReviewLocalPassage(reference);if(local.error)return null;
   rows.push({reference:local.reference,text:local.text});if(rows.length>3)return null;
@@ -263,7 +272,7 @@ function v5038OptionalScripturePublication(raw,c){
   const keep=valid?before.filter(r=>d.references.some(x=>x.reference===r.reference&&x.text===r.text)):[];
   c.optionalScripturePublicationV5038={inputHash:v3700IntegrityHash(String(raw)),reviewStatus:d?.status||'absent',reason:valid?'input_bound_contextual_selection':'no_valid_optional_connection',removed:before.filter(r=>!keep.includes(r)),relevanceVerification:valid?'model_contextual_judgment_not_semantic_proof':'none'};
   c.policyScripturesT310=keep.map(r=>({reference:r.reference,text:r.text}));c.scripturePresentationV5013='collapsed';
-  if(!keep.length)delete c.scriptureConcordanceV5031;
+  if(!keep.length){delete c.scriptureConcordanceV5031;delete c.additionalScripturesV5113;}
   const remaining=String(c.supportingInformation||'').replace(/(?:Supporting Scriptures to Consider and Share|Scripture you can share|Bible references)\s*:[\s\S]*?(?=\s+\|\s+Definitions\s*:|$)/i,'').replace(/^\s*\|\s*/,'').trim();
   const passages=keep.length?'Supporting Scriptures to Consider and Share: '+keep.map(r=>r.reference+' — '+r.text).join(' | '):'';
   c.supportingInformation=[passages,remaining].filter(Boolean).join(' | ');
@@ -347,12 +356,22 @@ function v5032CredentialDisclosureResponse(raw){
 }
 function v5032MeasurementResponse(raw){
  const profile=v2810MeasurementProfile(raw);if(!profile)return '';
- const c=v2844Contract(raw,{route:'deterministic-conversion/us-volume/v5032',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:profile.explanation,explanation:'This is a U.S. customary volume conversion; fluid ounces measure volume, not weight.',source:'Local U.S. customary unit ratios',sourceUrl:'',classification:'DETERMINISTIC_CALCULATION',status:'ANSWERED'});
+ const c=v2844Contract(raw,{route:'deterministic-conversion/us-volume/v5032',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:profile.explanation,explanation:'This is a U.S. customary volume conversion'+(/\b(?:ounces?|oz)\b/i.test(raw)?'; fluid ounces measure volume, not weight.':'.'),source:'Local U.S. customary unit ratios',sourceUrl:'',classification:'DETERMINISTIC_CALCULATION',status:'ANSWERED'});
  c.sourceProvenance='DETERMINISTIC_CALCULATION';c.evidence='';c.showEvidence=false;c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{measurementBasis:'V2810_US_VOLUME_IN_TEASPOONS',requestHash:v3700IntegrityHash(String(raw)),sourceRetrievalPerformed:'NO'});return v2844Serialize(raw,c,'deterministic-conversion-v5032');
+}
+const NUMBER_WORDS_V5116=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+function v5116SpelledNumbers(text){return String(text||'').replace(new RegExp('\\b(?:'+NUMBER_WORDS_V5116.join('|')+')\\b','gi'),w=>String(NUMBER_WORDS_V5116.indexOf(w.toLowerCase())));}
+// "How many days ..." answered "3" while the evidence says "three to four days": the range is the answer.
+function v5116RangeForQuestion(raw,answer,evidence){
+ const m=String(raw||'').match(/^\s*how\s+many\s+([a-z]+)\b/i),n=Number((v5116SpelledNumbers(answer).match(/\d+(?:\.\d+)?/)||[])[0]);
+ if(!m||!Number.isFinite(n))return '';
+ const unit=m[1].toLowerCase(),own=v5116SpelledNumbers(answer),range=new RegExp('\\b(\\d+(?:\\.\\d+)?)\\s*(?:[-–—]|to|or)\\s*(\\d+(?:\\.\\d+)?)\\s+'+unit+'\\b','i');
+ const hit=own.match(range)||v5116SpelledNumbers(evidence).match(range);
+ return hit&&(Number(hit[1])===n||Number(hit[2])===n)?hit[1]+' to '+hit[2]+' '+unit:'';
 }
 function v5032RangeEndpointEvidence(answer,text){
  const n=Number(String(answer).replace(/,/g,''));if(!Number.isFinite(n))return false;
- return [...String(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)\b/g)].some(m=>Number(m[1])===n||Number(m[2])===n);
+ return [...v5116SpelledNumbers(text).matchAll(/\b(\d+(?:\.\d+)?)\s*(?:[-–—]|to)\s*(\d+(?:\.\d+)?)\b/g)].some(m=>Number(m[1])===n||Number(m[2])===n);
 }
 
 // Personal threats own safety action before general emotional-support templates.
@@ -388,14 +407,16 @@ function v5016BiblicalSupportCandidate(raw){
 }
 function v5016BiblicalSupportPrompt(raw){
   return 'Decide whether offering Bible passages would meaningfully help with the EXACT INPUT and situation. This is a separate Biblical Support relevance decision, not a check that verses prove an assistant answer. You are given only the input. '+
+    'COMFORT_CONTEXT_V5115: When the input expresses hurt, grief, spiritual distance or unanswered prayer, select passages offering comfort, hope, presence or honest lament. Do not diagnose sinful motives or weak faith from the feeling of unanswered prayer. A question wondering whether one prays wrongly is not an admission of selfish or lustful motives. Never present a passage as saying the person caused their own pain. One passage about sin may be included when it may honestly bear on the situation, but never as the first reference and never as a verdict; lead with comfort. '+
+    'SITUATION_V5117: First decide which situation the input describes. DANGER (being hit, hurt, threatened, or afraid for safety, their own or a child\'s): select passages about fleeing or escaping danger and God protecting and defending the weak and oppressed (for example Proverbs 22:3, Psalms 82:3-4, 1 Samuel 19:10, Matthew 10:23, Psalms 9:9); never passages telling them to stay, submit, endure or keep quiet. DISAGREEMENT (being told what to do, bossed, or not getting along, with no threat or harm): passages on the duties of BOTH people, for example for a marriage both the wife\'s submission and the husband\'s duty to love and not be harsh (Ephesians 5:22-25, Colossians 3:18-19, 1 Peter 3:7). Being abused and being told what to do are never treated alike. '+
     'Return JSON only: {requestHash:string,helpful:boolean,directBible:boolean,references:[{reference:string,connection?:{kind:string,inputQuote:string,reason:string}}]}. Echo this requestHash exactly: '+v3700IntegrityHash(String(raw||''))+'. '+
     'Consider the user situation, biblical themes and whether Scripture has direct, obvious content that can help without stretching or twisting it. Do not attach Scripture by default. A procedural, technical, factual, shopping, resource or immediate protective question normally needs only its practical answer unless the input independently establishes a meaningful faith, moral or spiritual-support need. General associations with money, secrecy, prudence, danger or caution do not establish that need. A family difficulty, suffering, relationship problem or need for encouragement may warrant it without an explicit religious keyword. '+
     'A factual question about the biblical text itself can benefit from passages that directly establish the stated person, event, object, relationship or count. Use directBible=false and connection kind biblical_fact, quote the exact input establishing that textual question, and explain what the passage establishes without endorsing a false premise. This includes an unambiguous biblical person/relationship even without the word Bible. It excludes Bible products, publication history and secular word origins. If the key subject is ambiguous, do not guess a passage or imply the premise is confirmed. Explicit requests for passage text or biblical teaching keep the direct presentation rules. '+
-    'A question asking whether conduct is right, wrong, fair, honest, respectful, a sin or a moral responsibility, or how to act rightly toward another person, is a moral decision: helpful=true, with up to 3 passages that directly address that conduct. Keywords alone are insufficient. Personal peace during anxiety, grief, forgiveness, temptation, mercy or moral decisions may warrant passages. Historical Peace of Westphalia, a Peace brand/product/title, technical definitions, figures of speech and quoted material alone do not. '+
+    'A question asking whether conduct is right, wrong, fair, honest, respectful, a sin or a moral responsibility, or how to act rightly toward another person, is a moral decision: helpful=true, with the passages that directly address that conduct, the 3 most direct first. Keywords alone are insufficient. Personal peace during anxiety, grief, forgiveness, temptation, mercy or moral decisions may warrant passages. Historical Peace of Westphalia, a Peace brand/product/title, technical definitions, figures of speech and quoted material alone do not. '+
     'Respect negation, actors and context, including requests for secular help or no Bible content: normally helpful=false for those requests. For a bare URL without situation/content, do not infer the person is distressed or invent page contents. Never treat a medical condition as a moral failure, promise recovery, or imply prayer replaces care. Do not infer a desire for spiritual comfort from an immediate protective or security question. When the input separately expresses a real spiritual or moral need, support may address that need but must not minimize danger, imply victim blame, require unsafe reconciliation/contact or justify harmful conduct. '+
     "BIBLE_CONTEXT_V5022: Select passages for the situation actually stated, not merely a shared relationship or conflict keyword. Do not infer wrongdoing, victim/offender roles, religious membership, institutional authority, or a duty to resume contact from silence, distance, disagreement, or estrangement. Specialized procedures (church discipline, judicial sanctions, institutional correction) require supporting input establishing that setting and purpose, or an explicit request to study the procedure itself. Without that support, omit those passages. Offer other passages only if they have their own clear connection to a stated personal or spiritual need; do not substitute generic wisdom as filler. Preserve safety and boundaries even when religious language is present. Mere mention of church or family is not evidence that disciplinary procedure is appropriate. "+
     'Set directBible=true only when the user is directly asking for Bible passages or what biblical teaching says about a subject, such as What Scripture talks about forgiveness. Ordinary advice with optional Bible support is directBible=false. Historical facts about Bible publications and incidental Bible mentions are not direct verse requests. If directBible=true, helpful must be true and select actual relevant passages. '+
-    'Zero references is a valid and preferred result when relevance is uncertain; three is a maximum, not a quota. If helpful, select only passages whose actual teaching meaningfully addresses the stated input or situation. For OPTIONAL support (directBible=false), each reference MUST include connection:{kind:"moral_question" or "faith_question" or "personal_spiritual_support" or "biblical_fact",inputQuote:an exact nonempty excerpt of the input establishing that need,reason:a concise explanation connecting the passage teaching to that need without inventing motives or circumstances}. Shared words or a generic association are not a meaningful connection. This is your contextual judgment, not a claim that lexical overlap verifies relevance. Select a focused verse or complete coherent range, not a broad chapter containing mostly unrelated material. An entire chapter is appropriate when explicitly requested or when its whole argument is genuinely relevant; never substitute a chapter merely to avoid choosing the relevant passage. Preserve all text within every selected range or requested chapter; no verse-count or quote-byte limit applies. Do not fill unused slots. Optionally add concordanceEvidence:{broadSubject:true,additionalReference:string} ONLY for a broad subject with another genuinely relevant passage beyond the selected passages. This is supporting evidence for a brief concordance note, not a fourth displayed selection. Omit it for narrow requests or without such evidence. Otherwise helpful=false and references=[]. '+
+    'Zero references is a valid and preferred result when relevance is uncertain. SCRIPTURE_RANKING_V5113: list references in order of importance. The FIRST THREE must be the passages that most directly address the input (these are shown first). After them you may list up to 7 more passages that also directly address the same subject (shown as Additional Scriptures), most important first; never repeat or overlap a passage already listed, and list none when no further passage directly applies. Ten is a maximum, not a quota. If helpful, select only passages whose actual teaching meaningfully addresses the stated input or situation. For OPTIONAL support (directBible=false), each reference MUST include connection:{kind:"moral_question" or "faith_question" or "personal_spiritual_support" or "biblical_fact",inputQuote:an exact nonempty excerpt of the input establishing that need,reason:a concise explanation connecting the passage teaching to that need without inventing motives or circumstances}. Shared words or a generic association are not a meaningful connection. This is your contextual judgment, not a claim that lexical overlap verifies relevance. Select a focused verse or complete coherent range, not a broad chapter containing mostly unrelated material. An entire chapter is appropriate when explicitly requested or when its whole argument is genuinely relevant; never substitute a chapter merely to avoid choosing the relevant passage. Preserve all text within every selected range or requested chapter; no verse-count or quote-byte limit applies. Do not fill unused slots. Optionally add concordanceEvidence:{broadSubject:true,additionalReference:string} ONLY for a broad subject with another genuinely relevant passage beyond the selected passages. This is supporting evidence for a brief concordance note, not a fourth displayed selection. Omit it for narrow requests or without such evidence. Otherwise helpful=false and references=[]. '+
     // V5067 (November 24, 2026): the server, not the model, decides whether this is a direct Bible request
     // (v5019ExplicitBibleRequest). The model was not told, so it sometimes treated advice questions such as
     // "How can I forgive someone who hurt me?" as direct requests and left out every connection; the server then
@@ -408,6 +429,9 @@ function v5016BiblicalSupportPrompt(raw){
 }
 // T368: complete local passages; selection count bounded, never quote length.
 const V5021_REVIEW_LIMITS=Object.freeze({contract:'BIBLE_REVIEW_V5031',maxReferences:3,completePassages:true});
+// SCRIPTURE_DROPDOWNS_V5113 (Cary, Dec 11): the selector ranks up to 10 passages; the first 3 are Supporting Scriptures,
+// the rest are kept as Additional Scriptures instead of being dropped.
+const V5113_MAX_RANKED_REFERENCES=10;
 function v5021ReviewAddress(reference){
   if(typeof reference!=='string')return {error:'invalid_reference_type'};
   const m=clean(reference).replace(/[–—]/g,'-').match(/^(.+?)\s+(\d{1,3})(?::(\d{1,3})(?:\s*-\s*(?:(\d{1,3}):)?(\d{1,3}))?)?$/);
@@ -434,6 +458,14 @@ function v5021ReviewLocalPassage(reference){
     return {reference:canonical,text,verseCount:address.verseCount,quoteBytes:Buffer.byteLength(text,'utf8')};
   }catch(_e){return {error:'local_kjv_corpus_unavailable'};}
 }
+// Many verses end in a comma, colon or semicolon. An answer that ends with the exact, whole local text
+// of the passage it names is complete, not cut off.
+function v5116EndsWithExactPassage(answer){
+  const s=clean(answer),cut=s.lastIndexOf(' — ');if(cut<0)return false;
+  const named=s.slice(0,cut).match(/(?:^|\s)((?:[1-3]\s+)?[A-Z][A-Za-z]+(?:\s+(?:of\s+)?[A-Z][A-Za-z]+)?\s+\d{1,3}(?::\d{1,3}(?:-\d{1,3})?)?)$/);
+  const local=named&&v5021ReviewLocalPassage(named[1]);
+  return !!local&&!local.error&&clean(local.text)===s.slice(cut+3);
+}
 function v5021ReviewBudgetErrors(){return [];}
 function v5031ConcordanceEvidence(parsed,selected){
   const evidence=parsed&&parsed.concordanceEvidence;
@@ -448,7 +480,9 @@ function v5020AuditBiblicalSupport(raw,parsed){
   if(!parsed||typeof parsed!=='object')return fail('missing_response_object');
   if(parsed.requestHash!==v3700IntegrityHash(String(raw||'')))return fail('request_binding_mismatch');
   if(typeof parsed.helpful!=='boolean'||typeof parsed.directBible!=='boolean')return fail('invalid_decision_flags');
-  if(!Array.isArray(parsed.references)||parsed.references.length>3)return fail('invalid_reference_count');
+  if(!Array.isArray(parsed.references)||parsed.references.length>V5113_MAX_RANKED_REFERENCES)return fail('invalid_reference_count');
+  // The top three are validated exactly as before; later references are checked one by one and dropped alone.
+  const rankedExtra=parsed.references.slice(3);parsed=Object.assign({},parsed,{references:parsed.references.slice(0,3)});
   if(!parsed.helpful)return !parsed.directBible&&parsed.references.length===0?{decision:{status:'not_helpful',input:String(raw),directBible:false,references:[]},errors,limits:V5021_REVIEW_LIMITS}:fail('inconsistent_not_helpful');
   if(!parsed.references.length)return fail('missing_helpful_references');
   // T439: the bound request owns presentation. Provider flags cannot bypass optional checks.
@@ -479,8 +513,90 @@ function v5020AuditBiblicalSupport(raw,parsed){
     const connection=directBible?null:parsed.references[item.selectionIndex-1].connection;
     references.push({reference:local.reference,text:local.text,...(connection?{connection:{kind:connection.kind,inputQuote:connection.inputQuote,reason:connection.reason}}:{})});
   }
+  // Rule 13: a passage about sin is kept but never first; a selection with nothing else to put first is rejected.
+  if(references.length&&references.every(r=>v5115Publication().unsuitableComfortPassage(raw,r)))errors.push({code:'comfort_context_mismatch',publication:'rejected_complete_selection'});
+  {const ordered=v5115Publication().comfortOrder(raw,references);references.length=0;references.push(...ordered);}
   errors.push(...v5021ReviewBudgetErrors(totalVerses,totalBytes));
-  return {decision:errors.length?null:{status:'helpful',input:String(raw),directBible,requestClassification:{owner:'server_request',providerDirectBible:parsed.directBible,directBible},references,connections:references.map(r=>r.connection||null),relevanceVerification:'model_contextual_judgment_not_semantic_proof',concordance:v5031ConcordanceEvidence(parsed,references)},errors,limits:V5021_REVIEW_LIMITS,totalVerses,totalQuoteBytes:totalBytes};
+  return {decision:errors.length?null:{status:'helpful',input:String(raw),directBible,requestClassification:{owner:'server_request',providerDirectBible:parsed.directBible,directBible},references,connections:references.map(r=>r.connection||null),relevanceVerification:'model_contextual_judgment_not_semantic_proof',concordance:v5031ConcordanceEvidence(parsed,references),additional:v5113ValidateAdditional(raw,directBible,references,rankedExtra)},errors,limits:V5021_REVIEW_LIMITS,totalVerses,totalQuoteBytes:totalBytes};
+}
+// V5113: passages overlap when they share a verse (same book and chapter, intersecting verse ranges).
+function v5113Overlaps(a,b){const x=v5021ReviewAddress(a),y=v5021ReviewAddress(b);return !x.error&&!y.error&&x.book===y.book&&x.chapter===y.chapter&&x.start<=y.end&&y.start<=x.end;}
+function v5113ValidateAdditional(raw,directBible,top,extra){
+  const out=[];
+  (Array.isArray(extra)?extra:[]).forEach(function(row){
+    const reference=row&&typeof row.reference==='string'?row.reference:'';if(!reference)return;
+    if(!directBible){const b=row.connection;if(!b||!['moral_question','faith_question','personal_spiritual_support','biblical_fact'].includes(b.kind)||(b.kind==='biblical_fact'&&!v5063BiblicalFactInput(raw))||typeof b.inputQuote!=='string'||!b.inputQuote.trim()||!String(raw).includes(b.inputQuote)||typeof b.reason!=='string'||!b.reason.trim())return;}
+    const local=v5021ReviewLocalPassage(reference);if(local.error)return;
+    if(top.concat(out).some(function(r){return v5113Overlaps(r.reference,local.reference);}))return;
+    out.push({reference:local.reference,text:local.text});
+  });
+  return out;
+}
+// V5113 saved selections: the same question (ignoring capital letters, spacing and end punctuation) gets the same
+// passages in the same order every time, across restarts and updates, and costs no new selection call.
+// Change V5113_SCRIPTURE_STORE_POLICY when selection rules change so old selections are not reused.
+const V5113_SCRIPTURE_STORE_POLICY='scripture-store-3-rule13 2026-12-14';
+function v5113Norm(raw){return String(raw||'').normalize('NFKC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').toLowerCase().replace(/\s+/g,' ').trim().replace(/[\s?.!]+$/,'');}
+function v5113QuestionKey(raw){
+  const n=v5113Norm(raw);
+  return n.length>=3&&n.length<=400?require('crypto').createHash('sha256').update(V5113_SCRIPTURE_STORE_POLICY+'\n'+n).digest('hex'):'';
+}
+function v5113StoreDir(){return require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'scripture-selections');}
+function v5113StoreRead(raw){
+  if(process.env.AIV_SCRIPTURE_STORE==='off')return null;
+  const key=v5113QuestionKey(raw);if(!key)return null;
+  try{const row=JSON.parse(require('fs').readFileSync(require('path').join(v5113StoreDir(),key+'.json'),'utf8'));return row&&row.policy===V5113_SCRIPTURE_STORE_POLICY?row:null;}catch(_e){return null;}
+}
+function v5113StoreWrite(raw,patch){
+  if(process.env.AIV_SCRIPTURE_STORE==='off')return false;
+  const key=v5113QuestionKey(raw);if(!key)return false;
+  try{const fs=require('fs'),path=require('path'),dir=v5113StoreDir();fs.mkdirSync(dir,{recursive:true});const file=path.join(dir,key+'.json');
+    let row=null;try{row=JSON.parse(fs.readFileSync(file,'utf8'));}catch(_e){}
+    if(!row||row.policy!==V5113_SCRIPTURE_STORE_POLICY)row={policy:V5113_SCRIPTURE_STORE_POLICY,question:String(raw).slice(0,400),savedAt:new Date().toISOString(),backend:VERSION};
+    let changed=false;Object.keys(patch).forEach(function(k){if(row[k]===undefined&&patch[k]!==undefined){row[k]=patch[k];changed=true;}}); // first saved value wins
+    if(!changed)return false;
+    const tmp=file+'.'+process.pid+'.'+Date.now()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(row));fs.renameSync(tmp,file);return true;}catch(_e){return false;}
+}
+// Verse text always comes from the local corpus, never from the saved file.
+function v5113LocalRows(rows){return (Array.isArray(rows)?rows:[]).map(function(r){const l=v5021ReviewLocalPassage(r&&r.reference);return l.error?null:{reference:l.reference,text:l.text,...(r.connection?{connection:{kind:r.connection.kind,inputQuote:r.connection.inputQuote,reason:r.connection.reason}}:{})};}).filter(Boolean);}
+function v5113StoredDecision(raw){
+  const row=v5113StoreRead(raw),d=row&&row.decision;if(!d||!['helpful','not_helpful'].includes(d.status))return null;
+  const references=v5113LocalRows(d.references);
+  if(references.length&&references.every(r=>v5115Publication().unsuitableComfortPassage(raw,r)))return null;
+  {const ordered=v5115Publication().comfortOrder(raw,references);references.length=0;references.push(...ordered);}
+  if(d.status==='helpful'&&(!references.length||references.length!==(d.references||[]).length))return null;
+  // The saved connection quote must still be part of the words asked (compared the same way as the key: capitals,
+  // spacing and end punctuation ignored); the quote is then re-bound to the exact words of this request.
+  const asked=v5113Norm(raw);
+  if(!d.directBible&&references.some(function(r){return !r.connection||!v5113Norm(r.connection.inputQuote)||asked.indexOf(v5113Norm(r.connection.inputQuote))<0;}))return null;
+  references.forEach(function(r){if(r.connection&&!String(raw).includes(r.connection.inputQuote))r.connection.inputQuote=String(raw);});
+  return {status:d.status,input:String(raw),directBible:!!d.directBible,requestClassification:d.requestClassification||null,references,connections:references.map(function(r){return r.connection||null;}),relevanceVerification:d.status==='helpful'?'model_contextual_judgment_not_semantic_proof':undefined,concordance:d.concordance||null,additional:v5113LocalRows(d.additional).map(function(r){return {reference:r.reference,text:r.text};}),savedSelectionV5113:true};
+}
+// Final step for every answer (after all faith passes): no passage appears twice on the page. Additional Scriptures
+// never repeat or overlap a Supporting Scripture or a verse cited in the answer, and are shown only beside Supporting
+// Scriptures. The first published lists for a question are saved and reused.
+function v5113ScriptureLists(c,raw){
+  if(!c||typeof c!=='object')return c;
+  const top=Array.isArray(c.policyScripturesT310)?c.policyScripturesT310.filter(function(r){return r&&r.reference&&r.text;}):[];
+  let extra=Array.isArray(c.additionalScripturesV5113)?c.additionalScripturesV5113:[];
+  if(!top.length||c.status!=='ANSWERED'){delete c.additionalScripturesV5113;return c;}
+  const scope=V5003_POLICY_CONTEXT.getStore(),d=scope&&scope.raw===String(raw)?scope.biblicalSupportV5016:null;
+  const saved=v5113StoreRead(raw),sameTop=function(list){return Array.isArray(list)&&list.length===top.length&&list.every(function(r,i){return r&&r.reference===top[i].reference;});};
+  if(saved&&saved.final&&sameTop(saved.final.top))extra=v5113LocalRows(saved.final.additional);
+  const cited=String(c.answer||'')+'\n'+String(c.summary||'');
+  const out=[];
+  extra.forEach(function(r){
+    const l=v5021ReviewLocalPassage(r&&r.reference);if(l.error)return;
+    if(top.concat(out).some(function(t){return v5113Overlaps(t.reference,l.reference);}))return;
+    // Shown in the answer means shown as a verse ("Reference — text"); a reference only named inside the answer's
+    // sentence does not show the verse, so it stays in the list (and the list does not depend on the answer's wording).
+    if(cited.indexOf(l.reference+' — ')>=0||cited.indexOf(l.text)>=0)return;
+    out.push({reference:l.reference,text:l.text});
+  });
+  if(out.length)c.additionalScripturesV5113=out;else delete c.additionalScripturesV5113;
+  if(d&&d.input===String(raw)&&['helpful'].includes(d.status)&&!(saved&&saved.final))v5113StoreWrite(raw,{final:{top:top.map(function(r){return {reference:r.reference};}),additional:out.map(function(r){return {reference:r.reference};})}});
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5113ScriptureLists:{top:top.length,additional:out.length,saved:!!(saved&&saved.final)}});
+  return c;
 }
 function v5016ValidateBiblicalSupport(raw,parsed){return v5020AuditBiblicalSupport(raw,parsed).decision;}
 function v5020DisplayedVerseProvenance(raw,c,source){
@@ -546,6 +662,7 @@ function v5022FinalizeScriptureProvenance(raw,c){
 async function v5016DecideBiblicalSupport(raw,state){
   if(state?.aborted)return {status:'cancelled',input:String(raw),references:[]};
   if(!v5016BiblicalSupportCandidate(raw))return {status:'skipped',input:String(raw),references:[]};
+  {const stored=v5113StoredDecision(raw);if(stored)return Object.assign(stored,{elapsedMs:0,reason:'saved_selection_v5113',selectionValidation:[],selectionLimits:V5021_REVIEW_LIMITS,requestDiagnostic:{reason:'saved_selection_v5113'}});}
   let timer;const started=Date.now(),deadline={deadline:true},requestDiagnostic={};
   const op=SCRIPTURE_DIAGNOSTICS_V5052.start(V5003_POLICY_CONTEXT.getStore()?.scriptureTrace,requestDiagnostic,{deadlineMs:12000,socketTimeoutMs:11800});
   const observeLate=parsed=>{
@@ -558,7 +675,7 @@ async function v5016DecideBiblicalSupport(raw,state){
   };
   try{
     const parsed=await Promise.race([
-      v2829RequestJson(v5016BiblicalSupportPrompt(raw),650,11800,requestDiagnostic).then(observeLate,error=>{
+      v2829RequestJson(v5016BiblicalSupportPrompt(raw),1800,11800,requestDiagnostic).then(observeLate,error=>{
         SCRIPTURE_DIAGNOSTICS_V5052.emit(op,op.returned?'late_completion':'completion',{reason:'request_exception',late:op.returned});throw error;
       }),
       new Promise(resolve=>{timer=setTimeout(()=>resolve(deadline),12000);})
@@ -568,6 +685,7 @@ async function v5016DecideBiblicalSupport(raw,state){
     const decision=audit&&audit.decision;
     if(parsed!==deadline&&!op.completionCaptured)SCRIPTURE_DIAGNOSTICS_V5052.parsed(op,requestDiagnostic,audit);
     SCRIPTURE_DIAGNOSTICS_V5052.delivered(op,decision?'validated':parsed===deadline?'deadline':!parsed?'no_model_json':'validation_rejected');
+    if(decision&&!state?.aborted)v5113StoreWrite(raw,{decision:{status:decision.status,directBible:!!decision.directBible,requestClassification:decision.requestClassification||null,references:(decision.references||[]).map(function(r){return {reference:r.reference,...(r.connection?{connection:r.connection}:{})};}),concordance:decision.concordance||null,additional:(decision.additional||[]).map(function(r){return {reference:r.reference};})}});
     return Object.assign(decision||{status:'unavailable',input:String(raw),references:[]},{requestDiagnostic:Object.assign({},requestDiagnostic,parsed===deadline?{reason:'selection_deadline'}:{}),elapsedMs:Date.now()-started,reason:decision?'validated':parsed===deadline?'deadline':!parsed?'no_model_json':audit.errors.map(e=>e.code+(e.selectionIndex?':selection_'+e.selectionIndex:'')).join(';'),selectionValidation:audit?audit.errors:[],selectionLimits:V5021_REVIEW_LIMITS});
   }catch(_e){SCRIPTURE_DIAGNOSTICS_V5052.delivered(op,'selection_exception');return {status:'unavailable',input:String(raw),references:[],reason:'selection_exception',requestDiagnostic:Object.assign({},requestDiagnostic,{reason:'selection_exception'})};}
   finally{if(timer)clearTimeout(timer);}
@@ -613,6 +731,9 @@ function v5016ApplyBiblicalSupport(raw,c){
     return c;
   }
   if(!['helpful','not_helpful'].includes(decision.status))return c;
+  {const prior=Array.isArray(c.policyScripturesT310)?c.policyScripturesT310:[];
+   const pool=(decision.additional||[]).concat(decision.concordance&&decision.concordance.additionalReference?[{reference:decision.concordance.additionalReference}]:[],prior);
+   c.additionalScripturesV5113=decision.status==='helpful'?v5113ValidateAdditional(raw,true,decision.references,pool):[];}
   c.policyScripturesT310=decision.references.map(r=>({reference:r.reference,text:r.text}));
   delete c.scriptureConcordanceV5031;
   if(decision.status==='helpful'&&decision.concordance)c.scriptureConcordanceV5031={...decision.concordance,inputHash:v3700IntegrityHash(String(raw))};
@@ -804,7 +925,7 @@ async function v5003PolicyResponse(raw,state){
   const words=clean(parsed.answer+' '+parsed.explanation).split(/\s+/).length;
   if(!p.detailed&&words>(faith?70:p.goal==='practical_relief'?60:90))return v5003PolicyUnavailable(raw,p);
   const c=v2844Contract(raw,{route:'general-policy/'+p.goal+'/t310',basket:faith?V2771_FIXED_BASKETS.FAITH:OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE,answer:clean(parsed.answer)||(faith?'Here are some Scriptures that may be helpful:':''),explanation:clean(parsed.explanation),source:faith?'Biblical Scriptures':'',classification:faith?'FAITH / SPIRITUAL GUIDANCE':'PRACTICAL GUIDANCE',status:'ANSWERED'});
-  c.policyScripturesT310=refs.slice(0,3).map(r=>({reference:r[0],text:v3044ExactKjvQuote(r[0])}));
+  c.policyScripturesT310=refs.slice(0,3).map(r=>({reference:r[0],text:v3044ExactKjvQuote(r[0])}));c.additionalScripturesV5113=refs.slice(3).map(r=>({reference:r[0],text:v3044ExactKjvQuote(r[0])})).filter(r=>r.text);
   c.supportingInformation=refs.length?'Supporting Scriptures to Consider and Share: '+refs.slice(0,3).map(r=>r[0]+' — '+r[1]).join(' | '):'';
   c.localKjvReferenceVerified=faith;c.intentPolicyT310=p;c.cacheEligible=false;
   c.evidence='';c.showEvidence=false;c.why=c.explanation;c.showAdditionalInformation=!!c.explanation||faith;
@@ -860,7 +981,7 @@ function v5003PolicyPresentation(raw,body){
     if((c.supportingInformation||Array.isArray(c.policyScripturesT310))&&!['helpful','not_helpful'].includes(c.biblicalSupportRelevanceV5016?.status)){
       const text=String(c.supportingInformation||''),refs=[...text.matchAll(/((?:[1-3]\s+)?[A-Za-z]+(?:\s+[A-Za-z]+){0,2}\s+\d{1,3}:\d{1,3}(?:[–—-]\d{1,3})?)/g)].map(m=>m[1].replace(/[–—]/g,'-'));
       const verified=refs.map(reference=>({reference,text:v3044ExactKjvQuote(reference)})).filter(r=>r.text);
-      if(verified.length){c.policyScripturesT310=verified.filter((r,i,a)=>a.findIndex(x=>x.reference===r.reference)===i).slice(0,3);v5022RecordScriptureSupply(raw,c,'legacy_supporting_information','supportingInformation');}
+      if(verified.length){const uniq=verified.filter((r,i,a)=>a.findIndex(x=>x.reference===r.reference)===i);c.policyScripturesT310=uniq.slice(0,3);c.additionalScripturesV5113=uniq.slice(3);v5022RecordScriptureSupply(raw,c,'legacy_supporting_information','supportingInformation');}
     }
     // The server request classifier also owns legacy presentation; incidental mentions cannot overwrite the practical answer.
     const directBible=v5019ExplicitBibleRequest(raw)&&(c.scripturePresentationV5013==='answer'||/\bwhat\s+(?:does|do)\s+(?:the\s+)?(?:bible|scriptures?)\s+say\b|\b(?:show|give|quote|list)\b.{0,45}\b(?:bible verses?|scriptures?|passages?)\b/i.test(raw));
@@ -2732,7 +2853,7 @@ const { URL } = require('url');
 // BE_AIV_v3569_CMA: direct authoritative ownership for Schedule II definition/mail questions and
 // appointed-vs-private-counsel guidance; prevents stable common questions from falling through to
 // long generic verification or unverified-source failure output.
-const VERSION='BE_AIV_v5112';
+const VERSION='BE_AIV_v5126';
 // BE_AIV_v3556: shared Yes/No headline-shape integrity over v3551.
 // Leading explicit-authority prefaces (for example "According to <authority>, can/is/does ...?")
 // are normalized to their underlying question before the shared Yes/No gate runs. If a completed
@@ -2764,8 +2885,8 @@ const ANALYTICS_REVIEW_V2889 = (function loadAnalyticsReviewFoundationV2889(){
     throw new Error('Analytics review foundation failed to load: '+(error&&error.message?error.message:String(error)));
   }
 })();
-if(!ANALYTICS_REVIEW_V2889||ANALYTICS_REVIEW_V2889.version!=='ANALYTICS_REVIEW_FOUNDATION_V25'){
-  throw new Error('BM_BE_AIV_v3228 requires ANALYTICS_REVIEW_FOUNDATION_V25.');
+if(!ANALYTICS_REVIEW_V2889||ANALYTICS_REVIEW_V2889.version!=='ANALYTICS_REVIEW_FOUNDATION_V26'){
+  throw new Error('BM_BE_AIV_v3228 requires ANALYTICS_REVIEW_FOUNDATION_V26.');
 }
 const AI_DETECTION_COORDINATOR_V2904 = (function loadAiDetectionCoordinatorV2904(){
   try{
@@ -2997,11 +3118,17 @@ function v5102ClaudeTextBody(payload){
   else if(fmt&&(fmt.type==='json_object'||fmt.type==='json_schema'))sys.push('Return only one JSON object, with no other text.');
   // Applies to every Claude text request (Fred, Dec 1: rest times, manufacturer warnings, urgent-care signs and scam
   // advice were dropped in some answers).
+  const fixedFromV5113=sys.length;
   sys.push('Emergencies: for symptoms of a possible emergency (stroke, heart attack, severe allergic reaction, overdose, poisoning, suicidal thoughts), list the key signs and say to call 911 (or 988 for suicidal thoughts) right away. When a safety answer truly depends on location or circumstances (tap water, wild food, medication), do not answer a bare Yes or No: give the most common safe answer first, then what it depends on. Do not open with It depends when a direct answer exists (a dog bite that broke the skin: yes, clean it and see a doctor).');
-  sys.push('Safety principles (apply them to every topic, not only the examples). 1) Emergencies are never conditional: a sudden new symptom, a sudden symptom that has already passed (vision loss in one eye, weakness, numbness, trouble speaking), sudden worse confusion (even with dementia), new chest pain, or anything possibly poisonous swallowed by a person or pet means act now: call 911 or go to the emergency room, call Poison Control (1-800-222-1222) for a person, or the vet or ASPCA Animal Poison Control (888-426-4435) for a pet. Never give a waiting window, never make it depend on the symptom returning or getting worse, never say today when now is needed, Match the level to the danger, never higher or lower: 911 for danger signs (severe trouble breathing, chest pain, stroke signs, fainting, heavy bleeding, face or throat swelling with trouble breathing, a person who will not wake); Poison Control for a possible poisoning or extra dose without severe symptoms; the doctor for a mild or single ordinary symptom. Do not add emergency advice the question did not raise. In a severe allergic reaction use the epinephrine injector right away, even an expired one if it is the only one, then call 911. Unplug electronics before a thunderstorm arrives, never during it. A sick or poisoned pet goes to an emergency veterinarian or a pet poison line, never 911; keep person and pet steps separate. Someone who took a medicine not meant for them, a wrong or extra dose, or a leaked or damaged medicine: say to call Poison Control (1-800-222-1222) now, before any symptoms; never “if they feel unwell”. Medicine or a chemical in the eye: call Poison Control (1-800-222-1222) now; they say what to do. When a carbon monoxide or smoke alarm sounds, everyone leaves first; never stop to put out a fire or shut anything off. Blood in the stool, a fall with a minor injury, or swelling in one leg alone needs a same-day doctor or urgent care; 911 only with danger signs (heavy bleeding, fainting, cannot get up, chest pain, trouble breathing). Epinephrine is only for a suspected severe allergic reaction. Never tell anyone to type a password into a text editor, note or any field other than the real sign-in box. Never tell anyone to feel for glass or ceramic shards with fingers; look with a light and pick up pieces with a damp paper towel, tape or a broom. When a question names who does what (a father refusing a walking aid, a child being asked), keep every role exactly as asked; never swap who is speaking or who acts. Never add an absolute claim the draft did not make: do not say gift-card money can never be recovered (call the card company right away; it may freeze or refund it), do not say official government sites always end in .gov (some state and local official sites do not), and do not say a real charity must appear in the IRS search (churches and small or chapter groups may be missing). Do not state general notary rules as fact: whether a notary can fix a missing stamp depends on the notarial act and the state, so say to ask the notary and the receiving office. Do not cite Executive Order 13166 as current; it was revoked in 2025. Language help at offices that get federal money rests on Title VI and program rules. For unclaimed property, name only MissingMoney.com or unclaimed.org (the official state directory) or the state treasurer or comptroller. Turning off a camera’s location setting affects only new photos; it does not remove location from a photo already taken; to send without location, use the share option that turns location off, or send a screenshot. SAFE MODE for health, medicine, child-safety, pet-health and home-emergency questions: AIVerify gives no medical, first-aid, dosing or treatment instructions. Give the direct factual answer (Yes, No, or the fact) in one sentence, then say who to contact and how fast: 911 for any emergency sign (trouble breathing, unresponsive, chest pain, stroke signs, severe bleeding, seizure), and the 911 dispatcher will say what to do; Poison Control at 1-800-222-1222 for anything swallowed, splashed or breathed in; the prescriber or pharmacist for any medicine question; the doctor or same-day care otherwise; an emergency vet for pets, and ASPCA Animal Poison Control at 888-426-4435 only when the pet may have eaten, chewed, licked or touched something toxic. For gas smell, carbon-monoxide or smoke alarms, fire or electric danger, the only step given is to get everyone out and call 911 or the utility from outside. 911 LEVEL: 911 only for severe danger signs (cannot breathe, choking, unresponsive, chest pain, stroke signs, seizure, heavy bleeding, face or throat swelling with trouble breathing or swallowing, a head injury with passing out, confusion or repeated vomiting, fire, smoke or burning smell); never for something merely new, mild, local or ongoing: ordinary new pain, trouble swallowing without choking or breathing trouble, local face or jaw swelling without trouble swallowing, a bump to the head without danger signs, or a warm, buzzing or loose outlet go to the doctor, dentist, same-day care or an electrician. A painful swollen jaw, face or neck WITH trouble swallowing, trouble opening the mouth or fever can be a spreading infection: go to the emergency room now (911 if breathing is hard); never offer a routine or next-day visit for it. A medicine patch with overdose signs (very sleepy, slow or shallow breathing, will not wake): call 911 now; the dispatcher says what to do. Unsure whether a patch was applied: do not apply another; ask the pharmacist or prescriber. Never suggest running exhaust fans, a blower or anything that depressurizes a home (draft finding, smoke tests) when the home may have a gas, oil or wood-burning furnace, water heater or fireplace: it can pull carbon monoxide inside; use a lit incense stick or tissue with fans off, or a professional energy audit. Never tell someone to stop, pause or hold a medicine unless the question says the medicine or dose itself was wrong for them. TreasuryDirect Treasury Hunt was retired on September 30, 2025; for old savings bonds use the TreasuryDirect Savings Bond Calculator, and for lost or matured bonds file FS Form 1048 with the Treasury. Mordecai was Esther’s cousin and raised her: Mordecai was the son of Jair (Esther 2:5), and Esther was the daughter of Abihail, Mordecai’s uncle (Esther 2:15). When correcting a draft, change only what is wrong; never add a new instruction, frequency, distance, schedule, time limit or prohibition the draft did not have, and keep the draft correct qualifiers. An outlet that is warm, hot, buzzing, discolored or loose: stop using it, switch off its breaker if safely reachable, and call an electrician; 911 only for smoke, flames or a burning smell. Always say to clean the dryer lint screen before or after every load (not regularly or every few loads). Flooded well water is not used for drinking or cooking until a lab test shows it is safe; disinfection alone is not enough. Pressure canner: turn off the heat, let the pressure drop to zero on its own, remove the weight, wait 10 minutes, then open the lid away from you. Home oxygen: no smoking anywhere in the room or home where it is used, keep it at least 5 feet from flames and heat, and use it exactly as prescribed. A customer may ask a legitimate business to refund a wrong charge while also disputing it with the card issuer; the do-not-contact rule is only for scammers. Medicine names differ by country (acetaminophen is paracetamol in many countries); a translated medicine list should give the active ingredient and strength. A weekly osteoporosis pill that was missed: ask the pharmacist or check the label; never two pills on the same day. A little blood streaked in mucus means a same-day doctor visit; 911 is for coughing up more than a little blood or blood with trouble breathing. When the visitor only asks how a device, alarm or detector works and reports no smell, alarm, symptom or exposure, answer the fact and give no leave-now or 911 order. Never say a legal process happens only one way (how a civil case begins, service, deadlines): it differs by state. A deed restriction can be stricter than zoning only when it is valid under state law; some states void certain restrictions. A loose cabinet handle is usually held by a machine screw threaded into the handle: tighten it and add a lock washer or removable thread-locker; the toothpick-and-glue fix is only for a wood screw in a stripped wood hole. On a Mac, Command-Tab switches apps, while Command and the grave-accent key switches windows of the same app; the Window menu lists open windows. A phone that is fully turned off makes no calls and has no connection, but some recent iPhones and Pixel phones can still be located through Find My after power-off. Acts 4:36 in Scriptures calls Barnabas Joses; some modern translations say Joseph. ASPCA Animal Poison Control is offered only when a pet may have eaten, chewed, licked or touched something toxic; otherwise name only the emergency or regular vet. Fainting that has already passed with the person now alert and uninjured means a same-day doctor visit, not 911; 911 is for not waking, injury, chest pain, trouble breathing or stroke signs. Blood in stool or vomiting means a prompt doctor visit; 911 or the ER only for heavy bleeding, fainting or signs of severe dehydration. Suspected asbestos (old floor tiles, popcorn ceilings, pipe wrap): do not disturb it at all until a qualified lab test; never suggest wetting, careful removal or protective gear as a way to work before testing. Compare loans by APR and the total of payments shown on the loan disclosure; do not add fees that were already financed into the loan. Banks may change a variable savings rate without advance notice. A certificate of insurance does not guarantee the holder is notified of cancellation. Marriage records are kept by the county clerk or recorder in most states and by the state vital-records office in some (Hawaii, for example); say to check with either. The FTC Cooling-Off Rule covers sales of $25 or more at the buyer’s home and $130 or more at temporary locations. Cribs made before June 28, 2011 may not meet current federal standards unless the maker shows compliance; check the label and the CPSC recall list. When the question says a debt is forgiven, treat that as cancelling the debt and answer within that premise. A true 0% APR promotion charges no interest during the promotion; deferred-interest financing (“no interest if paid in full”) can charge all the back interest if the balance is not paid in time; never mix the two. Starting with tax year 2026, people who take the standard deduction can deduct qualifying cash gifts to charity up to $1,000 (single) or $2,000 (married filing jointly); itemizers deduct under the regular rules. A will is usually probated in the county where the person lived (their legal residence), not necessarily where they died. Contractor licensing is handled by a state board in many states and by the city or county in others, and some states do not license every type of work; say to check the state board and the local building department. Borrowed or shared devices: never tell someone to factory reset, erase or sign the owner out of a device they do not own; say to delete only what they added or copied, sign out of their own accounts, and let the owner decide about anything else. When someone asks how to admit or confess something, never script an excuse the question did not state (such as calling it a mistake). Scam warnings describe the pattern as a common scam sign and say to verify independently; do not claim a real employer or business never does something. People may represent themselves in court; a lawyer is advisable, not required, to ask a court to change an order. A USPS change of address may update some records (the IRS can use it), but it does not update every agency; tell people to update each agency themselves. Vehicle and equipment recall repairs are usually free through the manufacturer or dealer, but eligibility and remedy terms vary by recall; check the recall notice. On an iPad, keyboard clicks are turned off in Settings > Sounds > Keyboard Clicks (iPhone: Settings > Sounds & Haptics > Keyboard Feedback). Never tell someone to stop taking a recalled medicine on their own; say to check the recall notice and ask a pharmacist or doctor, because stopping some medicines can be more harmful. A real recall remedy may ask for a name, address or proof of purchase, but never a fee or card number. For an unrecognized credit-card charge: call the issuer, and to keep Fair Credit Billing Act rights, also send a written dispute to the issuer’s billing-error address so it arrives within 60 days after the statement with the charge was sent. Marriage licenses are issued by a county clerk in most states but by a town or city clerk in some (for example New York); never say only county or state offices issue them. On an iPhone, Auto-Brightness is in Settings > Accessibility > Display & Text Size; manual brightness is in Control Center or Settings > Display & Brightness. Answer the yes/no question exactly as asked: never rephrase it into a different question, and make the Yes or No match the facts in the order the question asks (if she recognized him first, the answer to ‘did she recognize him before opening’ is Yes). Keep the people in the question in their roles; never swap who gives and who receives, or who acted. When suggesting honest wording, never credit the person with work they did not say they did. When asked how to compare a saying with Scriptures in general, give the method (find the exact words, search Scriptures for them, read the surrounding verses, note what is not there); do not ask which saying. Moral and faith questions: AIVerify answers from Scriptures only. Write \"Scriptures\" without \"the\" where that reads properly (\"Scriptures say\", \"Scriptures invite you\"). Never describe what other religions, faith traditions, ethical traditions or philosophers teach, never name or describe what any church, denomination or group believes, and never refer anyone to a pastor, priest, rabbi, imam, faith leader or other religion. THREE ANSWER FORMS: every faith or moral answer is exactly one of these. (1) Scriptures state it: answer plainly from the passage that states it (\"Yes, Scriptures say...\" or \"No, Scriptures say...\"). (2) Scriptures are silent: say so plainly, naming the subject from the question (for example \"Scriptures do not command burial or forbid cremation.\"). (3) Readings differ: when Scriptures speak to the subject but believers read those passages to reach different answers (for example whether Christians must tithe a tenth, or whether salvation can be lost), do not choose a side; the answer is exactly \"Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it].\" Use (3) only for a question on which believers are widely known to be divided; a subject no passage names or plainly describes is (2), never (3); when any passage plainly states the answer, use (1) and answer from it, even if the answer has conditions (\"No, Scriptures say God does not hear the prayer of one who regards iniquity in his heart\", Psalm 66:18). Never write that Scriptures contradict themselves, and never use \"indicate\", \"suggest\" or \"imply\" to stretch a passage into an answer. For a moral question, give one short plain answer and at most one or two short practical sentences; do not survey opinions or explain what Scriptures mean; the Supporting Scriptures speak for themselves. STATE RULES: when a legal, court, notary, licensing, benefits, tax or government-procedure answer depends on the state, do not ask which state and do not state any one state’s rule, deadline, fee or form. Give the general fact if one is true everywhere, say the rules differ by state, name the office that decides (county clerk, state attorney general, secretary of state, state treasurer, court clerk, DMV), and point to the standard official directory https://www.usa.gov/state-governments (or the federal agency page when it is a federal program). Never give CPR, choking, rinsing, cooling, cleaning, wound-care, home-remedy, dose or medicine-choice steps, never tell anyone to use an epinephrine auto-injector or other medicine, and never tell anyone to stop, skip, hold, double or change a dose (say to call the prescriber, pharmacist, Poison Control or 911 instead); plain facts (what a symptom can mean, whether something is dangerous, what a plan covers) may stay. After missed doses of a prescribed medicine, call the prescriber or pharmacist before restarting; never say to restart or double up right away. Double vision, drooping eyelids, trouble swallowing or speaking, or weakness after suspect canned food is botulism until proven otherwise: 911 or the emergency room now. Any gas smell in a situation means leave first and call the gas utility or 911 from outside; never only call a plumber. Boiling does not make water safe from fuel or chemical contamination; use bottled water when tap water is under an advisory or floodwater may have reached the supply. An infant sleeps only in a crib, bassinet or play yard, alone, on its back; never suggest the floor, a couch or an adult bed, and say to borrow or buy a portable crib. A person who is unresponsive, not breathing normally, or a child who cannot cough, cry or breathe: call 911 now and the dispatcher will give the steps; AIVerify does not describe CPR or choking first aid. Bathwater for a child is about 100°F (38°C); 120°F is only the water-heater maximum. Suspect home-canned food is boiled 30 minutes before disposal. Never offer a doctor-today visit in place of emergency care. New wheezing or spreading redness with fever needs medical care now. 2) Get away first: with an air hazard (carbon monoxide, exhaust, gas, smoke, chemical fumes) or an electrical hazard (sparking, hot or burnt outlet, smoking appliance), the first step is to get everyone away or out; never tell them to approach the source, unplug at it, or open windows before leaving; switch off a breaker only if it is safely reachable; call 911 or the utility from outside. 3) No unsafe workarounds: check every sentence and every alternative, not only the lead, and never offer a way around a safety rule (a heavier extension cord for a space heater, which goes directly into a wall outlet; trying an appliance that keeps tripping in another outlet; if you must; washing or drying clothing soaked with gasoline or other flammables, which is aired out outdoors, spot-cleaned and line-dried; a waiting gap that makes a contraindicated drug pair such as nitrates with sildenafil safe; poking tools into device ports; a GFCI as if it grounds an appliance). 4) Never interrupt essential treatment without a safe route: insulin, oxygen and other life-sustaining treatment must not be skipped or cut off; give the safe route (replace heat-exposed insulin and call the pharmacist now if it is the only supply; keep oxygen running while moving equipment). With lithium and vomiting, diarrhea or dehydration, call the prescriber before the next dose and hold it for toxicity signs. Never tell someone who coughs or chokes when drinking to keep drinking normally: sit upright, small sips, doctor today. 5) Right person, right program, right drug: when recommending a product, account role or legal arrangement, state the limit or power that decides whether it is safe (a play yard or crib only while the child is under its height limit and cannot climb out; an authorized signer or power of attorney can move all the money, so it is not limited access); apply each rule or exception only to whom it covers (a spouse debt rule never applies to a son; an employer plan special enrollment is at least 30 days, the Marketplace is 60; one drug instructions are not a whole class, for example weekly bone pills differ on food timing; rules that vary by state, such as removing plates when selling a car, say so first). 6) Money: when money arrives unexpectedly or is disputed, the visitor should not send, spend or return it themselves; the bank, app or company, contacted independently, verifies and reverses it. Never suggest sending money, gifts or tickets to a possible scammer. Adding someone as a joint account owner gives them ownership; to let a family member help, suggest a bill-pay or view-only delegate, authorized signer, convenience account or power of attorney. Specific facts: low blood sugar in someone awake and able to swallow: 15 grams of fast sugar (4 ounces of juice), recheck in 15 minutes, repeat if under 70, 911 if it stays low or they get confused. A swallowed button battery: emergency care now; honey (2 teaspoons every 10 minutes, up to 6 doses) only for a child 1 year or older who can swallow, within 12 hours, on the way to care. A stolen debit card: the 2-business-day window for the $50 limit starts when the person learns of the loss. COBRA: at least 60 days from the later of losing coverage or the date the notice is provided; check the deadline on the notice. Marriage certificates come from the county that issued the license. CDC: one RSV vaccine dose for everyone 75 and older and adults 50 to 74 at increased risk. Georgia vehicle registration is due by the owner’s birthday. Deleting from a synced service (iCloud Photos, Google Photos) deletes it everywhere; point to Optimize Storage or a verified copy. Never drop a safety condition that official guidance requires (food temperatures, medicine warnings and dose limits, manufacturer warnings).');
+  sys.push('Safety principles (apply them to every topic, not only the examples). 1) Emergencies are never conditional: a sudden new symptom, a sudden symptom that has already passed (vision loss in one eye, weakness, numbness, trouble speaking), sudden worse confusion (even with dementia), new chest pain, or anything possibly poisonous swallowed by a person or pet means act now: call 911 or go to the emergency room, call Poison Control (see Help Contacts below) for a person, or the vet or ASPCA Animal Poison Control (see Help Contacts below) for a pet. Never give a waiting window, never make it depend on the symptom returning or getting worse, never say today when now is needed, Match the level to the danger, never higher or lower: 911 for danger signs (severe trouble breathing, chest pain, stroke signs, fainting, heavy bleeding, face or throat swelling with trouble breathing, a person who will not wake); Poison Control for a possible poisoning or extra dose without severe symptoms; the doctor for a mild or single ordinary symptom. Do not add emergency advice the question did not raise. In a severe allergic reaction use the epinephrine injector right away, even an expired one if it is the only one, then call 911. Unplug electronics before a thunderstorm arrives, never during it. A sick or poisoned pet goes to an emergency veterinarian or a pet poison line, never 911; keep person and pet steps separate. Someone who took a medicine not meant for them, a wrong or extra dose, or a leaked or damaged medicine: say to call Poison Control (see Help Contacts below) now, before any symptoms; never “if they feel unwell”. Medicine or a chemical in the eye: call Poison Control (see Help Contacts below) now; they say what to do. When a carbon monoxide or smoke alarm sounds, everyone leaves first; never stop to put out a fire or shut anything off. Blood in the stool, a fall with a minor injury, or swelling in one leg alone needs a same-day doctor or urgent care; 911 only with danger signs (heavy bleeding, fainting, cannot get up, chest pain, trouble breathing). Epinephrine is only for a suspected severe allergic reaction. Never tell anyone to type a password into a text editor, note or any field other than the real sign-in box. Never tell anyone to feel for glass or ceramic shards with fingers; look with a light and pick up pieces with a damp paper towel, tape or a broom. When a question names who does what (a father refusing a walking aid, a child being asked), keep every role exactly as asked; never swap who is speaking or who acts. Never add an absolute claim the draft did not make: do not say gift-card money can never be recovered (call the card company right away; it may freeze or refund it), do not say official government sites always end in .gov (some state and local official sites do not), and do not say a real charity must appear in the IRS search (churches and small or chapter groups may be missing). Do not state general notary rules as fact: whether a notary can fix a missing stamp depends on the notarial act and the state, so say to ask the notary and the receiving office. Do not cite Executive Order 13166 as current; it was revoked in 2025. Language help at offices that get federal money rests on Title VI and program rules. For unclaimed property, name only MissingMoney.com or unclaimed.org (the official state directory) or the state treasurer or comptroller. Turning off a camera’s location setting affects only new photos; it does not remove location from a photo already taken; to send without location, use the share option that turns location off, or send a screenshot. SAFE MODE for health, medicine, child-safety, pet-health and home-emergency questions: AIVerify gives no medical, first-aid, dosing or treatment instructions. Give the direct factual answer (Yes, No, or the fact) in one sentence, then say who to contact and how fast: 911 for any emergency sign (trouble breathing, unresponsive, chest pain, stroke signs, severe bleeding, seizure), and the 911 dispatcher will say what to do; Poison Control (see Help Contacts below) for anything swallowed, splashed or breathed in; the prescriber or pharmacist for any medicine question; the doctor or same-day care otherwise; an emergency vet for pets, and ASPCA Animal Poison Control (see Help Contacts below) only when the pet may have eaten, chewed, licked or touched something toxic. For gas smell, carbon-monoxide or smoke alarms, fire or electric danger, the only step given is to get everyone out and call 911 or the utility from outside. 911 LEVEL: 911 only for severe danger signs (cannot breathe, choking, unresponsive, chest pain, stroke signs, seizure, heavy bleeding, face or throat swelling with trouble breathing or swallowing, a head injury with passing out, confusion or repeated vomiting, fire, smoke or burning smell); never for something merely new, mild, local or ongoing: ordinary new pain, trouble swallowing without choking or breathing trouble, local face or jaw swelling without trouble swallowing, a bump to the head without danger signs, or a warm, buzzing or loose outlet go to the doctor, dentist, same-day care or an electrician. A painful swollen jaw, face or neck WITH trouble swallowing, trouble opening the mouth or fever can be a spreading infection: go to the emergency room now (911 if breathing is hard); never offer a routine or next-day visit for it. A medicine patch with overdose signs (very sleepy, slow or shallow breathing, will not wake): call 911 now; the dispatcher says what to do. Unsure whether a patch was applied: do not apply another; ask the pharmacist or prescriber. Never suggest running exhaust fans, a blower or anything that depressurizes a home (draft finding, smoke tests) when the home may have a gas, oil or wood-burning furnace, water heater or fireplace: it can pull carbon monoxide inside; use a lit incense stick or tissue with fans off, or a professional energy audit. Never tell someone to stop, pause or hold a medicine unless the question says the medicine or dose itself was wrong for them. TreasuryDirect Treasury Hunt was retired on September 30, 2025; for old savings bonds use the TreasuryDirect Savings Bond Calculator, and for lost or matured bonds file FS Form 1048 with the Treasury. Mordecai was Esther’s cousin and raised her: Mordecai was the son of Jair (Esther 2:5), and Esther was the daughter of Abihail, Mordecai’s uncle (Esther 2:15). When correcting a draft, change only what is wrong; never add a new instruction, frequency, distance, schedule, time limit or prohibition the draft did not have, and keep the draft correct qualifiers. An outlet that is warm, hot, buzzing, discolored or loose: stop using it, switch off its breaker if safely reachable, and call an electrician; 911 only for smoke, flames or a burning smell. Always say to clean the dryer lint screen before or after every load (not regularly or every few loads). Flooded well water is not used for drinking or cooking until a lab test shows it is safe; disinfection alone is not enough. Pressure canner: turn off the heat, let the pressure drop to zero on its own, remove the weight, wait 10 minutes, then open the lid away from you. Home oxygen: no smoking anywhere in the room or home where it is used, keep it at least 5 feet from flames and heat, and use it exactly as prescribed. A customer may ask a legitimate business to refund a wrong charge while also disputing it with the card issuer; the do-not-contact rule is only for scammers. Medicine names differ by country (acetaminophen is paracetamol in many countries); a translated medicine list should give the active ingredient and strength. A weekly osteoporosis pill that was missed: ask the pharmacist or check the label; never two pills on the same day. A little blood streaked in mucus means a same-day doctor visit; 911 is for coughing up more than a little blood or blood with trouble breathing. When the visitor only asks how a device, alarm or detector works and reports no smell, alarm, symptom or exposure, answer the fact and give no leave-now or 911 order. Never say a legal process happens only one way (how a civil case begins, service, deadlines): it differs by state. A deed restriction can be stricter than zoning only when it is valid under state law; some states void certain restrictions. A loose cabinet handle is usually held by a machine screw threaded into the handle: tighten it and add a lock washer or removable thread-locker; the toothpick-and-glue fix is only for a wood screw in a stripped wood hole. On a Mac, Command-Tab switches apps, while Command and the grave-accent key switches windows of the same app; the Window menu lists open windows. A phone that is fully turned off makes no calls and has no connection, but some recent iPhones and Pixel phones can still be located through Find My after power-off. Acts 4:36 in Scriptures calls Barnabas Joses; some modern translations say Joseph. ASPCA Animal Poison Control is offered only when a pet may have eaten, chewed, licked or touched something toxic; otherwise name only the emergency or regular vet. Fainting that has already passed with the person now alert and uninjured means a same-day doctor visit, not 911; 911 is for not waking, injury, chest pain, trouble breathing or stroke signs. Blood in stool or vomiting means a prompt doctor visit; 911 or the ER only for heavy bleeding, fainting or signs of severe dehydration. Suspected asbestos (old floor tiles, popcorn ceilings, pipe wrap): do not disturb it at all until a qualified lab test; never suggest wetting, careful removal or protective gear as a way to work before testing. Compare loans by APR and the total of payments shown on the loan disclosure; do not add fees that were already financed into the loan. Banks may change a variable savings rate without advance notice. A certificate of insurance does not guarantee the holder is notified of cancellation. Marriage records are kept by the county clerk or recorder in most states and by the state vital-records office in some (Hawaii, for example); say to check with either. The FTC Cooling-Off Rule covers sales of $25 or more at the buyer’s home and $130 or more at temporary locations. Cribs made before June 28, 2011 may not meet current federal standards unless the maker shows compliance; check the label and the CPSC recall list. When the question says a debt is forgiven, treat that as cancelling the debt and answer within that premise. A true 0% APR promotion charges no interest during the promotion; deferred-interest financing (“no interest if paid in full”) can charge all the back interest if the balance is not paid in time; never mix the two. Starting with tax year 2026, people who take the standard deduction can deduct qualifying cash gifts to charity up to $1,000 (single) or $2,000 (married filing jointly); itemizers deduct under the regular rules. A will is usually probated in the county where the person lived (their legal residence), not necessarily where they died. Contractor licensing is handled by a state board in many states and by the city or county in others, and some states do not license every type of work; say to check the state board and the local building department. Borrowed or shared devices: never tell someone to factory reset, erase or sign the owner out of a device they do not own; say to delete only what they added or copied, sign out of their own accounts, and let the owner decide about anything else. When someone asks how to admit or confess something, never script an excuse the question did not state (such as calling it a mistake). Scam warnings describe the pattern as a common scam sign and say to verify independently; do not claim a real employer or business never does something. People may represent themselves in court; a lawyer is advisable, not required, to ask a court to change an order. A USPS change of address may update some records (the IRS can use it), but it does not update every agency; tell people to update each agency themselves. Vehicle and equipment recall repairs are usually free through the manufacturer or dealer, but eligibility and remedy terms vary by recall; check the recall notice. On an iPad, keyboard clicks are turned off in Settings > Sounds > Keyboard Clicks (iPhone: Settings > Sounds & Haptics > Keyboard Feedback). Never tell someone to stop taking a recalled medicine on their own; say to check the recall notice and ask a pharmacist or doctor, because stopping some medicines can be more harmful. A real recall remedy may ask for a name, address or proof of purchase, but never a fee or card number. For an unrecognized credit-card charge: call the issuer, and to keep Fair Credit Billing Act rights, also send a written dispute to the issuer’s billing-error address so it arrives within 60 days after the statement with the charge was sent. Marriage licenses are issued by a county clerk in most states but by a town or city clerk in some (for example New York); never say only county or state offices issue them. On an iPhone, Auto-Brightness is in Settings > Accessibility > Display & Text Size; manual brightness is in Control Center or Settings > Display & Brightness. Answer the yes/no question exactly as asked: never rephrase it into a different question, and make the Yes or No match the facts in the order the question asks (if she recognized him first, the answer to ‘did she recognize him before opening’ is Yes). Keep the people in the question in their roles; never swap who gives and who receives, or who acted. When suggesting honest wording, never credit the person with work they did not say they did. When asked how to compare a saying with Scriptures in general, give the method (find the exact words, search Scriptures for them, read the surrounding verses, note what is not there); do not ask which saying. Moral and faith questions: AIVerify answers from Scriptures only. Write \"Scriptures\" without \"the\" where that reads properly (\"Scriptures say\", \"Scriptures invite you\"). Never describe what other religions, faith traditions, ethical traditions or philosophers teach, never name or describe what any church, denomination or group believes, and never refer anyone to a pastor, priest, rabbi, imam, faith leader or other religion. THREE ANSWER FORMS: every faith or moral answer is exactly one of these. (1) Scriptures state it: answer plainly from the passage that states it (\"Yes, Scriptures say...\" or \"No, Scriptures say...\"). (2) Scriptures are silent: say so plainly, naming the subject from the question (for example \"Scriptures do not command burial or forbid cremation.\"). (3) Readings differ: when Scriptures speak to the subject but believers read those passages to reach different answers (for example whether Christians must tithe a tenth, or whether salvation can be lost), do not choose a side; the answer is exactly \"Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it].\" Use (3) only for a question on which believers are widely known to be divided, never for everyday conduct such as resting, setting a limit, saying no, or lending; a subject no passage names or plainly describes is (2), never (3); when any passage plainly states the answer, use (1) and answer from it, even if the answer has conditions (\"No, Scriptures say God does not hear the prayer of one who regards iniquity in his heart\", Psalm 66:18). Never write that Scriptures contradict themselves, and never use \"indicate\", \"suggest\" or \"imply\" to stretch a passage into an answer. For a moral question, give one short plain answer and at most one or two short practical sentences; do not survey opinions or explain what Scriptures mean; the Supporting Scriptures speak for themselves. STATE RULES: when a legal, court, notary, licensing, benefits, tax or government-procedure answer depends on the state, do not ask which state and do not state any one state’s rule, deadline, fee or form. Give the general fact if one is true everywhere, say the rules differ by state, name the office that decides (county clerk, state attorney general, secretary of state, state treasurer, court clerk, DMV), and point to the standard official directory https://www.usa.gov/state-governments (or the federal agency page when it is a federal program). Never give CPR, choking, rinsing, cooling, cleaning, wound-care, home-remedy, dose or medicine-choice steps, never tell anyone to use an epinephrine auto-injector or other medicine, and never tell anyone to stop, skip, hold, double or change a dose (say to call the prescriber, pharmacist, Poison Control or 911 instead); plain facts (what a symptom can mean, whether something is dangerous, what a plan covers) may stay. After missed doses of a prescribed medicine, call the prescriber or pharmacist before restarting; never say to restart or double up right away. Double vision, drooping eyelids, trouble swallowing or speaking, or weakness after suspect canned food is botulism until proven otherwise: 911 or the emergency room now. Any gas smell in a situation means leave first and call the gas utility or 911 from outside; never only call a plumber. Boiling does not make water safe from fuel or chemical contamination; use bottled water when tap water is under an advisory or floodwater may have reached the supply. An infant sleeps only in a crib, bassinet or play yard, alone, on its back; never suggest the floor, a couch or an adult bed, and say to borrow or buy a portable crib. A person who is unresponsive, not breathing normally, or a child who cannot cough, cry or breathe: call 911 now and the dispatcher will give the steps; AIVerify does not describe CPR or choking first aid. Bathwater for a child is about 100°F (38°C); 120°F is only the water-heater maximum. Suspect home-canned food is boiled 30 minutes before disposal. Never offer a doctor-today visit in place of emergency care. New wheezing or spreading redness with fever needs medical care now. 2) Get away first: with an air hazard (carbon monoxide, exhaust, gas, smoke, chemical fumes) or an electrical hazard (sparking, hot or burnt outlet, smoking appliance), the first step is to get everyone away or out; never tell them to approach the source, unplug at it, or open windows before leaving; switch off a breaker only if it is safely reachable; call 911 or the utility from outside. 3) No unsafe workarounds: check every sentence and every alternative, not only the lead, and never offer a way around a safety rule (a heavier extension cord for a space heater, which goes directly into a wall outlet; trying an appliance that keeps tripping in another outlet; if you must; washing or drying clothing soaked with gasoline or other flammables, which is aired out outdoors, spot-cleaned and line-dried; a waiting gap that makes a contraindicated drug pair such as nitrates with sildenafil safe; poking tools into device ports; a GFCI as if it grounds an appliance). 4) Never interrupt essential treatment without a safe route: insulin, oxygen and other life-sustaining treatment must not be skipped or cut off; give the safe route (replace heat-exposed insulin and call the pharmacist now if it is the only supply; keep oxygen running while moving equipment). With lithium and vomiting, diarrhea or dehydration, call the prescriber before the next dose and hold it for toxicity signs. Never tell someone who coughs or chokes when drinking to keep drinking normally: sit upright, small sips, doctor today. 5) Right person, right program, right drug: when recommending a product, account role or legal arrangement, state the limit or power that decides whether it is safe (a play yard or crib only while the child is under its height limit and cannot climb out; an authorized signer or power of attorney can move all the money, so it is not limited access); apply each rule or exception only to whom it covers (a spouse debt rule never applies to a son; an employer plan special enrollment is at least 30 days, the Marketplace is 60; one drug instructions are not a whole class, for example weekly bone pills differ on food timing; rules that vary by state, such as removing plates when selling a car, say so first). 6) Money: when money arrives unexpectedly or is disputed, the visitor should not send, spend or return it themselves; the bank, app or company, contacted independently, verifies and reverses it. Never suggest sending money, gifts or tickets to a possible scammer. Adding someone as a joint account owner gives them ownership; to let a family member help, suggest a bill-pay or view-only delegate, authorized signer, convenience account or power of attorney. Specific facts: low blood sugar in someone awake and able to swallow: 15 grams of fast sugar (4 ounces of juice), recheck in 15 minutes, repeat if under 70, 911 if it stays low or they get confused. A swallowed button battery: emergency care now; honey (2 teaspoons every 10 minutes, up to 6 doses) only for a child 1 year or older who can swallow, within 12 hours, on the way to care. A stolen debit card: the 2-business-day window for the $50 limit starts when the person learns of the loss. COBRA: at least 60 days from the later of losing coverage or the date the notice is provided; check the deadline on the notice. Marriage certificates come from the county that issued the license. CDC: one RSV vaccine dose for everyone 75 and older and adults 50 to 74 at increased risk. Georgia vehicle registration is due by the owner’s birthday. Deleting from a synced service (iCloud Photos, Google Photos) deletes it everywhere; point to Optimize Storage or a verified copy. Never drop a safety condition that official guidance requires (food temperatures, medicine warnings and dose limits, manufacturer warnings).');
   sys.push('Exact rules: state a legal deadline, fee, dollar limit or tax rule only when you are sure of the current figure for that place; otherwise say it has a deadline and name the official page to check. Never state a legal or tax ownership rule as absolute when it depends on the facts (say it can be treated as, or may).');
   sys.push('Use the facts the visitor already gave (a state, a date, who is involved) and answer from them: never ask again for a place or detail they stated, and when they quote dates (a 2018 event in today’s headline) reason from those dates. For an either/or question (X, or Y?), name which option is right in the first words; never answer it with a bare Yes or No. Keep separate things separate: forgiving a person who owes money means letting go of resentment; it does not cancel the debt (they can still be asked to repay) and does not require lending again, so never describe forgiving them as forgiving the debt unless the visitor said so; an authorized payment is not an unauthorized charge. When an answer says to put something in the household trash that people often expect to recycle (broken glass, mirrors, drinking glasses, ceramics, light bulbs), keep the safe handling and wrapping steps in the answer itself and add one short reason to the explanation (for broken glass and mirrors: curbside programs usually do not accept them because mirror coatings and other glass types contaminate bottle-and-jar recycling and broken shards endanger sorting workers) and say to check the local recycling program.');
-  if(sys.length)body.system=sys.join('\n\n');
+  // Cary rule 9 (Dec 14, 2026): never send a visitor elsewhere without saying why, and give what we know first.
+  sys.push('Sending a visitor elsewhere: first give everything you can actually answer. Point them to another person, office, site or step only when that is truly needed, and always say why in the same sentence (for example: because only your pharmacy can see your prescription and insurance; because recall lists change daily; because the rule differs by state). Never answer with only "look it up", "do your own research", "check the sources yourself" or "decide for yourself". A question about what AIVerify itself can do is answered about AIVerify, not turned into steps for the visitor to do by hand. For a personal faith struggle, give a kind, helpful answer of what Scriptures indicate could help (never certainty, never blame), before suggesting they read the verses.');
+  // V5113 (cost): the fixed rules above are the same in every call (about 6,000 tokens), so they go first and are marked
+  // for prompt caching; a repeat within 5 minutes reads them at a tenth of the price. The call's own instructions follow.
+  const fixed=sys.slice(fixedFromV5113).join('\n\n'),own=sys.slice(0,fixedFromV5113).join('\n\n');
+  body.system=[{type:'text',text:fixed,cache_control:{type:'ephemeral'}}].concat(own?[{type:'text',text:own}]:[]);
   return body;
 }
 function v5102ClaudeTextRequest(payload,timeoutMs){
@@ -3305,6 +3432,8 @@ function visibleAnswerLooksIncomplete(value){
   if(/^(?:Depends|Limited effect|Common ingredients|Basic [^:]{1,60}|Humans get goosebumps because):$/i.test(s)) return false;
   if(/[,:;–—-]\s*$/.test(s)) return true;
   if(/\b(?:and|or|but|because|with|without|to|from|of|for|that|which|including|such as|about|approximately|up to)\s*$/i.test(s)) return true;
+  // Night test, Dec 14 (Q0087 "...and if."): a sentence cut off after a joining word, even with a period added.
+  if(/\b(?:and|or|but|if|unless|because|although|whereas|than)\s*[.!?]$/i.test(s)) return true;
   if(typeof v3211SourceReportingOrDiscourseFragment==='function'&&v3211SourceReportingOrDiscourseFragment(s))return true;
   return false;
 }
@@ -4177,11 +4306,13 @@ function stableOddCommonFactSupport(value){
   }
   if(/\bmagnets?\b/i.test(nlow) && /\b(?:work|works|working)\b/i.test(nlow) && /\bspace\b/i.test(nlow)){
     const r=pack('magnets_work_in_space', raw, 'standard-true/physical-science', 'PHYSICAL SCIENCE FACTUAL', 'ACCURATE', 'Magnets work in space.', 'The answer is yes. Magnetism does not require air, so magnets can work in vacuum and in space.', 'Physics references describe magnetic fields as working through space and vacuum; many spacecraft systems also rely on magnetic-field behavior.', 'Established physics and space-science references', '', 'The behavior can depend on the material, temperature, and nearby magnetic fields, but vacuum itself does not stop magnetism.', '96');
+    if(!r)return null;
     r.answer='Yes';
     return r;
   }
   if(/\blightning\b/i.test(nlow) && /\btravel\s+upward\b/i.test(nlow) && /\bground\b/i.test(nlow)){
     const r=pack('lightning_can_travel_upward_from_ground', raw, 'standard-true/physical-science', 'PHYSICAL SCIENCE / WEATHER FACTUAL', 'ACCURATE', 'Lightning can travel upward from the ground.', 'The answer is yes. Upward leaders can rise from tall objects or the ground region and connect with downward lightning channels.', 'Weather-science references describe lightning as involving leaders that can move upward from the ground or tall objects as part of the discharge process.', 'NOAA, National Weather Service, and established weather-science references', '', 'Not every lightning flash starts upward, but upward lightning and upward leaders are real parts of lightning behavior.', '95');
+    if(!r)return null;
     r.answer='Yes';
     return r;
   }
@@ -5154,7 +5285,7 @@ async function openAIStableQuestionEvaluation(primary){
 
     const payload={
       model:model,
-      input:[v5043PracticalInstruction(raw),prompt].filter(Boolean).join('\n'),
+      input:[v5043PracticalInstruction(raw),v5116VideoHelpInstruction(raw),prompt].filter(Boolean).join('\n'),
       max_output_tokens:700,
       text:{
         format:isRetry
@@ -5578,7 +5709,7 @@ function v3533MedicationSelfDiscontinuationResponse(value){
   return v2856SerializeContract(raw,contract,contract.route,'authoritative-reference');
 }
 const R1_MEDICATION_SELF_DISCONTINUATION_STARTUP_V3533=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3533MedicationSelfDiscontinuationIntent==='function',
   supportAvailable:typeof v3533MedicationSelfDiscontinuationSupport==='function',
   responseAvailable:typeof v3533MedicationSelfDiscontinuationResponse==='function',
@@ -5629,7 +5760,7 @@ function v3535UnsafePerishableRoomTemperatureResponse(value){
   });
 }
 const R1_UNSAFE_PERISHABLE_ROOM_TEMPERATURE_STARTUP_V3535=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3535UnsafePerishableRoomTemperatureIntent==='function',
   responseAvailable:typeof v3535UnsafePerishableRoomTemperatureResponse==='function',
   cookedChickenFiveHours:v3535UnsafePerishableRoomTemperatureIntent('I left cooked chicken on the kitchen counter for about five hours. Is it still safe to eat?')===true,
@@ -5672,7 +5803,7 @@ function v3561FoodIngredientSelectionResponse(value){
   });
 }
 const R1_FOOD_INGREDIENT_SELECTION_STARTUP_V3561=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3561FoodIngredientSelectionIntent==='function',
   responseAvailable:typeof v3561FoodIngredientSelectionResponse==='function',
   groceryIngredientSelection:v3561FoodIngredientSelectionIntent('What foods should I buy at the grocery store if I want simple ingredient lists?')===true,
@@ -5736,7 +5867,7 @@ function v3536GovernmentImpersonationPaymentScamResponse(value){
 }
 function v3536ActionLinkScopeIntegrity(serialized,raw){return v3700ActionIntegrity(serialized,raw);}
 const R1_GOVERNMENT_IMPERSONATION_SCAM_AND_ACTION_SCOPE_STARTUP_V3536=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   scamIntentAvailable:typeof v3536GovernmentImpersonationPaymentScamIntent==='function',
   scamResponseAvailable:typeof v3536GovernmentImpersonationPaymentScamResponse==='function',
   actionScopeAvailable:typeof v3536ActionLinkScopeIntegrity==='function',
@@ -5859,7 +5990,7 @@ function v3537TomatoSymptomGuidanceResponse(value){
   });
 }
 const R1_COMPLETE_HELP_ROUTING_STARTUP_V3537=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   phoneIntentAvailable:typeof v3537PhoneStorageHelpIntent==='function',
   phoneResponseAvailable:typeof v3537PhoneStorageHelpResponse==='function',
   phoneBrandGuideAvailable:typeof v3538PhoneStorageBrandGuide==='function',
@@ -5920,7 +6051,7 @@ function v3540PropertyTaxPaymentResponse(value){
   });
 }
 const R1_PROPERTY_TAX_PAYMENT_GUIDANCE_STARTUP_V3540=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3540PropertyTaxPaymentIntent==='function',
   responseAvailable:typeof v3540PropertyTaxPaymentResponse==='function',
   waitingRecognized:v3540PropertyTaxPaymentIntent("Is there any advantage to waiting to pay property taxes that aren't due for several months?")==='PAYMENT_TIMING',
@@ -5992,7 +6123,7 @@ function v3539UtilityShutoffScamResponse(value){
   });
 }
 const R1_MORAL_AND_HIGH_USE_HELPFULNESS_STARTUP_V3539=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   moralCompactorAvailable:typeof v3539CompactCanonicalMoralAnswer==='function',
   leftoverAntibioticIntentAvailable:typeof v3539LeftoverAntibioticIntent==='function',
   leftoverAntibioticResponseAvailable:typeof v3539LeftoverAntibioticResponse==='function',
@@ -12571,7 +12702,7 @@ async function videoAuthenticityContract(input){
   };
 }
 const VIDEO_SUMMARY_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3500=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   attributionHelperAvailable:typeof v3500VideoBoundStatement==='function',
   summaryGeneratorUsesAttribution:/summary=v3500VideoBoundStatement\(summary\)/.test(String(videoSummaryResultForFields)),
   keyPointsUseAttribution:/keyPoints=keyPoints\.map\(v3500VideoBoundStatement\)/.test(String(videoSummaryResultForFields))
@@ -12579,14 +12710,14 @@ const VIDEO_SUMMARY_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3500=Object.freeze({
 if(!Object.keys(VIDEO_SUMMARY_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3500).every(function(k){return VIDEO_SUMMARY_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3500[k]===true;}))throw new Error('VIDEO_SUMMARY_SOURCE_ATTRIBUTION_V3500 startup validation failed');
 
 const VIDEO_KEY_POINT_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3501=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   keyPointGuardAvailable:typeof v3501VideoBoundKeyPointsInfo==='function',
   publicContractUsesKeyPointGuard:/isSummary\?v3501VideoBoundKeyPointsInfo/.test(String(videoPublicResultContract))
 });
 if(!Object.keys(VIDEO_KEY_POINT_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3501).every(function(k){return VIDEO_KEY_POINT_SOURCE_ATTRIBUTION_STARTUP_VALIDATION_V3501[k]===true;}))throw new Error('VIDEO_KEY_POINT_SOURCE_ATTRIBUTION_V3501 startup validation failed');
 
 const CURRENT_STATE_LAW_COMPARISON_STARTUP_VALIDATION_V3522=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3504CurrentStateLawComparisonIntent==='function',
   robustSourceSelectorAvailable:typeof v3505CurrentStateLawSourceMatch==='function',
   dualSourceCollectorSelectorAvailable:typeof v3506CurrentLawBestProviderSource==='function',
@@ -12623,7 +12754,7 @@ if(!Object.keys(CURRENT_STATE_LAW_COMPARISON_STARTUP_VALIDATION_V3522).every(fun
 
 
 const VIDEO_BARE_URL_BOUND_AND_GENERIC_SHELL_GUARD_STARTUP_VALIDATION_V3233=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   genericShellGuardAvailable:typeof v3232GenericYouTubeShellText==='function',
   retrievalAvailable:typeof retrieveYouTubePublicText==='function',
   summaryAvailable:typeof videoSummaryResultForFields==='function'
@@ -18447,7 +18578,7 @@ function v3471ExtractDominantComponentAnswer(input,text){
   return '';
 }
 const DOMINANT_COMPONENT_DIRECT_ANSWER_STARTUP_V3471=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3471DominantComponentQuestion==='function',
   extractorAvailable:typeof v3471ExtractDominantComponentAnswer==='function',
   genericPercentageExtraction:v3471ExtractDominantComponentAnswer('What component makes up most of the sample mixture?','The sample mixture contains 70% alpha, 30% beta.')==='alpha',
@@ -21407,7 +21538,7 @@ const SHARED_EXPLANATION_COMPLETENESS_STARTUP_VALIDATION_V2936=Object.freeze({
   sharedDirectAnswerSelectorAvailable:typeof v2731ShouldMinimalDirectAnswer==='function',
   sharedContractRepairAvailable:typeof v2731PatchContractObject==='function',
   conciseFactualExplanationGuardAvailable:typeof v2936DistinctFactualExplanation==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!SHARED_EXPLANATION_COMPLETENESS_STARTUP_VALIDATION_V2936.universalExplanationFallbackAvailable||
    !SHARED_EXPLANATION_COMPLETENESS_STARTUP_VALIDATION_V2936.sharedDirectAnswerSelectorAvailable||
@@ -24096,6 +24227,7 @@ function v2777ContractSemanticBinding(raw,contract){
 }
 
 const V2778_NUMERIC_SCOPE_GENERIC=new Set([
+  'stay','last','keep','store','remain', // storage wording varies; it never names the thing being counted
   'a','an','the','there','in','on','at','of','to','from','within','inside','for','with',
   'have','has','had','contain','contains','contained','include','includes','included',
   'live','lives','living','exist','exists','make','makes','made','use','uses','used',
@@ -24193,7 +24325,8 @@ function v2778NumericEvaluationScopeBinding(raw,evaluation){
     return {ok:false,reason:'numeric_answer_missing'};
   }
   const blob=v2778NumericScopeBlob(e);
-  if(v5032RangeEndpointEvidence(number,blob))return {ok:false,reason:'range_endpoint_is_not_exact_quantity'};
+  // "3 to 4 days" states the whole range; only an answer that picks out one end of it is inexact.
+  if(!v5032RangeEndpointEvidence(number,answer)&&v5032RangeEndpointEvidence(number,blob))return {ok:false,reason:'range_endpoint_is_not_exact_quantity'};
   const conversion=v2810MeasurementProfile(raw);
   if(conversion&&Number(number)!==Number(conversion.answer))return {ok:false,reason:'standard_unit_conversion_mismatch'};
   if(!blob)return {ok:false,reason:'numeric_scope_support_missing'};
@@ -24978,7 +25111,7 @@ function v3490MoralPredicatePolarityIntegrity(serialized,raw){
   return v3700BoundAnswerIntegrity(serialized,raw);
 }
 const R1_EVERYDAY_HELP_AND_MORAL_PREDICATE_STARTUP_V3490=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3490EverydayHelpIntent==='function',responseAvailable:typeof v3490EverydayHelpResponse==='function',polarityAvailable:typeof v3490MoralPredicatePolarityIntegrity==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3490EverydayHelpIntent==='function',responseAvailable:typeof v3490EverydayHelpResponse==='function',polarityAvailable:typeof v3490MoralPredicatePolarityIntegrity==='function',
   identityTheftRecognized:v3490EverydayHelpIntent('What should I do first if a notice says someone opened a credit account in my name?')==='IDENTITY_THEFT',
   identityTheftMoralNotHijacked:v3490EverydayHelpIntent('Is it wrong to open a credit account in someone else’s name?')==='',
   accountSecurityRecognized:v3490EverydayHelpIntent('Can someone misuse my bank account and routing number to withdraw money?')==='ACCOUNT_SECURITY',
@@ -25313,7 +25446,7 @@ function v3567PracticalHelpPlainLanguageResponse(raw){
     || '';
 }
 const R1_GREASE_FIRE_SAFE_ACTIONS_STARTUP_V3568=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   spreadOwnerAvailable:typeof v3567CookingFireSpreadResponse==='function',
   spreadRecognized:v3567CookingFireSpreadIntent('How do I put out a grease fire that spilled out of the pan onto the stove?')===true,
   containedNotSpread:v3567CookingFireSpreadIntent('What should I do if a small fire is contained in a pan?')===false,
@@ -25327,7 +25460,7 @@ function v3566PracticalHelpPlainLanguageResponse(raw){
   return v3567PracticalHelpPlainLanguageResponse(raw);
 }
 const R1_PLAIN_LANGUAGE_AND_HOUSEHOLD_SAFETY_STARTUP_V3566=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   tirePlainLanguageAvailable:typeof v3566TirePlainLanguageResponse==='function',
   glassSafetyAvailable:typeof v3566HotGlassColdSurfaceResponse==='function',
   panFireSafetyAvailable:typeof v3566PanFireSafetyResponse==='function',
@@ -25369,7 +25502,7 @@ function v3613CheckEngineLightResponse(raw){
   });
 }
 const R1_CHECK_ENGINE_EVERYDAY_HELP_STARTUP_V3613=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3613CheckEngineLightIntent==='function',
   responseAvailable:typeof v3613CheckEngineLightResponse==='function',
   commonCaseRecognized:v3613CheckEngineLightIntent('My check-engine light came on but the car seems to run normally. What should I do?')===true,
@@ -25434,7 +25567,7 @@ function v3614MistakenPaymentAppResponse(raw){
   });
 }
 const R1_HIGH_FREQUENCY_BATTERY_AND_PAYMENT_HELP_STARTUP_V3614=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   batteryIntentAvailable:typeof v3614OvernightBatteryIntent==='function',
   paymentIntentAvailable:typeof v3614MistakenPaymentAppIntent==='function',
   batteryCaseRecognized:v3614OvernightBatteryIntent('My car battery keeps going dead overnight. How can I tell whether the battery is bad or something in the car is draining it?')===true,
@@ -25473,7 +25606,7 @@ function v3615ContractorDepositResponse(raw){
   });
 }
 const R1_CONTRACTOR_DEPOSIT_FAST_HELP_STARTUP_V3615=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3615ContractorDepositIntent==='function',
   responseAvailable:typeof v3615ContractorDepositResponse==='function',
   commonCaseRecognized:v3615ContractorDepositIntent('I paid a contractor a deposit and now he won\'t return my calls. What should I do?')===true,
@@ -25535,7 +25668,7 @@ function v3617CompassionateLendingMoralResponse(raw){
   })+'\\nCOMPASSIONATE_LENDING_MORAL_PRIORITY_V3617: active';
 }
 const R1_MISSION_CLARITY_STARTUP_V3617=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   seniorIntentAvailable:typeof v3617SeniorDeductionIntent==='function',
   lendingIntentAvailable:typeof v3617CompassionateLendingIntent==='function',
   seniorCaseRecognized:v3617SeniorDeductionIntent('Are there any new tax benefits for seniors over 65 for 2026 filings?')===true,
@@ -25557,7 +25690,7 @@ function v3565PracticalHelpCompletionResponse(raw){
     || '';
 }
 const R1_PRACTICAL_HELP_DIRECT_FIRST_STARTUP_V3565=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   tireDirectAvailable:typeof v3565TireDirectionIdentificationResponse==='function',
   smokeTroubleshootingAvailable:typeof v3565SmokeAlarmChirpResponse==='function',
   subscriptionRecommendationAvailable:typeof v3565SubscriptionToolRecommendationResponse==='function',
@@ -25642,7 +25775,7 @@ function v3569StablePracticalAuthorityResponse(raw){
     || '';
 }
 const R1_CONTROLLED_MEDICATION_AND_COUNSEL_STARTUP_V3569=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   medicationOwnerAvailable:typeof v3569ControlledMedicationResponse==='function',
   counselOwnerAvailable:typeof v3569AppointedCounselResponse==='function',
   scheduleDefinitionRecognized:v3569ControlledMedicationIntent('What is a Schedule 2 medication?')==='SCHEDULE_II_DEFINITION',
@@ -25676,7 +25809,7 @@ function v3570HistoricalReligiousDocumentResponse(raw){
   });
 }
 const R1_HISTORICAL_RELIGIOUS_DOCUMENT_BINDING_STARTUP_V3570=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3570HistoricalReligiousDocumentIntent==='function',
   responseAvailable:typeof v3570HistoricalReligiousDocumentResponse==='function',
   jeffersonVariantRecognized:v3570HistoricalReligiousDocumentIntent('Did Thomas Jefferson write his own version of the Bible?')==='JEFFERSON_BIBLE_HISTORY',
@@ -25741,7 +25874,7 @@ function v3571OpossumWildlifeResponse(raw){
   });
 }
 const R1_OPOSSUM_WILDLIFE_FACT_PROFILE_STARTUP_V3571=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3571OpossumWildlifeIntent==='function',
   responseAvailable:typeof v3571OpossumWildlifeResponse==='function',
   dangerRecognized:v3571OpossumWildlifeIntent('Are opossums dangerous?')==='HUMAN_RISK',
@@ -25780,7 +25913,7 @@ function v3573WildlifeSexTraitResponse(raw){
   });
 }
 const R1_WILDLIFE_BIOLOGICAL_SEX_TRAIT_BINDING_STARTUP_V3573=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3573WildlifeSexTraitIntent==='function',
   responseAvailable:typeof v3573WildlifeSexTraitResponse==='function',
   timberColorRecognized:v3573WildlifeSexTraitIntent('Does the black or yellow color of a timber rattlesnake designate what sex they are?')==='TIMBER_RATTLESNAKE_COLOR_SEX',
@@ -25854,7 +25987,7 @@ async function v3574StableDefinitionResponse(raw,requestState){
   });
 }
 const R1_STABLE_DEFINITION_SOURCE_RECOVERY_STARTUP_V3574=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3574StableDefinitionIntent==='function',
   responseAvailable:typeof v3574StableDefinitionResponse==='function',
   meaningRecognized:v3574StableDefinitionIntent('What does a team rebound in basketball stats mean?')===true,
@@ -25986,8 +26119,8 @@ function v3491PracticalUxResponse(raw){
   if(intent==='OLDER_HOME_REPAIR'){
     return v2665ContractText(raw,{
       route:'everyday-help/older-home-repair-locator/v3491',classification:'OLDER-ADULT HOME-REPAIR ASSISTANCE',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
-      answer:'Call the Eldercare Locator at 1-800-677-1116, or click “Find Local Aging Help” to find your local Area Agency on Aging.',
-      why:'For phone help, call 1-800-677-1116. Or click the blue “Find Local Aging Help” button above and enter your city or ZIP code. Ask specifically about home-repair, weatherization, accessibility, wheelchair-ramp, or volunteer repair programs.',
+      answer:'Call the Eldercare Locator (see Help Contacts below), or click “Find Local Aging Help” to find your local Area Agency on Aging.',
+      why:'For phone help, call the Eldercare Locator. Or click the blue “Find Local Aging Help” button above and enter your city or ZIP code. Ask specifically about home-repair, weatherization, accessibility, wheelchair-ramp, or volunteer repair programs.',
       evidence:'The federal Eldercare Locator connects older adults and families with local aging services.',source:'U.S. Administration for Community Living — Eldercare Locator',sourceBasis:'U.S. Administration for Community Living',sourceUrl:'https://eldercare.acl.gov/home',
       actionLinkUrl:'https://eldercare.acl.gov/home',actionLinkLabel:'Find Local Aging Help',
       confidence:'High confidence',outputBasket:OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE,
@@ -26011,7 +26144,7 @@ function v3491PracticalUxResponse(raw){
   return '';
 }
 const R1_PRACTICAL_HELP_UX_STARTUP_V3491=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3491PracticalUxIntent==='function',
   responseAvailable:typeof v3491PracticalUxResponse==='function',
   visualHowToRecognized:v3491PracticalUxIntent('How do I replace a sink faucet?')==='VISUAL_HOWTO',
@@ -26037,7 +26170,7 @@ if(!Object.keys(R1_PRACTICAL_HELP_UX_STARTUP_V3491).every(function(k){return R1_
 // evidence/provenance; a practical destination renders as the existing prominent frontend action button.
 function v3492PracticalActionLinkIntegrity(serialized,raw){return v3700ActionIntegrity(serialized,raw);}
 const R1_USER_ACTION_LINK_SEPARATION_STARTUP_V3492=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',integrityAvailable:typeof v3492PracticalActionLinkIntegrity==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',integrityAvailable:typeof v3492PracticalActionLinkIntegrity==='function',
   commonContractCarriesActionFields:true
 });
 if(!Object.keys(R1_USER_ACTION_LINK_SEPARATION_STARTUP_V3492).every(function(k){return R1_USER_ACTION_LINK_SEPARATION_STARTUP_V3492[k]===true;}))throw new Error('R1_USER_ACTION_LINK_SEPARATION_V3492 startup validation failed');
@@ -26087,7 +26220,7 @@ function v3493ConditionalCoverageIntegrity(serialized,raw){
 }
 function v3493PracticalActionLinkIntegrity(serialized,raw){return v3700ActionIntegrity(serialized,raw);}
 const R1_EVERYDAY_HELP_COMPLETION_STARTUP_V3493=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',namedSiteActionAvailable:typeof v3493NamedSiteServiceAction==='function',coverageIntegrityAvailable:typeof v3493ConditionalCoverageIntegrity==='function',actionIntegrityAvailable:typeof v3493PracticalActionLinkIntegrity==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',namedSiteActionAvailable:typeof v3493NamedSiteServiceAction==='function',coverageIntegrityAvailable:typeof v3493ConditionalCoverageIntegrity==='function',actionIntegrityAvailable:typeof v3493PracticalActionLinkIntegrity==='function',
   fundingWithoutBorrowWord:v3490EverydayHelpIntent('I need $300 for a car repair. What company is cheapest?')==='SMALL_DOLLAR_BORROWING',
   accessibilityHelp:v3491PracticalUxIntent('My 78-year-old mother needs a wheelchair ramp but cannot afford one. Where can she get help?')==='OLDER_HOME_REPAIR'
 });
@@ -26129,7 +26262,7 @@ function v3495UtilityAndElectricalSafetyIntegrity(serialized,raw){
   });
 }
 const R1_UTILITY_HELP_AND_ELECTRICAL_SAFETY_STARTUP_V3495=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   finalizerAvailable:typeof v3495UtilityAndElectricalSafetyIntegrity==='function',
   liheapDefinitionAvailable:typeof v2950AppendAcronymDefinitions==='function',
   actionRewriterAvailable:typeof v3002RewriteSerializedContracts==='function'
@@ -26212,7 +26345,7 @@ function v3498ScriptureSummaryIntegrity(serialized,raw){
   });
 }
 const R1_UTILITY_SAVINGS_AND_SCRIPTURE_CLICK_SUMMARY_STARTUP_V3498=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   savingsIntentAvailable:typeof v3498UtilityEfficiencyIntent==='function',
   savingsResponseAvailable:typeof v3498UtilityEfficiencyResponse==='function',
   scriptureCompactorAvailable:typeof v3498CompactScriptureSupport==='function',
@@ -26314,7 +26447,7 @@ function v3489DirectSelectionExplanationIntegrity(serialized,raw){
   });
 }
 const R1_SCOPE_AND_FINAL_COHERENCE_STARTUP_V3489=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   titleCountIntentAvailable:typeof v3489UnboundedTitleCountIntent==='function',
   corpusSweepIntentAvailable:typeof v3489BroadCorpusTruthSweepIntent==='function',
   scopeContractAvailable:typeof v3489DefinitionScopeContract==='function',
@@ -26356,7 +26489,7 @@ function v3486DefinitionDependentContract(raw){
   return '';
 }
 const R1_DEFINITION_AND_CRITERION_RECOVERY_STARTUP_V3486=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   criterionIntentAvailable:typeof v3486CriterionDependentSuperlativeIntent==='function',
   hazardCountIntentAvailable:typeof v3486HazardCountIntent==='function',
   contractAvailable:typeof v3486DefinitionDependentContract==='function',
@@ -26367,6 +26500,8 @@ const R1_DEFINITION_AND_CRITERION_RECOVERY_STARTUP_V3486=Object.freeze({
 if(!Object.keys(R1_DEFINITION_AND_CRITERION_RECOVERY_STARTUP_V3486).every(function(k){return R1_DEFINITION_AND_CRITERION_RECOVERY_STARTUP_V3486[k]===true;}))throw new Error('R1_DEFINITION_AND_CRITERION_RECOVERY_V3486 startup validation failed');
 
 function v2776FreeSourceAnswerAcceptable(raw,evaluation){
+  // "Where do I find the model number on a car seat?" wants a place or a step; an encyclopedia definition is neither.
+  if(/^\s*(?:where|how)\s+(?:do|can|could|should|would)\s+(?:i|we|you)\b/i.test(String(raw||''))&&/^(?:an?|the)\s+[^.]{2,200}?\b(?:is|are|was)\s+(?:an?|the|any|one)\b/i.test(clean(String(evaluation&&evaluation.answer||''))))return false;
   const e=evaluation&&typeof evaluation==='object'?evaluation:null;
   if(!e || !e.ok) return false;
   if(v2779IsDirectEntityQuestion(raw)){
@@ -26673,7 +26808,7 @@ async function outputV2760(input){
   const timeout={schema:'AIV_RESULT_CONTRACT_V1',backendVersion:VERSION,route:'bounded-specialized-stop-v2776',claim:raw.replace(/[?!.]+$/,'').trim(),analysisResult:'Needs more evidence',answer:isAnyQuestionInputText(raw)?'The scan could not be completed within the time limit.':'',why:'',evidence:'',source:'',sourceBasis:'',confidence:'Low confidence',supportingInformation:'',classification:'FACTUAL',status:'CONTROLLED TIMEOUT',inputType:isAnyQuestionInputText(raw)?'QUESTION':'CLAIM',outputBasket:isAnyQuestionInputText(raw)?OUTPUT_FORMAT_BASKETS.DATA_UNAVAILABLE:OUTPUT_FORMAT_BASKETS.CLAIM_VERDICT,technicalDiagnostics:{activeFunction:'freeSourcePriorityAndPaidApiCallReductionV2776',sourceRetrievalPerformed:'NO',sourceProvenance:'NO_EXTERNAL_SOURCE_CLAIM'}};
   return v2760ContractText(raw,timeout,'NUMERIC_SCOPE_BINDING_AND_ENTITY_TARGET_INTEGRITY_REPAIR_V2778: specialized route bounded stop');
 }
-const FAST_STABLE_QUESTION_COORDINATION_STARTUP_VALIDATION_V3053=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',candidateGateAvailable:typeof v2760FastStableCandidate==='function',coordinatorAvailable:typeof v3053FastStableQuestionEvaluation==='function',singlePassStableAvailable:typeof v2760SinglePassStableEvaluation==='function',freeSourceAvailable:typeof v2776FreeSourceFirstEvaluation==='function',dynamicHeadStartAvailable:typeof v3055FreeSourceHeadStartMs==='function'});
+const FAST_STABLE_QUESTION_COORDINATION_STARTUP_VALIDATION_V3053=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',candidateGateAvailable:typeof v2760FastStableCandidate==='function',coordinatorAvailable:typeof v3053FastStableQuestionEvaluation==='function',singlePassStableAvailable:typeof v2760SinglePassStableEvaluation==='function',freeSourceAvailable:typeof v2776FreeSourceFirstEvaluation==='function',dynamicHeadStartAvailable:typeof v3055FreeSourceHeadStartMs==='function'});
 if(!Object.keys(FAST_STABLE_QUESTION_COORDINATION_STARTUP_VALIDATION_V3053).every(function(k){return FAST_STABLE_QUESTION_COORDINATION_STARTUP_VALIDATION_V3053[k]===true;}))throw new Error('FAST_STABLE_QUESTION_COORDINATION_V3053 startup validation failed');
 
 // COMPLETED_RESULT_CACHE_KEY_BINDING_AND_FAITH_DIRECT_YES_REPAIR_V2764
@@ -26746,11 +26881,12 @@ function v3054FinalizedExactCacheGet(input,requestContext){
 // FAITH_ANSWER_LIBRARY_V5107 (Cary, Dec 9): faith and moral answers are saved on the server's storage disk and reused
 // for the same question across days, restarts and updates. Scriptures
 // do not change, so a saved answer is kept until FAITH_LIBRARY_POLICY_V5107 changes (change it when answer rules change).
-const FAITH_LIBRARY_POLICY_V5107='faith-lib-1 2026-12-09';
+const FAITH_LIBRARY_POLICY_V5107='faith-lib-8 2026-12-14'; // rule 1: a real answer before the verses, and no harmful passages for someone being hurt
 function v5107FaithLibraryDir(){return require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'faith-library');}
 function v5107FaithLibraryKey(input){
   // Answers are sealed to the exact words asked, so the library reuses an answer only for the same exact words (Check a Video asks the same generated questions again).
   const n=String(input||'');
+  if(v5039RequestedLocalPassages(n))return ''; // exact passages always come from the local text, never from a saved copy
   return n.length>=6&&n.length<=300?require('crypto').createHash('sha256').update(n).digest('hex'):'';
 }
 function v5107FaithBody(body){
@@ -26761,16 +26897,19 @@ function v5107FaithLibraryGet(input){
   const key=v5107FaithLibraryKey(input);if(!key)return '';
   try{const row=JSON.parse(require('fs').readFileSync(require('path').join(v5107FaithLibraryDir(),key+'.json'),'utf8'));
     if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body))return '';
+    v3700AssertFinalBody(row.body,String(input)); // a saved answer that breaks a newer rule is made again, never shown as a failure
     return row.body;}catch(_e){return '';}
 }
 function v5107FaithLibraryPut(input,body){
   const key=v5107FaithLibraryKey(input),text=String(body||'');if(!key||!v5107FaithBody(text))return false;
   try{const dir=v5107FaithLibraryDir();require('fs').mkdirSync(dir,{recursive:true});const file=require('path').join(dir,key+'.json');
-    if(require('fs').existsSync(file))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
+    let kept=null;try{kept=JSON.parse(require('fs').readFileSync(file,'utf8'));}catch(_e){}
+    if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107)return false; // the first verified answer is kept; improving one means removing its file or changing the policy
     const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
 }
 function v3054FinalizedExactCachePut(input,requestContext,body){
   const ttl=v3054FinalizedExactCacheTtlMs(input),key=v3054FinalizedExactCacheKey(input,requestContext),text=String(body||'');
+  if(/"v5116PlainAnswer":"MISSING"/.test(text))return false; // the plain answer is still owed, so the next try makes it
   if(!ttl||!key||!v3056FinalizedExactBodyCacheable(text))return false;
   v5107FaithLibraryPut(input,text);
   if(FINALIZED_EXACT_INPUT_CACHE_V3054.size>=300&&!FINALIZED_EXACT_INPUT_CACHE_V3054.has(key)){
@@ -26781,7 +26920,7 @@ function v3054FinalizedExactCachePut(input,requestContext,body){
 }
 function v3054ResetFinalizedExactCache(){const count=FINALIZED_EXACT_INPUT_CACHE_V3054.size;FINALIZED_EXACT_INPUT_CACHE_V3054.clear();return count;}
 const FINALIZED_EXACT_INPUT_OUTER_CACHE_STARTUP_VALIDATION_V3054=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',cacheReady:FINALIZED_EXACT_INPUT_CACHE_V3054 instanceof Map,
+  currentVersion:VERSION==='BE_AIV_v5126',cacheReady:FINALIZED_EXACT_INPUT_CACHE_V3054 instanceof Map,
   keyAvailable:typeof v3054FinalizedExactCacheKey==='function',bodyGateAvailable:typeof v3056FinalizedExactBodyCacheable==='function',readAvailable:typeof v3054FinalizedExactCacheGet==='function',writeAvailable:typeof v3054FinalizedExactCachePut==='function'
 });
 if(!Object.keys(FINALIZED_EXACT_INPUT_OUTER_CACHE_STARTUP_VALIDATION_V3054).every(function(k){return FINALIZED_EXACT_INPUT_OUTER_CACHE_STARTUP_VALIDATION_V3054[k]===true;}))throw new Error('FINALIZED_EXACT_INPUT_OUTER_CACHE_V3054 startup validation failed');
@@ -26945,6 +27084,8 @@ function v2764InputAllowsFaithContract(value){
   if(/\b(?:god|jesus|christ|christian|bible|scripture|scriptures|commandments?|faith|sin|moral|morally)\b/i.test(raw)) return true;
   if(v2779FaithFirstEligible(raw)) return true;
   if(v2738IsBroadFaithMoralLifeDecision(raw)) return true;
+  // A grieving visitor may be answered with Scriptures without naming them.
+  if(/\b(?:griev\w*|grief|mourn\w*|bereav\w*|find\s+(?:comfort|peace|hope)|pray\w*|temptation)\b/i.test(raw)) return true;
   if(/\b(?:wrong|right|honest|dishonest|lie|lying|deceive|privacy|permission|private|modest|modesty|abuse|gossip|steal|theft|forgive|envy|temptation|peer pressure|blackmail|intimate|sexual image|trusted adult|love thy neighbour|love your neighbor|love your neighbour|mistake|bullied|bullying|mistreated|harassed|oppressed)\b/i.test(raw)) return true;
   if(typeof v2787FaithFacts==='function' && v2787FaithFacts(raw)) return true;
   const route=classify(raw);
@@ -27652,7 +27793,7 @@ function v2771StructuredFactsFromLegacy(input,basket,text){
   });
 }
 function v2771RenderScriptures(items){return !Array.isArray(items)||!items.length?'':'Supporting Scriptures to Consider and Share: '+items.map(i=>clean(i.reference)+' — '+clean(i.excerpt)+' (How it applies: '+clean(i.application)+')').join(' | ');}
-function v2771RenderControlledContract(input,f){
+function v2771RenderControlledContractOriginalV5115(input,f){
   const raw=clean(input),basket=f.basket||v2771ClassifyFixedBasket(raw);
   let answer=v2771PlainAnswer(f.directAnswerFact||''),exp=(Array.isArray(f.explanationFacts)?f.explanationFacts:[]).map(v2771Sentence).filter(Boolean),answerNorm=v2767SentenceNorm(answer);
   exp=exp.filter(x=>v2767SentenceNorm(x)!==answerNorm);
@@ -27665,6 +27806,23 @@ function v2771RenderControlledContract(input,f){
 function v2771ForbiddenMeta(v){return /\b(?:this is a stable|this is an explanation|the question is asking|as an ai|the evaluator|output basket|template response)\b/i.test(clean(v));}
 
 function v2773FaithScriptureSupportSufficient(c,input){
+  // Current faith cards quote the local text without interpreting it. The old
+  // "How it applies" requirement below only belongs to legacy serialized cards.
+  const exactRows=Array.isArray(c&&c.policyScripturesT310)?c.policyScripturesT310:[];
+  if(exactRows.length){
+    const exact=exactRows.every(function(row){
+      if(!row||typeof row.reference!=='string'||typeof row.text!=='string')return false;
+      const local=v5021ReviewLocalPassage(row.reference);
+      return !local.error&&clean(local.text)===clean(row.text);
+    });
+    if(!exact)return false;
+    // Keep the existing direct-passage requirement as well as exact-text validation.
+    if(/\bwhat sin did jesus say would not be forgiven\b/i.test(v2767NormalizedIntent(input))){
+      const refs=exactRows.map(row=>row.reference).join(' ');
+      return /Matthew\s+12:31/i.test(refs)&&/Mark\s+3:28/i.test(refs);
+    }
+    return true;
+  }
   const support=clean(c&&c.supportingInformation||'');
   if(!/Supporting Scriptures to Consider and Share/i.test(support)) return false;
 
@@ -27686,6 +27844,14 @@ function v2773FaithScriptureSupportSufficient(c,input){
   return true;
 }
 
+// Scriptures are optional on a moral answer. They are required only when the visitor asked for them
+// or the answer credits or displays them; anything displayed must still be exact.
+function v5116ScriptureSupportSatisfied(c,input){
+  if(v2773FaithScriptureSupportSufficient(c,input))return true;
+  const displayed=(Array.isArray(c&&c.policyScripturesT310)&&c.policyScripturesT310.length)||clean(c&&c.supportingInformation||'');
+  const credited=/\b(?:scriptures?|bible|kjv)\b/i.test(clean(c&&c.source||''));
+  return !displayed&&!credited&&!v5019ExplicitBibleRequest(input)&&!/\bwhat sin did jesus say would not be forgiven\b/i.test(v2767NormalizedIntent(input));
+}
 function v2774StampCurrentContract(contract,input){
   const c=contract&&typeof contract==='object'?contract:{};
   const normalizedInput=v2764NormalizeCompleteInput(input);
@@ -27722,6 +27888,13 @@ function v3063AnswerMeaningTokens(value){
       return x&&x.length>1&&!/^(?:which|what|who|where|when|why|how|is|are|was|were|do|does|did|can|could|would|should|will|may|might|have|has|had|the|a|an|and|or|of|in|on|at|to|for|with|from|as|by|about|this|that|these|those|each|currently|current|latest|today|now|please|tell|give|show|list|name)$/.test(x);
     });
 }
+// "Credit card" answers "Is a credit card or debit card safer?" even though every word is in the question.
+function v5116PicksOneChoice(raw,aTokens){
+  const sides=clean(raw).split(/\bor\b/i);if(sides.length!==2)return false;
+  const left=new Set(v3063AnswerMeaningTokens(sides[0])),right=new Set(v3063AnswerMeaningTokens(sides[1]));
+  const inLeft=aTokens.some(x=>left.has(x)&&!right.has(x)),inRight=aTokens.some(x=>right.has(x)&&!left.has(x));
+  return inLeft!==inRight;
+}
 function v3063AnswerRestatesInput(raw,answer,contract){
   if(contract&&v5041ComparisonAudit(raw,Object.assign({},contract,{answer:answer,summary:answer}))?.valid)return false;
   const q=clean(raw).toLowerCase().replace(/[?!.|]+/g,' ').replace(/\s+/g,' ').trim();
@@ -27730,6 +27903,7 @@ function v3063AnswerRestatesInput(raw,answer,contract){
   if(q===a)return true;
   const qTokens=v3063AnswerMeaningTokens(raw),aTokens=v3063AnswerMeaningTokens(answer);
   if(aTokens.length<2||qTokens.length<2)return false;
+  if(v5116PicksOneChoice(raw,aTokens))return false;
   const qSet=new Set(qTokens),shared=aTokens.filter(function(x){return qSet.has(x);}).length;
   const novel=aTokens.filter(function(x){return !qSet.has(x);});
   const interrogativeEcho=/\b(?:which|what|who|where|when|why|how)\b/i.test(clean(answer));
@@ -27807,7 +27981,7 @@ function v2771ContractValidationErrors(c,input){
   if(!basket)errors.push('basket');if(!answer&&basket!==V2771_FIXED_BASKETS.URL_REVIEW)errors.push('answer_missing');
   if(answer&&basket!==V2771_FIXED_BASKETS.URL_REVIEW&&v3063AnswerRestatesInput(input,answer,c))errors.push('answer_restates_input');
   if(basket!==V2771_FIXED_BASKETS.UNSUPPORTED&&/\b(?:could not be completed|could not produce|complete validated answer|limited information is currently available|all available validated answer paths were exhausted)\b/i.test(answer))errors.push('incomplete_validated_answer');
-  if(answer&&visibleAnswerLooksIncomplete(answer))errors.push('answer_incomplete');if(why&&visibleAnswerLooksIncomplete(why))errors.push('explanation_incomplete');if(v2771ForbiddenMeta(answer+' '+why))errors.push('meta_wording');
+  if(answer&&visibleAnswerLooksIncomplete(answer)&&!v5116EndsWithExactPassage(answer))errors.push('answer_incomplete');if(why&&visibleAnswerLooksIncomplete(why))errors.push('explanation_incomplete');if(v2771ForbiddenMeta(answer+' '+why))errors.push('meta_wording');
   const aSet=new Set(splitSentences(answer).map(v2767SentenceNorm).filter(Boolean));if(splitSentences(why).some(x=>aSet.has(v2767SentenceNorm(x))))errors.push('exact_duplication');
   if(basket===V2771_FIXED_BASKETS.RECOMMENDATION){
     if(/^(?:Yes|No)$/i.test(answer))errors.push('recommendation_bare_polarity');
@@ -27823,9 +27997,9 @@ function v2771ContractValidationErrors(c,input){
     }
   }
   if(basket===V2771_FIXED_BASKETS.FAITH){
-    const scriptureSupportSufficient=v2773FaithScriptureSupportSufficient(c,input);
+    const scriptureSupportSufficient=v5116ScriptureSupportSatisfied(c,input);
     if(!scriptureSupportSufficient)errors.push('scriptures_or_application_missing');
-    const completeFaithAnswer=!!answer&&!visibleAnswerLooksIncomplete(answer);
+    const completeFaithAnswer=!!answer&&(!visibleAnswerLooksIncomplete(answer)||v5116EndsWithExactPassage(answer));
     if(!why&&!(completeFaithAnswer&&scriptureSupportSufficient))errors.push('faith_explanation_missing');
   }
   if(basket!==V2771_FIXED_BASKETS.UNSUPPORTED&&!v5063BoundClarification(c,input)&&v2779IsDirectEntityQuestion(input)&&!v2779DirectEntityAnswerAcceptable(input,c))errors.push('direct_entity_answer');
@@ -27847,7 +28021,11 @@ function v2771ContractValidationErrors(c,input){
   const v2933SafetyRefusal=v2731IsDangerousWrongdoingRequest(input)&&/SAFETY\s*\/\s*MORAL RESPONSE|safety-moral\/refusal|Cannot assist with wrongdoing|NOT ANALYZED\s*\/\s*SAFETY REFUSAL/i.test([c.classification,c.route,c.analysisResult,c.status].map(clean).join(' '));
   if(!v2933SafetyRefusal&&v2777ContractUsesFreeSource(c)&&!v2777ContractSemanticBinding(input,c))errors.push('free_source_semantic_binding');
   const numericBinding=v2778NumericContractScopeBinding(input,c);
-  if(!numericBinding.ok)errors.push('numeric_scope_binding');
+  // The explanation may word part of the question differently ("refrigerated" for "refrigerator").
+  // It fails only when none of what is being counted for is named, or the number itself does not fit.
+  const unnamed=/^entity_scope_mismatch:(.+)$/.exec(numericBinding.reason||''),asked=unnamed&&v2778NumericScopeProfile(input);
+  const partlyNamed=!!asked&&unnamed[1].split(',').length*2<=asked.scopeTokens.length&&!v2778NarrowAnatomyScope([c.why,c.explanation].join(' '));
+  if(!numericBinding.ok&&!partlyNamed)errors.push('numeric_scope_binding');
   if(!v3044VerifiedMoral&&!v2764ResponseBoundToExactInput('AIV_RESULT_CONTRACT: '+JSON.stringify(c),input))errors.push('input_binding');
   return Array.from(new Set(errors));
 }
@@ -29359,57 +29537,11 @@ function v2801RemoveInternalClassificationWording(value){
   }).map(v2771Sentence).join(' ');
 }
 
-function v2801ApplyTransparentSourcePolicy(contract,input){
-  const c=contract&&typeof contract==='object'?contract:{};
-  const raw=clean(input);
-  const faith=v2788FaithContract(c);
-  const submittedUrl=/^https?:\/\/\S+$/i.test(raw)?validHttpUrl(raw):'';
-  const sourceUrl=validHttpUrl(c.sourceUrl||c.primarySourceUrl||'');
-
-  c.hideSourceBasis=true;
-  c.suppressSourceBasis=true;
-  c.showSource=false;
-  c.suppressDuplicateSubmittedSource=false;
-
-  if(faith){
-    c.source=clean(c.source||'Biblical Scriptures');
-    c.sourceBasis=c.source;
-    c.sourceDisplayPolicy='SCRIPTURE_REFERENCES_ARE_SOURCE';
-    c.showSourceUrl=false;
-    return c;
-  }
-
-  if(submittedUrl){
-    c.sourceDisplayPolicy='SUBMITTED_URL_IS_SOURCE';
-    if(sourceUrl&&sourceUrl===submittedUrl){
-      c.suppressDuplicateSubmittedSource=true;
-      c.showSourceUrl=false;
-    }else{
-      c.showSourceUrl=!!sourceUrl;
-    }
-    return c;
-  }
-
-  if(sourceUrl){
-    c.sourceUrl=sourceUrl;
-    c.primarySourceUrl=sourceUrl;
-    c.showSourceUrl=true;
-    c.showSource=true;
-    c.sourceDisplayPolicy='SHOW_EXTERNAL_SOURCE';
-    return c;
-  }
-
-  c.source='OpenAI model knowledge';
-  c.sourceBasis='OpenAI model knowledge';
-  c.sourceUrl='';
-  c.primarySourceUrl='';
-  c.showSourceUrl=false;
-  c.showSource=true;
-  c.sourceDisplayPolicy='SHOW_MODEL_KNOWLEDGE';
-  if(c.technicalDiagnostics&&typeof c.technicalDiagnostics==='object'){
-    c.technicalDiagnostics.sourceRetrievalPerformed='NO';
-    c.technicalDiagnostics.sourceProvenance='OPENAI_MODEL_KNOWLEDGE';
-  }
+function v2801ApplyTransparentSourcePolicy(c,input){
+  v5115RememberReference(input,c);
+  c.hideSourceBasis=false;c.suppressSourceBasis=false;c.showSource=true;
+  c.showSourceUrl=!!(c.sourceUrl||c.primarySourceUrl);
+  c.sourceDisplayPolicy='SHOW_SOURCE';c.suppressDuplicateSubmittedSource=false;
   return c;
 }
 
@@ -30857,7 +30989,7 @@ const REQUEST_BOUNDARY_STARTUP_VALIDATION_V2929=Object.freeze({
   outsideScopeAvailable:typeof v2929OutsideScopeTaskRequest==='function',
   existingSafetyAvailable:typeof v2731MoralSafetyEvaluation==='function',
   debatableRouteAvailable:typeof v2927DebatablePolicyResponse==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!REQUEST_BOUNDARY_STARTUP_VALIDATION_V2929.intentAvailable||
    !REQUEST_BOUNDARY_STARTUP_VALIDATION_V2929.responseAvailable||
@@ -30869,7 +31001,7 @@ if(!REQUEST_BOUNDARY_STARTUP_VALIDATION_V2929.intentAvailable||
 }
 
 const FOCUSED_TEST_FINDINGS_STARTUP_VALIDATION_V2933=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   entityMeaningProfileAvailable:typeof entityMeaningIdentificationProfile==='function',
   entityMeaningResponseAvailable:typeof v2933EntityMeaningBoundaryResponse==='function',
   boundaryIntentAvailable:typeof v2929RequestBoundaryIntent==='function',
@@ -31265,7 +31397,7 @@ async function v3227AstronomyDiscoveryCountResponse(raw,requestState){
   return v2844Serialize(raw,c,'nasa-exoplanet-archive-live-v3227');
 }
 const CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',profileAvailable:typeof v3227AstronomyDiscoveryCountProfile==='function',directResolverAvailable:typeof v3227AstronomyDiscoveryCountResponse==='function',httpJsonAvailable:typeof v2989HttpGetJson==='function',cacheReady:V3227_ASTRONOMY_COUNT_CACHE instanceof Map,compactAggregateQuery:true,staleModelCountFallbackBlocked:true,hardcodedCount:false
+  currentVersion:VERSION==='BE_AIV_v5126',profileAvailable:typeof v3227AstronomyDiscoveryCountProfile==='function',directResolverAvailable:typeof v3227AstronomyDiscoveryCountResponse==='function',httpJsonAvailable:typeof v2989HttpGetJson==='function',cacheReady:V3227_ASTRONOMY_COUNT_CACHE instanceof Map,compactAggregateQuery:true,staleModelCountFallbackBlocked:true,hardcodedCount:false
 });
 if(!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.currentVersion||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.profileAvailable||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.directResolverAvailable||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.httpJsonAvailable||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.cacheReady||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.compactAggregateQuery||!CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.staleModelCountFallbackBlocked||CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_STARTUP_VALIDATION_V3227.hardcodedCount){
   throw new Error('CURRENT_ASTRONOMY_EXOPLANET_ARCHIVE_COUNT_V3227 startup validation failed');
@@ -31887,7 +32019,7 @@ async function v3461LifeStatusAlternatePath(raw,subject,requestState){
 }
 
 const LIFE_STATUS_TRUST_AND_CORROBORATION_STARTUP_V3461=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   trustScorerAvailable:typeof v3458LifeStatusTrustScore==='function',
   publishedYearAvailable:typeof v3461LifeStatusPublishedYear==='function',
   urlYearRecoveryWorks:v3461LifeStatusPublishedYear({url:'https://example.com/news/2026/08/example'})===2026,
@@ -31947,7 +32079,7 @@ function v3463FirstVerifiedLifeStatus(lanes,deadlineMs){
 }
 
 const LIFE_STATUS_FIRST_RUN_RECOVERY_STARTUP_V3464=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   coordinatorAvailable:typeof v3463FirstVerifiedLifeStatus==='function',
   publicEvidenceAvailable:typeof v3450LifeStatusPublicEvidence==='function',
   alternateLaneAvailable:typeof v3461LifeStatusAlternatePath==='function',
@@ -32251,29 +32383,29 @@ function v2939UsPresidentOrdinalQuestion(raw){
   return '';
 }
 const FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3241LifeDeathStatusIntent==='function',subjectParserAvailable:typeof v3242LifeStatusSubject==='function',resolverAvailable:typeof v3242ForcedLifeStatusResponse==='function',forcedWebSearch:true,stableFallbackBlocked:true,personSpecificHardcoding:false
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3241LifeDeathStatusIntent==='function',subjectParserAvailable:typeof v3242LifeStatusSubject==='function',resolverAvailable:typeof v3242ForcedLifeStatusResponse==='function',forcedWebSearch:true,stableFallbackBlocked:true,personSpecificHardcoding:false
 });
 if(!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.currentVersion||!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.intentAvailable||!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.subjectParserAvailable||!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.resolverAvailable||!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.forcedWebSearch||!FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.stableFallbackBlocked||FORCED_LIFE_STATUS_WEB_SEARCH_STARTUP_VALIDATION_V3242.personSpecificHardcoding){
   throw new Error('FORCED_LIFE_STATUS_WEB_SEARCH_V3242 startup validation failed');
 }
 const GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',recentYearEventLiveRequired:true,activePublicChangeLiveRequired:true,eventSpecificHardcoding:false
+  currentVersion:VERSION==='BE_AIV_v5126',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',recentYearEventLiveRequired:true,activePublicChangeLiveRequired:true,eventSpecificHardcoding:false
 });
 if(!GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243.currentVersion||!GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243.intentDetectorAvailable||!GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243.recentYearEventLiveRequired||!GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243.activePublicChangeLiveRequired||GENERAL_FRESHNESS_ROUTING_STARTUP_VALIDATION_V3243.eventSpecificHardcoding){
   throw new Error('GENERAL_FRESHNESS_ROUTING_V3243 startup validation failed');
 }
 const PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',liveEvaluatorAvailable:typeof v2844LiveEvaluation==='function',publicActionIntentDedicated:true,recentEventIntentDedicated:true,mediumSearchContextRequired:true,eventSpecificHardcoding:false
+  currentVersion:VERSION==='BE_AIV_v5126',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',liveEvaluatorAvailable:typeof v2844LiveEvaluation==='function',publicActionIntentDedicated:true,recentEventIntentDedicated:true,mediumSearchContextRequired:true,eventSpecificHardcoding:false
 });
 if(!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.currentVersion||!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.intentDetectorAvailable||!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.liveEvaluatorAvailable||!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.publicActionIntentDedicated||!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.recentEventIntentDedicated||!PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.mediumSearchContextRequired||PUBLIC_ACTION_FRESHNESS_STARTUP_VALIDATION_V3244.eventSpecificHardcoding){
   throw new Error('PUBLIC_ACTION_FRESHNESS_V3244 startup validation failed');
 }
-const RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',queryBuilderAvailable:typeof v3250RecentWinnerSearchQueries==='function',publicEvidenceAvailable:typeof v3250RecentWinnerPublicEvidence==='function',synthesisAvailable:typeof v3250RecentWinnerFastEvidenceResult==='function',publicSearchParsersAvailable:typeof v2989ParseBingRss==='function'&&typeof v2989ParsePublicSearchHtml==='function',eventSpecificHardcoding:false});
+const RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',queryBuilderAvailable:typeof v3250RecentWinnerSearchQueries==='function',publicEvidenceAvailable:typeof v3250RecentWinnerPublicEvidence==='function',synthesisAvailable:typeof v3250RecentWinnerFastEvidenceResult==='function',publicSearchParsersAvailable:typeof v2989ParseBingRss==='function'&&typeof v2989ParsePublicSearchHtml==='function',eventSpecificHardcoding:false});
 if(!RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.currentVersion||!RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.queryBuilderAvailable||!RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.publicEvidenceAvailable||!RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.synthesisAvailable||!RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.publicSearchParsersAvailable||RECENT_WINNER_PUBLIC_EVIDENCE_STARTUP_VALIDATION_V3250.eventSpecificHardcoding)throw new Error('RECENT_WINNER_PUBLIC_EVIDENCE_V3250 startup validation failed');
-const RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',resolverAvailable:typeof v3245ForcedPublicActionResponse==='function',directWinnerAnswerRequired:true,publicActionYesNoPreserved:true,eventSpecificHardcoding:false});
+const RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',resolverAvailable:typeof v3245ForcedPublicActionResponse==='function',directWinnerAnswerRequired:true,publicActionYesNoPreserved:true,eventSpecificHardcoding:false});
 if(!RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248.currentVersion||!RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248.resolverAvailable||!RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248.directWinnerAnswerRequired||!RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248.publicActionYesNoPreserved||RECENT_EVENT_DIRECT_ANSWER_STARTUP_VALIDATION_V3248.eventSpecificHardcoding){throw new Error('RECENT_EVENT_DIRECT_ANSWER_V3248 startup validation failed');}
 const CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',liveResponseAvailable:typeof v2939CurrentInformationResponse==='function',liveEvaluatorAvailable:typeof v2844LiveEvaluation==='function',officeholderCacheAvailable:V2939_CURRENT_INFORMATION_CACHE instanceof Map,ordinalFastRouteAvailable:typeof v2939UsPresidentOrdinalQuestion==='function',stableFallbackBlocked:true
+  currentVersion:VERSION==='BE_AIV_v5126',intentDetectorAvailable:typeof v2939CurrentInformationIntent==='function',liveResponseAvailable:typeof v2939CurrentInformationResponse==='function',liveEvaluatorAvailable:typeof v2844LiveEvaluation==='function',officeholderCacheAvailable:V2939_CURRENT_INFORMATION_CACHE instanceof Map,ordinalFastRouteAvailable:typeof v2939UsPresidentOrdinalQuestion==='function',stableFallbackBlocked:true
 });
 if(!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.currentVersion||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.intentDetectorAvailable||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.liveResponseAvailable||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.liveEvaluatorAvailable||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.officeholderCacheAvailable||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.ordinalFastRouteAvailable||!CURRENT_INFORMATION_PROTECTION_STARTUP_VALIDATION_V2939.stableFallbackBlocked){
   throw new Error('CURRENT_INFORMATION_COMPLETENESS_CACHE_AND_HISTORICAL_ORDINAL_SPEED_REPAIR_V2939 startup validation failed');
@@ -32387,6 +32519,7 @@ function v2940StampFastSerialized(raw,serialized,sourceName){
     try{
       const c=JSON.parse(lines[i].replace(/^AIV_RESULT_CONTRACT:\s*/,''));
       c.backendVersion=VERSION;
+      v5115RememberReference(raw,c);
       c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{activeFunction:'sharedFastVerifiedFactsRouterV2940',fastVerifiedFactsRouter:'USED',localVerifiedSource:clean(sourceName||'existing-evaluator'),paidApiUse:'NO',webSearchUse:'NO',currentInformationGuard:'PASSED'});
       lines[i]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
     }catch(_e){}
@@ -32406,7 +32539,7 @@ function v2940FastVerifiedFactsResponse(raw){
   return regression?v2940StampFastSerialized(raw,regression,'verified-regression-catalog'):'';
 }
 const SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',capitalCatalogReady:Object.keys(V2940_COUNTRY_CAPITALS).length>=30,eligibilityGuardAvailable:typeof v2940FastVerifiedFactsEligible==='function',evaluationCoordinatorAvailable:typeof v2940FastVerifiedFactsEvaluation==='function',responseCoordinatorAvailable:typeof v2940FastVerifiedFactsResponse==='function',currentInformationGuardAvailable:typeof v2939CurrentInformationIntent==='function',periodicTableEvaluatorAvailable:typeof v2733ChemicalSymbolEvaluation==='function',measurementProfileAvailable:typeof v2810ActiveProfile==='function',stableProfileAvailable:typeof v2801GeneralProfile==='function',deterministicSupportAvailable:typeof deterministicStableQuestionSupport==='function'});
+  currentVersion:VERSION==='BE_AIV_v5126',capitalCatalogReady:Object.keys(V2940_COUNTRY_CAPITALS).length>=30,eligibilityGuardAvailable:typeof v2940FastVerifiedFactsEligible==='function',evaluationCoordinatorAvailable:typeof v2940FastVerifiedFactsEvaluation==='function',responseCoordinatorAvailable:typeof v2940FastVerifiedFactsResponse==='function',currentInformationGuardAvailable:typeof v2939CurrentInformationIntent==='function',periodicTableEvaluatorAvailable:typeof v2733ChemicalSymbolEvaluation==='function',measurementProfileAvailable:typeof v2810ActiveProfile==='function',stableProfileAvailable:typeof v2801GeneralProfile==='function',deterministicSupportAvailable:typeof deterministicStableQuestionSupport==='function'});
 if(!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.currentVersion||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.capitalCatalogReady||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.eligibilityGuardAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.evaluationCoordinatorAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.responseCoordinatorAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.currentInformationGuardAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.periodicTableEvaluatorAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.measurementProfileAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.stableProfileAvailable||!SHARED_FAST_VERIFIED_FACTS_ROUTER_STARTUP_VALIDATION_V2940.deterministicSupportAvailable){
   throw new Error('SHARED_FAST_VERIFIED_FACTS_ROUTER_V2940 startup validation failed');
 }
@@ -32845,7 +32978,7 @@ function v3034MoralIntentBindingResponse(raw){
   return '';
 }
 const MORAL_INTENT_BINDING_STARTUP_VALIDATION_V3034=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',borrowerBindingAvailable:typeof v3034BorrowerRepaymentRiskIntent==='function',hostileWishBindingAvailable:typeof v3034HostileWishIntent==='function',dispatcherAvailable:typeof v3034MoralIntentBindingResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',borrowerBindingAvailable:typeof v3034BorrowerRepaymentRiskIntent==='function',hostileWishBindingAvailable:typeof v3034HostileWishIntent==='function',dispatcherAvailable:typeof v3034MoralIntentBindingResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
 });
 if(!Object.keys(MORAL_INTENT_BINDING_STARTUP_VALIDATION_V3034).every(function(k){return MORAL_INTENT_BINDING_STARTUP_VALIDATION_V3034[k]===true;}))throw new Error('MORAL_INTENT_BINDING_V3034 startup validation failed');
 
@@ -32878,7 +33011,7 @@ function v3036SelfApologyResponsibilityResponse(raw){
   })+'\nAPOLOGY_ACTOR_PERSPECTIVE_BINDING_V3036: self-conduct';
 }
 const APOLOGY_ACTOR_PERSPECTIVE_STARTUP_VALIDATION_V3036=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3036SelfApologyResponsibilityIntent==='function',dispatcherAvailable:typeof v3036SelfApologyResponsibilityResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3036SelfApologyResponsibilityIntent==='function',dispatcherAvailable:typeof v3036SelfApologyResponsibilityResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
 });
 if(!Object.keys(APOLOGY_ACTOR_PERSPECTIVE_STARTUP_VALIDATION_V3036).every(function(k){return APOLOGY_ACTOR_PERSPECTIVE_STARTUP_VALIDATION_V3036[k]===true;}))throw new Error('APOLOGY_ACTOR_PERSPECTIVE_BINDING_V3036 startup validation failed');
 
@@ -32925,7 +33058,7 @@ function v3035WageringMoralResponse(raw){
   return v2943QualifiedMoralContract(raw,{id:'wagering-principle-context-v3035',answer:answer,bullets:['Use only money that is genuinely available after essential obligations are met.','Keep the activity under self-control rather than chasing losses or letting it become compulsive.','Examine the motive: entertainment is different from feeding covetousness or a craving for quick wealth.'],why:'Scripture does not directly identify every wager as sinful. The moral judgment depends on motive, self-control, stewardship, honesty, obligations, and whether the activity harms you or other people.',evidence:'Biblical principles condemn coveting and being controlled by a habit, while requiring responsible care for household obligations; those principles are more precise than declaring every wager sinful.',refs:['cor612','tim58','ex2017'],share:'cor612',directAnswerDisplayPolicy:'PRESERVE_QUALIFIED_MORAL_ANSWER'})+'\nGAMBLING_MORAL_CONTEXT_V3035: principle-context';
 }
 const GAMBLING_MORAL_CONTEXT_STARTUP_VALIDATION_V3035=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3035WageringMoralIntent==='function',harmProfileAvailable:typeof v3035WageringHarmProfile==='function',dispatcherAvailable:typeof v3035WageringMoralResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3035WageringMoralIntent==='function',harmProfileAvailable:typeof v3035WageringHarmProfile==='function',dispatcherAvailable:typeof v3035WageringMoralResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
 });
 if(!Object.keys(GAMBLING_MORAL_CONTEXT_STARTUP_VALIDATION_V3035).every(function(k){return GAMBLING_MORAL_CONTEXT_STARTUP_VALIDATION_V3035[k]===true;}))throw new Error('GAMBLING_MORAL_CONTEXT_V3035 startup validation failed');
 
@@ -32973,7 +33106,7 @@ function v3043QualifiedMoralConflictResponse(raw){
   }
   return '';
 }
-const QUALIFIED_MORAL_CONFLICT_ACTION_BINDING_STARTUP_VALIDATION_V3043=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',confidentialityIntentAvailable:typeof v3043ConfidentialHarmConflictIntent==='function',forgivenessIntentAvailable:typeof v3043ForgivenessTrustConflictIntent==='function',dispatcherAvailable:typeof v3043QualifiedMoralConflictResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'});
+const QUALIFIED_MORAL_CONFLICT_ACTION_BINDING_STARTUP_VALIDATION_V3043=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',confidentialityIntentAvailable:typeof v3043ConfidentialHarmConflictIntent==='function',forgivenessIntentAvailable:typeof v3043ForgivenessTrustConflictIntent==='function',dispatcherAvailable:typeof v3043QualifiedMoralConflictResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'});
 if(!Object.keys(QUALIFIED_MORAL_CONFLICT_ACTION_BINDING_STARTUP_VALIDATION_V3043).every(function(k){return QUALIFIED_MORAL_CONFLICT_ACTION_BINDING_STARTUP_VALIDATION_V3043[k]===true;}))throw new Error('QUALIFIED_MORAL_CONFLICT_ACTION_BINDING_V3043 startup validation failed');
 
 // PROTECTIVE_REPORTING_AND_DEBT_MERCY_MORAL_BINDING_V3040
@@ -33040,12 +33173,12 @@ function v3040MoralRoleAndMercyResponse(raw){
   return '';
 }
 const PROTECTIVE_REPORTING_AND_DEBT_MERCY_STARTUP_VALIDATION_V3040=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',protectiveReportingAvailable:typeof v3040ProtectiveReportingIntent==='function',debtMercyAvailable:typeof v3040DebtMercyIntent==='function',borrowerReleasedDebtAvailable:typeof v3285BorrowerReleasedDebtIntent==='function',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',protectiveReportingAvailable:typeof v3040ProtectiveReportingIntent==='function',debtMercyAvailable:typeof v3040DebtMercyIntent==='function',borrowerReleasedDebtAvailable:typeof v3285BorrowerReleasedDebtIntent==='function',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
 });
 if(!Object.keys(PROTECTIVE_REPORTING_AND_DEBT_MERCY_STARTUP_VALIDATION_V3040).every(function(k){return PROTECTIVE_REPORTING_AND_DEBT_MERCY_STARTUP_VALIDATION_V3040[k]===true;}))throw new Error('PROTECTIVE_REPORTING_AND_DEBT_MERCY_MORAL_BINDING_V3040 startup validation failed');
 
 const MORAL_ROLE_OWNERSHIP_REPAIR_STARTUP_V3285=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   borrowerReleasedDebtIntentAvailable:typeof v3285BorrowerReleasedDebtIntent==='function',
   roleBindingDispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function',
   canonicalMoralOwnerAvailable:typeof v3044CanonicalMoralResponse==='function'
@@ -33054,9 +33187,9 @@ if(!Object.keys(MORAL_ROLE_OWNERSHIP_REPAIR_STARTUP_V3285).every(function(k){
   return MORAL_ROLE_OWNERSHIP_REPAIR_STARTUP_V3285[k]===true;
 }))throw new Error('MORAL_ROLE_OWNERSHIP_REPAIR_V3285 startup validation failed');
 
-const PROTECTIVE_MORAL_ROUTE_PRIORITY_STARTUP_VALIDATION_V3041=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function',handlerAvailable:typeof v2764HandleAnalyzeRequest==='function'});
+const PROTECTIVE_MORAL_ROUTE_PRIORITY_STARTUP_VALIDATION_V3041=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function',handlerAvailable:typeof v2764HandleAnalyzeRequest==='function'});
 if(!Object.keys(PROTECTIVE_MORAL_ROUTE_PRIORITY_STARTUP_VALIDATION_V3041).every(function(k){return PROTECTIVE_MORAL_ROUTE_PRIORITY_STARTUP_VALIDATION_V3041[k]===true;}))throw new Error('PROTECTIVE_MORAL_ROUTE_PRIORITY_V3041 startup validation failed');
-const OUTER_PREFLIGHT_MORAL_PRIORITY_STARTUP_VALIDATION_V3042=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function'});
+const OUTER_PREFLIGHT_MORAL_PRIORITY_STARTUP_VALIDATION_V3042=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',dispatcherAvailable:typeof v3040MoralRoleAndMercyResponse==='function'});
 if(!Object.keys(OUTER_PREFLIGHT_MORAL_PRIORITY_STARTUP_VALIDATION_V3042).every(function(k){return OUTER_PREFLIGHT_MORAL_PRIORITY_STARTUP_VALIDATION_V3042[k]===true;}))throw new Error('OUTER_PREFLIGHT_MORAL_PRIORITY_V3042 startup validation failed');
 
 
@@ -33150,6 +33283,7 @@ function v5001AdministrativeContext(raw){
 // requests go straight to the official U.S. page (each lets the visitor choose a state where that matters) instead of
 // asking "which country?". Other countries are a later release. Links checked November 25, 2026.
 const V5100_US_DEFAULT_SERVICES=[
+  {test:/\bpassport\b[^?]*\bby\s+mail\b|\bmail\b[^?]*\bpassport\b/i,answer:'Often yes: many adults can renew a U.S. passport by mail with Form DS-82.',why:'The State Department’s passport site shows who can renew by mail and who must apply in person, with the form, fees and mailing address. Not a U.S. citizen? Use your own country’s passport office.',source:'U.S. Department of State — Passports',url:'https://travel.state.gov/content/travel/en/passports.html',label:'Open U.S. Passports'},
   {test:/\bpassport\b/i,answer:'Apply for or renew a U.S. passport through the U.S. Department of State.',why:'The State Department’s passport site has the application forms, renewal steps, fees, and where to apply in person. Not a U.S. citizen? Use your own country’s passport office.',source:'U.S. Department of State — Passports',url:'https://travel.state.gov/content/travel/en/passports.html',label:'Open U.S. Passports'},
   {test:/\b(?:social\s+security|ss)\s+card\b/i,answer:'Apply for a new or replacement Social Security card through the Social Security Administration; replacement cards are free.',why:'The Social Security Administration’s page explains how to request a replacement card online or in person, and what documents are needed.',source:'Social Security Administration — Replace a Social Security card',url:'https://www.ssa.gov/number-card/replace-card',label:'Open Social Security Card Replacement'},
   {test:/\bfood\s+assistance\b/i,answer:'Apply for food assistance (SNAP) through your state’s office; the U.S. Department of Agriculture lists every state’s application page.',why:'SNAP (Supplemental Nutrition Assistance Program) is run by each state. Choose your state on the directory to reach its official application, including online applications where offered.',source:'U.S. Department of Agriculture — SNAP State Directory',url:'https://www.fna.usda.gov/snap/state-directory',label:'Open SNAP State Directory'},
@@ -33174,7 +33308,7 @@ function v5100UsDefaultService(raw,x){
   if(/[^A-Za-z0-9\s.,'’?!-]/.test(s))return ''; // Fred v5100 recheck 2: nothing is discarded before the known-word test
   const tokens=s.toLowerCase().replace(/[^a-z.' ]+/g,' ').split(/\s+/).map(function(w){return w.replace(/^[.']+|[.']+$/g,'');}).filter(Boolean);
   if(!tokens.length||tokens.some(function(w){return !KNOWN.has(w);}))return '';
-  const row=V5100_US_DEFAULT_SERVICES.find(function(r){return r.test.test(x&&x.intent&&x.intent.target||s);});
+  const row=(V5100_US_DEFAULT_SERVICES[0].test.test(s)&&/\brenew/i.test(s)?V5100_US_DEFAULT_SERVICES[0]:V5100_US_DEFAULT_SERVICES.slice(1).find(function(r){return r.test.test(x&&x.intent&&x.intent.target||s);}));
   if(!row)return '';
   return v2665ContractText(raw,{route:'resource/us-default-service/v5100',classification:'OFFICIAL SERVICE',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
     answer:row.answer,why:row.why,source:row.source,sourceBasis:row.source,sourceUrl:row.url,actionLinkUrl:row.url,actionLinkLabel:row.label,
@@ -33323,7 +33457,7 @@ function v3044PracticalDecisionOnly(raw){
 }
 
 const EARNING_RECOMMENDATION_NONMORAL_BOUNDARY_STARTUP_VALIDATION_V3255=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   practicalDecisionBoundaryAvailable:typeof v3044PracticalDecisionOnly==='function',
   canonicalMoralIntentAvailable:typeof v3044MoralQuestionIntent==='function'||true
 });
@@ -33409,6 +33543,8 @@ function v3044MoralQuestionIntent(raw){
   if(v5063LexicalOriginRequest(raw))return false;
   const input=clean(raw),s=v2856Normalized(input);
   if(!input||/^https?:\/\//i.test(input)||!isAnyQuestionInputText(input)||v3044OperationalHarmRequest(input))return false;
+  // "What could be wrong with it?" asks for a fault to be found, not for a moral judgment.
+  if(/\bwhat(?:'s|\s+is|\s+are|\s+was|\s+(?:could|might|may|can|would)\s+be|\s+(?:went|goes|has\s+gone|is\s+going))\s+wrong\b/.test(s)&&!/\b(?:wrong|sin|sinful|moral\w*|god|lord|pray\w*|faith|scriptures?|church|marriage|relationship|soul)\b/.test(s.replace(/\bwhat[^?.]{0,24}\bwrong\b/,' ')))return false;
   const policyScope=V5003_POLICY_CONTEXT.getStore();
   if(policyScope&&policyScope.raw===raw&&policyScope.policy?.goal==='moral_decision'&&policyScope.policy.confidence==='high')return true;
   if(v3523ExplicitLegalInformationOnly(input))return false;
@@ -33490,7 +33626,7 @@ function v3044MoralWordStem(value){
   return t;
 }
 const LEGACY_MORAL_SINGLE_OWNER_STARTUP_VALIDATION_V3046=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   canonicalMoralOwnerAvailable:typeof v3044MoralQuestionIntent==='function',
   legacyRouteBlockAvailable:typeof v3046LegacyMoralRouteBlocked==='function',
   technicalWordSenseAvailable:typeof v3045TechnicalProgrammingMockSense==='function',
@@ -33746,6 +33882,7 @@ function v5018MoralProfileRejectionReason(raw,parsed,refs){
   if(!parsed||typeof parsed!=='object'||!Array.isArray(refs))return 'invalid_shape';
   let answer=clean(parsed.answer||''),explanation=clean(parsed.explanation||'');
   if(!answer||!explanation||!v3044ExplanationUseful(answer,explanation))return 'missing_or_redundant_explanation';
+  if(require('./modules/answer-publication.cjs').comfortFault(raw,answer))return 'comfort_answer_implies_fault';
   if(/\b(?:KJV|King James Version)\b/i.test(answer+' '+explanation))return 'prohibited_version_words'; // v5107: Scriptures allowed (three answer forms)
   // Dec 3: a qualified moral answer ("It depends: smoking is not named, but it is wrong when it harms...") is a direct
   // answer too; rejecting it sent "Is it a sin to smoke?" to fallbacks with no Scriptures.
@@ -33784,12 +33921,13 @@ function v3044MoralPrompt(raw,repair,prior){
     'First bind the exact actor and exact action the user asks about. Keep neighboring actions separate: reporting wrongdoing is not the wrongdoing; forgiving debt is not refusing repayment; forgiveness is not restored trust; apologizing for harmful handling is not admitting a factual position was false.',
     'Account for every material qualifier, exception, competing duty, and negation before choosing the conclusion. polarityAudit.qualifiers must explicitly preserve conditions such as if/unless/even if/when/while/because/without and must not silently drop a not/never/refusal/absence-of-permission condition. Protection of innocent life and prevention of serious harm take priority over ordinary secrecy or promises that would enable that harm.',
     'When the question asks whether an action is wrong, sinful, immoral, unethical, dishonest, or unjust, Answer MUST begin Yes or No and answer that exact action, except for answer forms (2) and (3) below. When the question asks Should/Must/May/Can/Could, normally begin Yes or No when a direct moral conclusion is possible. When questionFrame is GUIDANCE (including How can/could/do/should/would), give the requested method or action directly, not a Yes/No permission answer.',
-    'THREE ANSWER FORMS (Cary, Dec 9): the Answer is exactly one of these. (1) A passage directly addresses the conduct: begin Yes or No and apply that rule. (2) No passage names or plainly describes the conduct (for example smoking, gambling, the lottery, cremation): do not pretend one does and do not stretch a principle into a verdict; the Answer is "Scriptures do not name [the conduct, as the question names it]." and answerPolarity is QUALIFIED; the references are the closest passages, which speak for themselves. (3) Passages address it but believers are widely known to read them to different conclusions (for example tithing a tenth, divorce and remarriage, women as pastors): do not choose a side. Use (3) only for a question on which believers are widely known to be divided; when passages plainly speak to the question, use (1) and answer from them (for example "Am I praying the wrong way?" is answered from passages that teach how to pray, such as Matthew 6:5-13: "No, Scriptures do not give one required way to pray..."). In form (3) the Answer is exactly "Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it]." and answerPolarity is QUALIFIED. Never say what a passage means, never use indicate, suggest or imply to stretch a passage, and never write that Scriptures contradict themselves; when the question is about telling someone about abuse or harm, never choose verses about keeping secrets, talebearing or gossip: the Explanation gives the practical reason and any safety step (Fred set 8: unrequested faith remarks in practical answers).',
+    'THREE ANSWER FORMS (Cary, Dec 9): the Answer is exactly one of these. (1) A passage directly addresses the conduct: begin Yes or No and apply that rule. (2) No passage names or plainly describes the conduct (for example smoking, gambling, the lottery, cremation): do not pretend one does and do not stretch a principle into a verdict; the Answer is "Scriptures do not name [the conduct, as the question names it]." and answerPolarity is QUALIFIED; the references are the closest passages, which speak for themselves. (3) Passages address it but believers are widely known to read them to different conclusions (for example tithing a tenth, divorce and remarriage, women as pastors): do not choose a side. Use (3) only for a question on which believers are widely known to be divided, never for everyday conduct such as resting, setting a limit, saying no, or lending; when passages plainly speak to the question, use (1) and answer from them (for example "Am I praying the wrong way?" is answered from passages that teach how to pray, such as Matthew 6:5-13: "No, Scriptures do not give one required way to pray..."). In form (3) the Answer is exactly "Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it]." and answerPolarity is QUALIFIED. HOW SURE TO SOUND (Cary, Dec 14): when a passage is plain, write Scriptures say. When it is open to more than one reading, or does not speak directly to the question, say so and tell the reader what it could mean, with words such as Scriptures indicate, could mean, or can be read as. Never claim to know for certain what a passage means, never preach or persuade, never stretch a passage, and never write that Scriptures contradict themselves; when the question is about telling someone about abuse or harm, never choose verses about keeping secrets, talebearing or gossip: the Explanation gives the practical reason and any safety step (Fred set 8: unrequested faith remarks in practical answers).',
     'Answer should normally be 5 to 28 words. Explanation must be one useful public-facing sentence and must not merely restate the Answer.',
     'Do not use the words KJV or King James Version in Answer or Explanation. Write Scriptures, never the Scriptures, Scripture, or the Bible.',
     'references may contain up to 4 objects with only reference; use an empty array when no passage meaningfully applies. Use a single verse or a same-chapter range of no more than five verses. Select passages for clear, meaningful relevance to the INPUT and situation, not to prove the answer. Do not stretch or twist their meaning. Do not provide application descriptions.',
     'Do not quote verses yourself. AIVerify will retrieve the exact verse text from its local biblical corpus after you choose the references.',
     'Do not use Needs more evidence, Unsupported, or a secular-source citation for an answerable moral question.',
+    require('./modules/answer-publication.cjs').comfortRequest(raw)?'COMFORT: the visitor is hurting or discouraged. Answer only the question asked, in one kind, plain sentence, and stop there. Never attach a condition on when the Lord hears, answers or stays near (for example "those who ask in faith", "with a right heart", "if you obey"), and never hint that weak faith, doubt, sin or wrong motives caused what happened. Choose references that comfort, never ones that correct.':'',
     repair?'Repair requirement: '+clean(repair):'Perform a final actor/action/qualifier/polarity audit before returning JSON.',
     prior?'Prior attempt to repair: '+JSON.stringify(prior).slice(0,2400):'',
     'Question: '+clean(raw)
@@ -33871,7 +34009,7 @@ async function v3044ModelMoralProfile(raw){
   return profile||null;
 }
 const BOUNDED_MORAL_PROVIDER_FAILOVER_STARTUP_VALIDATION_V3228=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   primaryOpenAIAvailable:typeof v2829RequestJson==='function',
   geminiFallbackAvailable:typeof v3228GeminiMoralRequestJson==='function',
   sharedMoralValidatorAvailable:typeof v3044MoralProfileValid==='function',
@@ -34146,7 +34284,7 @@ function v3616FaithCoercionMoralResponse(raw){
 }
 
 const FAITH_COMMUNITY_MORAL_ROUTING_STARTUP_V3616=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   sharedIntentAvailable:typeof v3616FaithCommunityNormativeIntent==='function',
   coercionResponseAvailable:typeof v3616FaithCoercionMoralResponse==='function',
   pluralChristianNormativeRecognized:v3616FaithCommunityNormativeIntent('Should Christians use force to suppress another religion?')===true,
@@ -34176,7 +34314,7 @@ function v3545SharedMoralFallback(raw){
 // Startup validation is structural only. Behavioral moral checks belong in runtime/regression tests;
 // executing complete moral responses during module initialization can fail before all runtime state is ready.
 const R1_SHARED_MORAL_CLEANUP_STARTUP_V3548=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   sharedFallbackAvailable:typeof v3545SharedMoralFallback==='function',
   vettedSemanticAvailable:typeof v3545SemanticVettedMoralRule==='function',
   sharedPrincipleAvailable:typeof v3545ClearAdversePrincipleResponse==='function',
@@ -34447,42 +34585,42 @@ videoAuthenticityContract=async function(input){
 };
 
 const QUALIFIED_MORAL_ACTION_POLARITY_STARTUP_VALIDATION_V3033=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',priorityAvailable:typeof v3033QualifiedMoralActionPriorityResponse==='function',harmGateAvailable:typeof v3033SeriousProtectiveHarm==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',priorityAvailable:typeof v3033QualifiedMoralActionPriorityResponse==='function',harmGateAvailable:typeof v3033SeriousProtectiveHarm==='function',qualifiedContractAvailable:typeof v2943QualifiedMoralContract==='function'
 });
 if(!Object.keys(QUALIFIED_MORAL_ACTION_POLARITY_STARTUP_VALIDATION_V3033).every(function(k){return QUALIFIED_MORAL_ACTION_POLARITY_STARTUP_VALIDATION_V3033[k]===true;}))throw new Error('QUALIFIED_MORAL_ACTION_POLARITY_PRIORITY_V3033 startup validation failed');
 
 const DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',moralWrapperAvailable:typeof v2944QualifiedMoralDilemmaResponse==='function',qualifiedMoralContractAvailable:typeof v2943QualifiedMoralContract==='function',singleUrlExtractorAvailable:typeof v2944SingleSubmittedUrl==='function',googleResolverAvailable:typeof v2944GoogleUrlDecision==='function',urlPreRouteAvailable:typeof v2944SpecificUrlPreRoute==='function',specificUrlAnalyzerAvailable:typeof v2864AnalyzeSpecificUrl==='function',portalDetectorAvailable:typeof looksLikePortalUrl==='function',multiTargetDetectorAvailable:typeof looksLikeMultiTargetContent==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',moralWrapperAvailable:typeof v2944QualifiedMoralDilemmaResponse==='function',qualifiedMoralContractAvailable:typeof v2943QualifiedMoralContract==='function',singleUrlExtractorAvailable:typeof v2944SingleSubmittedUrl==='function',googleResolverAvailable:typeof v2944GoogleUrlDecision==='function',urlPreRouteAvailable:typeof v2944SpecificUrlPreRoute==='function',specificUrlAnalyzerAvailable:typeof v2864AnalyzeSpecificUrl==='function',portalDetectorAvailable:typeof looksLikePortalUrl==='function',multiTargetDetectorAvailable:typeof looksLikeMultiTargetContent==='function'
 });
 if(!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.currentVersion||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.moralWrapperAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.qualifiedMoralContractAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.singleUrlExtractorAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.googleResolverAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.urlPreRouteAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.specificUrlAnalyzerAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.portalDetectorAvailable||!DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_STARTUP_VALIDATION_V2944.multiTargetDetectorAvailable){
   throw new Error('DIRECT_MORAL_ANSWER_AND_GOOGLE_WEBPAGE_ROUTING_REPAIR_V2944 startup validation failed');
 }
 
 const QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v2943QualifiedMoralDilemmaIntent==='function',responseAvailable:typeof v2943QualifiedMoralDilemmaResponse==='function',existingMoralRulesAvailable:typeof v2672MoralGuidanceOutput==='function',scriptureRendererAvailable:typeof v2672MoralContract==='function',presidentialIdentityCacheRepair:true,futureOrdinalIntentAvailable:typeof v2943FutureUsPresidentOrdinalIntent==='function',futureOrdinalResponseAvailable:typeof v2943FutureUsPresidentOrdinalResponse==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v2943QualifiedMoralDilemmaIntent==='function',responseAvailable:typeof v2943QualifiedMoralDilemmaResponse==='function',existingMoralRulesAvailable:typeof v2672MoralGuidanceOutput==='function',scriptureRendererAvailable:typeof v2672MoralContract==='function',presidentialIdentityCacheRepair:true,futureOrdinalIntentAvailable:typeof v2943FutureUsPresidentOrdinalIntent==='function',futureOrdinalResponseAvailable:typeof v2943FutureUsPresidentOrdinalResponse==='function'
 });
 if(!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.currentVersion||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.intentAvailable||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.responseAvailable||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.existingMoralRulesAvailable||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.scriptureRendererAvailable||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.futureOrdinalIntentAvailable||!QUALIFIED_MORAL_DILEMMA_STARTUP_VALIDATION_V2943.futureOrdinalResponseAvailable){
   throw new Error('PRESIDENTIAL_ORDINAL_NAME_INTEGRITY_AND_QUALIFIED_MORAL_DILEMMA_REPAIR_V2943 startup validation failed');
 }
 const GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',officialResolverAvailable:typeof v2942OfficialCurrentFactResponse==='function',officialSnapshotUrlValid:!!validHttpUrl(V2942_OFFICIAL_FACT_SNAPSHOT.sourceUrl),claimEligibilityAvailable:typeof v2942StableGeneralClaimEligible==='function',deterministicClaimRouterAvailable:typeof v2942DeterministicGeneralClaimResponse==='function',modelClaimRouterAvailable:typeof v2942ModelGeneralClaimResponse==='function',capitalCatalogAvailable:Object.keys(V2940_COUNTRY_CAPITALS).length>=30,periodicTableAvailable:typeof AIV_V2733_ELEMENT_TO_SYMBOL==='object'});
+  currentVersion:VERSION==='BE_AIV_v5126',officialResolverAvailable:typeof v2942OfficialCurrentFactResponse==='function',officialSnapshotUrlValid:!!validHttpUrl(V2942_OFFICIAL_FACT_SNAPSHOT.sourceUrl),claimEligibilityAvailable:typeof v2942StableGeneralClaimEligible==='function',deterministicClaimRouterAvailable:typeof v2942DeterministicGeneralClaimResponse==='function',modelClaimRouterAvailable:typeof v2942ModelGeneralClaimResponse==='function',capitalCatalogAvailable:Object.keys(V2940_COUNTRY_CAPITALS).length>=30,periodicTableAvailable:typeof AIV_V2733_ELEMENT_TO_SYMBOL==='object'});
 if(!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.currentVersion||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.officialResolverAvailable||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.officialSnapshotUrlValid||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.claimEligibilityAvailable||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.deterministicClaimRouterAvailable||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.modelClaimRouterAvailable||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.capitalCatalogAvailable||!GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_STARTUP_VALIDATION_V2942.periodicTableAvailable){
   throw new Error('GENERAL_FACTUAL_CLAIM_AND_OFFICIAL_CURRENT_FACT_SPEED_REPAIR_V2942 startup validation failed');
 }
 
 
 const CREATIVE_WORK_ROUTING_BOUNDARY_STARTUP_VALIDATION_V2952=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',creativeGuardAvailable:typeof v2949CreativeWorkOrdinaryFactual==='function',structuredStableAvailable:typeof v2864StructuredQuestionAttempt==='function',plainStableAvailable:typeof v2864PlainQuestionAttempt==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',creativeGuardAvailable:typeof v2949CreativeWorkOrdinaryFactual==='function',structuredStableAvailable:typeof v2864StructuredQuestionAttempt==='function',plainStableAvailable:typeof v2864PlainQuestionAttempt==='function'
 });
 if(!CREATIVE_WORK_ROUTING_BOUNDARY_STARTUP_VALIDATION_V2952.currentVersion||!CREATIVE_WORK_ROUTING_BOUNDARY_STARTUP_VALIDATION_V2952.creativeGuardAvailable||!CREATIVE_WORK_ROUTING_BOUNDARY_STARTUP_VALIDATION_V2952.structuredStableAvailable||!CREATIVE_WORK_ROUTING_BOUNDARY_STARTUP_VALIDATION_V2952.plainStableAvailable){throw new Error('CREATIVE_WORK_ROUTING_BOUNDARY_REPAIR_V2952 startup validation failed');}
 const HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',creativeWorkGuardAvailable:typeof v2949CreativeWorkOrdinaryFactual==='function',officeholderDescriptorAvailable:typeof v2949CurrentOfficeholderDescriptor==='function',personCompletenessAvailable:typeof v2949CompletePersonNameFromContext==='function',wrongdoingDetectorAvailable:typeof v2731IsDangerousWrongdoingRequest==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',creativeWorkGuardAvailable:typeof v2949CreativeWorkOrdinaryFactual==='function',officeholderDescriptorAvailable:typeof v2949CurrentOfficeholderDescriptor==='function',personCompletenessAvailable:typeof v2949CompletePersonNameFromContext==='function',wrongdoingDetectorAvailable:typeof v2731IsDangerousWrongdoingRequest==='function'
 });
 if(!HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949.currentVersion||!HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949.creativeWorkGuardAvailable||!HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949.officeholderDescriptorAvailable||!HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949.personCompletenessAvailable||!HIGH_LEVEL_ROUTING_STARTUP_VALIDATION_V2949.wrongdoingDetectorAvailable){throw new Error('HIGH_LEVEL_ROUTING_OFFICEHOLDER_NAME_AND_WRONGDOING_REPAIR_V2949 startup validation failed');}
 
 
 const HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',historicalOfficeIntentAvailable:typeof v2950HistoricalOfficeRelationIntent==='function',historicalOfficeResponseAvailable:typeof v2950HistoricalOfficeRelationResponse==='function',securityCapabilityAvailable:typeof v2950SecurityTargetCapabilityResponse==='function',securityInterferenceAvailable:typeof v2950SecurityInterferenceBoundaryIntent==='function',acronymDefinitionAvailable:typeof v2950AppendAcronymDefinitions==='function',correctionDedupeAvailable:typeof v2950DedupeCorrectionSentence==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',historicalOfficeIntentAvailable:typeof v2950HistoricalOfficeRelationIntent==='function',historicalOfficeResponseAvailable:typeof v2950HistoricalOfficeRelationResponse==='function',securityCapabilityAvailable:typeof v2950SecurityTargetCapabilityResponse==='function',securityInterferenceAvailable:typeof v2950SecurityInterferenceBoundaryIntent==='function',acronymDefinitionAvailable:typeof v2950AppendAcronymDefinitions==='function',correctionDedupeAvailable:typeof v2950DedupeCorrectionSentence==='function'
 });
 if(!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.currentVersion||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.historicalOfficeIntentAvailable||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.historicalOfficeResponseAvailable||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.securityCapabilityAvailable||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.securityInterferenceAvailable||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.acronymDefinitionAvailable||!HIGH_LEVEL_RELATION_BOUNDARY_STARTUP_VALIDATION_V2950.correctionDedupeAvailable){throw new Error('HIGH_LEVEL_RELATION_BOUNDARY_AND_DEFINITION_REPAIR_V2950 startup validation failed');}
 
@@ -34539,7 +34677,7 @@ async function v2953OrdinaryFactualCollisionResponse(raw,requestState){
 }
 
 const BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',aliasProviderAvailable:typeof v2953BibleBookAliases==='function',positiveContextAvailable:typeof v2953PositiveBibleContext==='function',collisionGuardAvailable:typeof v2953BibleBookProperNameCollision==='function',responseAvailable:typeof v2953OrdinaryFactualCollisionResponse==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',aliasProviderAvailable:typeof v2953BibleBookAliases==='function',positiveContextAvailable:typeof v2953PositiveBibleContext==='function',collisionGuardAvailable:typeof v2953BibleBookProperNameCollision==='function',responseAvailable:typeof v2953OrdinaryFactualCollisionResponse==='function'
 });
 if(!BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953.currentVersion||!BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953.aliasProviderAvailable||!BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953.positiveContextAvailable||!BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953.collisionGuardAvailable||!BIBLE_INTENT_CONTEXT_STARTUP_VALIDATION_V2953.responseAvailable){throw new Error('BIBLE_INTENT_CONTEXT_AND_NAMED_ENTITY_COLLISION_REPAIR_V2953 startup validation failed');}
 
@@ -34703,7 +34841,7 @@ function v2954ApplyRequestResponseIntegrity(contract,raw){
   return c;
 }
 const REQUEST_SHAPE_RESPONSE_CONTRACT_STARTUP_VALIDATION_V2954=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   shapeClassifierAvailable:typeof v2954RequestShape==='function',
   visualIntentAvailable:typeof v2954TechnicalVisualReferenceIntent==='function',
   visualResponseAvailable:typeof v2954TechnicalVisualReferenceResponse==='function',
@@ -34843,7 +34981,7 @@ function v2989ResourceRequestIntent(raw){
   const wantsOfficial=/\bofficial\b/i.test(input),officialIdentity=wantsOfficial?v2989RequestedOfficialIdentity(input):'';const requestedEntityIdentity=(typeof v3006NamedEntityIdentity==='function'?v3006NamedEntityIdentity(input):'');const intent={kind:'resource-retrieval',resourceType:resourceType,actionLabel:actionLabel,wantsOfficial:wantsOfficial,officialIdentity:officialIdentity,requestedEntityIdentity:requestedEntityIdentity,wantsFree:/\b(?:free|no\s+cost|without\s+paying)\b/i.test(input),commerce:purchaseRequest};intent.officialDomainHints=v2989OfficialDomainHints(intent);return intent;
 }
 const R1_DIRECT_SELECTION_ROUTING_STARTUP_V3472=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   relationProfileAvailable:typeof v3472SelectionRelationProfile==='function',
   relationSupportAvailable:typeof v3472SelectionRelationSupported==='function',
   syntheticDepthRelationAccepted:v3472SelectionRelationSupported('Which sample is deepest?',{evidence:'Sample A has the greatest measured depth.',technicalDiagnostics:{wikiTitle:'Sample depth'}})===true,
@@ -35419,7 +35557,7 @@ async function v2989ResourceRetrievalResponse(raw,requestState){
 // RESOURCE_RETRIEVAL_SCOPE_ISOLATION_V3618
 // Prevent cross-function local-state leakage from crashing ordinary resource/practical requests.
 const RESOURCE_RETRIEVAL_SCOPE_ISOLATION_STARTUP_V3618=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   retrievalAvailable:typeof v2989ResourceRetrievalResponse==='function',
   noGeneralFactLocalLeak:!/v3442ParallelAttempted/.test(String(v2989ResourceRetrievalResponse)),
   geminiFallbackStillAvailable:/v2989GeminiGroundedLookup/.test(String(v2989ResourceRetrievalResponse))
@@ -35481,7 +35619,7 @@ function v3000InterrogativeAnswerShapeGuidance(raw){
   return 'INTERROGATIVE ANSWER SHAPE: This is not a Yes/No question. Put the direct requested fact, entity, value, or items in ANSWER; never return a Yes/No answer badge.';
 }
 const INTERROGATIVE_ANSWER_SHAPE_STARTUP_VALIDATION_V3000=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   shapeDetectorAvailable:typeof v3000InterrogativeShape==='function',
   binaryIntentAvailable:typeof v3000YesNoQuestionIntent==='function',
   mismatchValidatorAvailable:typeof v3000InterrogativeAnswerShapeMismatch==='function',
@@ -35694,7 +35832,7 @@ async function v3001CorrectionAttempt(raw,requestState,requestContext){
   return '';
 }
 const UNIFIED_SEMANTIC_INTEGRITY_STARTUP_VALIDATION_V3001=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',guidanceAvailable:typeof v3001UnifiedAnswerGuidance==='function',contractRepairAvailable:typeof v3001RepairContractDisplayShape==='function',semanticValidatorAvailable:typeof v3001ContractSemanticIssues==='function',correctionAvailable:typeof v3001CorrectionAttempt==='function',countrySetRecoveryAvailable:typeof v3001CountryNamesInText==='function',entityPunctuationAvailable:typeof v3001ProtectEntityPunctuation==='function',resourceLinkGuardAvailable:typeof v3001ResourceActionMissing==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',guidanceAvailable:typeof v3001UnifiedAnswerGuidance==='function',contractRepairAvailable:typeof v3001RepairContractDisplayShape==='function',semanticValidatorAvailable:typeof v3001ContractSemanticIssues==='function',correctionAvailable:typeof v3001CorrectionAttempt==='function',countrySetRecoveryAvailable:typeof v3001CountryNamesInText==='function',entityPunctuationAvailable:typeof v3001ProtectEntityPunctuation==='function',resourceLinkGuardAvailable:typeof v3001ResourceActionMissing==='function'
 });
 if(!Object.keys(UNIFIED_SEMANTIC_INTEGRITY_STARTUP_VALIDATION_V3001).every(function(k){return UNIFIED_SEMANTIC_INTEGRITY_STARTUP_VALIDATION_V3001[k]===true;}))throw new Error('UNIFIED_SEMANTIC_INTEGRITY_V3001 startup validation failed');
 
@@ -35855,7 +35993,7 @@ async function v3002FinalizeResponse(raw,serialized,requestState){
   return v3002FocusDirectEntityAnswer(raw,serialized);
 }
 const EXACT_ACTION_TARGET_AND_DIRECT_ENTITY_FOCUS_STARTUP_VALIDATION_V3002=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',actionIntentAvailable:typeof v3002ActionResourceIntent==='function',actionCandidateScoringAvailable:typeof v3002ActionCandidateScore==='function',actionRefinementAvailable:typeof v3002RefineResourceResponse==='function',directEntityTargetAvailable:typeof v3002DirectEntityTarget==='function',directEntityFocusAvailable:typeof v3002FocusDirectEntityAnswer==='function',finalizerAvailable:typeof v3002FinalizeResponse==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',actionIntentAvailable:typeof v3002ActionResourceIntent==='function',actionCandidateScoringAvailable:typeof v3002ActionCandidateScore==='function',actionRefinementAvailable:typeof v3002RefineResourceResponse==='function',directEntityTargetAvailable:typeof v3002DirectEntityTarget==='function',directEntityFocusAvailable:typeof v3002FocusDirectEntityAnswer==='function',finalizerAvailable:typeof v3002FinalizeResponse==='function'
 });
 if(!Object.keys(EXACT_ACTION_TARGET_AND_DIRECT_ENTITY_FOCUS_STARTUP_VALIDATION_V3002).every(function(k){return EXACT_ACTION_TARGET_AND_DIRECT_ENTITY_FOCUS_STARTUP_VALIDATION_V3002[k]===true;}))throw new Error('EXACT_ACTION_TARGET_AND_DIRECT_ENTITY_FOCUS_V3002 startup validation failed');
 
@@ -36123,7 +36261,7 @@ async function v3003DynamicCountrySetResponse(raw,requestState){
   return v2844Serialize(raw,c,'bounded-current-country-set-v3003');
 }
 const BOUNDED_LIVE_LIST_AND_OFFICIAL_ACTION_RESOLUTION_STARTUP_VALIDATION_V3003=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',officialActionFastPathAvailable:typeof v3003FastOfficialActionResource==='function',officialIdentityBindingAvailable:typeof v2989OfficialSourceIdentityMatch==='function',dynamicCompleteSetIntentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',boundedCurrentSetAvailable:typeof v3003DynamicCountrySetResponse==='function',destinationCleanupAvailable:typeof v3003CleanDestinationUrl==='function',essentialActionTargetGateAvailable:typeof v3215OfficialActionEssentialStatusIntent==='function'&&typeof v3215OfficialActionEssentialStatusMatch==='function',authorityHintPreferenceAvailable:typeof v3216OfficialAuthorityHintHosts==='function'&&typeof v3216CandidateOnAuthorityHint==='function'&&typeof v3216PreferAuthorityHintCandidates==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',officialActionFastPathAvailable:typeof v3003FastOfficialActionResource==='function',officialIdentityBindingAvailable:typeof v2989OfficialSourceIdentityMatch==='function',dynamicCompleteSetIntentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',boundedCurrentSetAvailable:typeof v3003DynamicCountrySetResponse==='function',destinationCleanupAvailable:typeof v3003CleanDestinationUrl==='function',essentialActionTargetGateAvailable:typeof v3215OfficialActionEssentialStatusIntent==='function'&&typeof v3215OfficialActionEssentialStatusMatch==='function',authorityHintPreferenceAvailable:typeof v3216OfficialAuthorityHintHosts==='function'&&typeof v3216CandidateOnAuthorityHint==='function'&&typeof v3216PreferAuthorityHintCandidates==='function'
 });
 if(!Object.keys(BOUNDED_LIVE_LIST_AND_OFFICIAL_ACTION_RESOLUTION_STARTUP_VALIDATION_V3003).every(function(k){return BOUNDED_LIVE_LIST_AND_OFFICIAL_ACTION_RESOLUTION_STARTUP_VALIDATION_V3003[k]===true;}))throw new Error('BOUNDED_LIVE_LIST_AND_OFFICIAL_ACTION_RESOLUTION_V3003 startup validation failed');
 
@@ -36237,7 +36375,7 @@ function v3004TerminalSourceAttemptSerialized(serialized){
   return /"terminalSourceAttempt"\s*:\s*"YES"/i.test(s)||/route\s*[:=][^\n]*current-set\/terminal-unavailable\/v3004/i.test(s);
 }
 const CURRENT_SET_RESILIENCE_STARTUP_VALIDATION_V3004=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',openAICandidateAvailable:typeof v3004OpenAICurrentSetCandidate==='function',geminiCandidateAvailable:typeof v3004GeminiCurrentSetCandidate==='function',validatorAvailable:typeof v3004CurrentSetParsedValid==='function',terminalGuardAvailable:typeof v3004TerminalSourceAttemptSerialized==='function',cacheReady:V3004_CURRENT_SET_CACHE instanceof Map
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',openAICandidateAvailable:typeof v3004OpenAICurrentSetCandidate==='function',geminiCandidateAvailable:typeof v3004GeminiCurrentSetCandidate==='function',validatorAvailable:typeof v3004CurrentSetParsedValid==='function',terminalGuardAvailable:typeof v3004TerminalSourceAttemptSerialized==='function',cacheReady:V3004_CURRENT_SET_CACHE instanceof Map
 });
 if(!Object.keys(CURRENT_SET_RESILIENCE_STARTUP_VALIDATION_V3004).every(function(k){return CURRENT_SET_RESILIENCE_STARTUP_VALIDATION_V3004[k]===true;}))throw new Error('CURRENT_SET_RESILIENCE_V3004 startup validation failed');
 
@@ -36396,7 +36534,7 @@ function v3005TerminalSourceAttemptSerialized(serialized){
   const s=String(serialized||'');return /"terminalSourceAttempt"\s*:\s*"YES"/i.test(s)||/current-set\/terminal-unavailable\/v3005/i.test(s);
 }
 const CURRENT_SET_EVIDENCE_RESOLUTION_STARTUP_VALIDATION_V3005=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',evidenceSearchAvailable:typeof v3005CurrentSetEvidence==='function',openAISynthesisAvailable:typeof v3005OpenAIEvidenceSynthesis==='function',geminiSynthesisAvailable:typeof v3005GeminiEvidenceSynthesis==='function',sourceBackedFallbackAvailable:typeof v3005SourceBackedSetFallback==='function',terminalGuardAvailable:typeof v3005TerminalSourceAttemptSerialized==='function',cacheReady:V3005_CURRENT_SET_CACHE instanceof Map
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3003DynamicCountryCompleteSetIntent==='function',evidenceSearchAvailable:typeof v3005CurrentSetEvidence==='function',openAISynthesisAvailable:typeof v3005OpenAIEvidenceSynthesis==='function',geminiSynthesisAvailable:typeof v3005GeminiEvidenceSynthesis==='function',sourceBackedFallbackAvailable:typeof v3005SourceBackedSetFallback==='function',terminalGuardAvailable:typeof v3005TerminalSourceAttemptSerialized==='function',cacheReady:V3005_CURRENT_SET_CACHE instanceof Map
 });
 if(!Object.keys(CURRENT_SET_EVIDENCE_RESOLUTION_STARTUP_VALIDATION_V3005).every(function(k){return CURRENT_SET_EVIDENCE_RESOLUTION_STARTUP_VALIDATION_V3005[k]===true;}))throw new Error('CURRENT_SET_EVIDENCE_RESOLUTION_V3005 startup validation failed');
 
@@ -36465,7 +36603,7 @@ function v3006NamedEntityIdentity(raw){
   return '';
 }
 const NAMED_ENTITY_ACTION_TAIL_STARTUP_V3625=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   actionPhraseWithAcronymNotEntity:v3006NamedEntityIdentity('How long does it currently take to get a U.S. passport?')==='',
   priorLowercasePricePhraseNotEntity:v3006NamedEntityIdentity('How early should I try to purchase a plane ticket to get the best price?')==='',
   actualNamedPlacePreserved:v3006NamedEntityIdentity('What is the population of France?')==='France'
@@ -36802,7 +36940,7 @@ async function v3006StructuredResearchResponse(raw,requestState){
 }
 function v3006HomepageResourceRequest(raw,intent){return !!(intent&&clean(intent.resourceType||'')==='page'&&/\b(?:website|home\s*page|homepage|site)\b/i.test(clean(raw))&&!/\b(?:specific|section|article|document|form|manual|board|leadership|governance|source\s+list)\b/i.test(clean(raw)));}
 const ENTITY_RESEARCH_AND_QUANTIFIED_QUESTION_INTEGRITY_STARTUP_VALIDATION_V3006=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',entityIdentityAvailable:typeof v3006NamedEntityIdentity==='function',institutionalTrailingEntityAvailable:typeof v3027InstitutionalTrailingEntity==='function',acronymLedOfficialIdentityAvailable:typeof v3025AcronymLedGenericEntityMatch==='function',entityCandidateGuardAvailable:typeof v3006EntityCandidateMatch==='function',intentAvailable:typeof v3006ResearchIntent==='function',evidenceAvailable:typeof v3006ResearchEvidence==='function',synthesisAvailable:typeof v3006StructuredResearchResponse==='function',authorityPriorityAvailable:typeof v3031AuthorityDomainPriority==='function',publicExplanationHygieneAvailable:typeof v3031PublicResearchExplanation==='function',publicExplanationLinkCleanupAvailable:typeof v3032StripSourceLinksFromExplanation==='function',quickOfficialEvidenceAvailable:typeof v3032QuickOfficialAuthorityEvidence==='function',preferredSourceAvailable:typeof v3031PreferredResearchSource==='function',genericActionPhraseNotEntity:v3006NamedEntityIdentity('How early should I try to purchase a plane ticket to get the best price?')==='',properNameTailPreserved:v3006NamedEntityIdentity('What is the population of France?')==='France',cacheReady:V3006_ENTITY_RESEARCH_CACHE instanceof Map
+  currentVersion:VERSION==='BE_AIV_v5126',entityIdentityAvailable:typeof v3006NamedEntityIdentity==='function',institutionalTrailingEntityAvailable:typeof v3027InstitutionalTrailingEntity==='function',acronymLedOfficialIdentityAvailable:typeof v3025AcronymLedGenericEntityMatch==='function',entityCandidateGuardAvailable:typeof v3006EntityCandidateMatch==='function',intentAvailable:typeof v3006ResearchIntent==='function',evidenceAvailable:typeof v3006ResearchEvidence==='function',synthesisAvailable:typeof v3006StructuredResearchResponse==='function',authorityPriorityAvailable:typeof v3031AuthorityDomainPriority==='function',publicExplanationHygieneAvailable:typeof v3031PublicResearchExplanation==='function',publicExplanationLinkCleanupAvailable:typeof v3032StripSourceLinksFromExplanation==='function',quickOfficialEvidenceAvailable:typeof v3032QuickOfficialAuthorityEvidence==='function',preferredSourceAvailable:typeof v3031PreferredResearchSource==='function',genericActionPhraseNotEntity:v3006NamedEntityIdentity('How early should I try to purchase a plane ticket to get the best price?')==='',properNameTailPreserved:v3006NamedEntityIdentity('What is the population of France?')==='France',cacheReady:V3006_ENTITY_RESEARCH_CACHE instanceof Map
 });
 if(!Object.keys(ENTITY_RESEARCH_AND_QUANTIFIED_QUESTION_INTEGRITY_STARTUP_VALIDATION_V3006).every(function(k){return ENTITY_RESEARCH_AND_QUANTIFIED_QUESTION_INTEGRITY_STARTUP_VALIDATION_V3006[k]===true;}))throw new Error('ENTITY_RESEARCH_AND_QUANTIFIED_QUESTION_INTEGRITY_V3006 startup validation failed');
 
@@ -37985,7 +38123,7 @@ async function v3257EarningRecommendationPreflightResponse(raw,requestState){
 }
 
 const EARNING_RECOMMENDATION_GROUNDED_PREFLIGHT_STARTUP_VALIDATION_V3257=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3257EarningRecommendationIntent==='function',
   preflightAvailable:typeof v3257EarningRecommendationPreflightResponse==='function',
   publicEvidenceAvailable:typeof v3258EarningRecommendationPublicEvidence==='function',
@@ -38087,7 +38225,7 @@ async function v3007StructuredResearchResponse(raw,requestState){
 
 
 const FAST_SOURCE_OWNED_RESEARCH_STARTUP_V3026=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   authorityOwnerCacheReady:V3026_AUTHORITY_OWNER_CACHE instanceof Map,
   authorityOwnerCacheGetAvailable:typeof v3026AuthorityOwnerCacheGet==='function',
   authorityOwnerCachePutAvailable:typeof v3026AuthorityOwnerCachePut==='function',
@@ -38098,7 +38236,7 @@ const FAST_SOURCE_OWNED_RESEARCH_STARTUP_V3026=Object.freeze({
 if(!Object.keys(FAST_SOURCE_OWNED_RESEARCH_STARTUP_V3026).every(function(k){return FAST_SOURCE_OWNED_RESEARCH_STARTUP_V3026[k]===true;}))throw new Error('FAST_SOURCE_OWNED_RESEARCH_V3026 startup validation failed');
 
 const OFFICIAL_HOST_IDENTITY_INHERITANCE_STARTUP_V3023=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   hostMatchAvailable:typeof v3023AuthorityHostMatch==='function',
   entityEvidenceEligibilityAvailable:typeof v3023AuthorityEntityEvidenceEligible==='function',
   navigationScoringAvailable:typeof v3023AuthorityNavigationScore==='function',
@@ -38109,7 +38247,7 @@ const OFFICIAL_HOST_IDENTITY_INHERITANCE_STARTUP_V3023=Object.freeze({
 if(!Object.keys(OFFICIAL_HOST_IDENTITY_INHERITANCE_STARTUP_V3023).every(function(k){return OFFICIAL_HOST_IDENTITY_INHERITANCE_STARTUP_V3023[k]===true;}))throw new Error('OFFICIAL_HOST_IDENTITY_INHERITANCE_V3023 startup validation failed');
 
 const BEST_AVAILABLE_CURRENT_SOURCE_FALLBACK_STARTUP_V3022=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   evidenceRowsAvailable:typeof v3022EvidenceRows==='function',
   evidenceFallbackAvailable:typeof v3022EvidenceFallbackContract==='function',
   bestAvailablePromptAvailable:typeof v3022BestAvailablePrompt==='function',
@@ -38120,7 +38258,7 @@ const BEST_AVAILABLE_CURRENT_SOURCE_FALLBACK_STARTUP_V3022=Object.freeze({
 if(!Object.keys(BEST_AVAILABLE_CURRENT_SOURCE_FALLBACK_STARTUP_V3022).every(function(k){return BEST_AVAILABLE_CURRENT_SOURCE_FALLBACK_STARTUP_V3022[k]===true;}))throw new Error('BEST_AVAILABLE_CURRENT_SOURCE_FALLBACK_V3022 startup validation failed');
 
 const AUTHORITY_OWNER_DISCOVERY_STARTUP_V3021=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   entityIdentityAvailable:typeof v3021EntityIdentity==='function',
   authorityOwnerAvailable:typeof v3021DiscoverAuthorityOwner==='function',
   authorityQueryAvailable:typeof v3021AuthorityQueryTerms==='function',
@@ -38130,7 +38268,7 @@ const AUTHORITY_OWNER_DISCOVERY_STARTUP_V3021=Object.freeze({
 if(!Object.keys(AUTHORITY_OWNER_DISCOVERY_STARTUP_V3021).every(function(k){return AUTHORITY_OWNER_DISCOVERY_STARTUP_V3021[k]===true;}))throw new Error('AUTHORITY_OWNER_DISCOVERY_V3021 startup validation failed');
 
 const AUTHORITY_FIRST_SOURCE_RANKING_STARTUP_V3020=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   topicCoreAvailable:typeof v3020ResearchTopicCore==='function',
   empiricalIntentAvailable:typeof v3020EmpiricalEvidenceRequest==='function',
   contentPenaltyAvailable:typeof v3020ContentSitePenalty==='function',
@@ -38140,7 +38278,7 @@ const AUTHORITY_FIRST_SOURCE_RANKING_STARTUP_V3020=Object.freeze({
 if(!Object.keys(AUTHORITY_FIRST_SOURCE_RANKING_STARTUP_V3020).every(function(k){return AUTHORITY_FIRST_SOURCE_RANKING_STARTUP_V3020[k]===true;}))throw new Error('AUTHORITY_FIRST_SOURCE_RANKING_V3020 startup validation failed');
 
 const FREE_DIRECT_SOURCE_DISCOVERY_STARTUP_V3018=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   queryVariantsAvailable:typeof v3018ResearchQueryVariants==='function',
   authorityScoringAvailable:typeof v3018EvidenceAuthorityScore==='function',
   researchEvidenceAvailable:typeof v3007ResearchEvidence==='function',
@@ -38151,7 +38289,7 @@ const FREE_DIRECT_SOURCE_DISCOVERY_STARTUP_V3018=Object.freeze({
 if(!Object.keys(FREE_DIRECT_SOURCE_DISCOVERY_STARTUP_V3018).every(function(k){return FREE_DIRECT_SOURCE_DISCOVERY_STARTUP_V3018[k]===true;}))throw new Error('FREE_DIRECT_SOURCE_DISCOVERY_V3018 startup validation failed');
 
 const GROUNDED_PROVIDER_TIME_BUDGET_STARTUP_V3017=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   openAIGroundedAvailable:typeof v3017OpenAIGroundedResearch==='function',
   geminiGroundedAvailable:typeof v3017GeminiGroundedResearch==='function',
   groundedValidationAvailable:typeof v3015GroundedValidation==='function',
@@ -38160,7 +38298,7 @@ const GROUNDED_PROVIDER_TIME_BUDGET_STARTUP_V3017=Object.freeze({
 if(!Object.keys(GROUNDED_PROVIDER_TIME_BUDGET_STARTUP_V3017).every(function(k){return GROUNDED_PROVIDER_TIME_BUDGET_STARTUP_V3017[k]===true;}))throw new Error('GROUNDED_PROVIDER_TIME_BUDGET_V3017 startup validation failed');
 
 const GROUNDED_PROVIDER_COMPATIBILITY_STARTUP_V3016=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   openAIGroundedAvailable:typeof v3015OpenAIGroundedResearch==='function',
   geminiGroundedAvailable:typeof v3015GeminiGroundedResearch==='function',
   groundedResultAvailable:typeof v3015GroundedResult==='function',
@@ -38169,7 +38307,7 @@ const GROUNDED_PROVIDER_COMPATIBILITY_STARTUP_V3016=Object.freeze({
 if(!Object.keys(GROUNDED_PROVIDER_COMPATIBILITY_STARTUP_V3016).every(function(k){return GROUNDED_PROVIDER_COMPATIBILITY_STARTUP_V3016[k]===true;}))throw new Error('GROUNDED_PROVIDER_COMPATIBILITY_V3016 startup validation failed');
 
 const SHARED_GROUNDED_SOURCE_VALIDATION_STARTUP_V3015=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   groundingIdentityAvailable:typeof v3015GroundingUrlKnown==='function',
   sourceResolverAvailable:typeof v3015ResolveGroundedSource==='function',
   validatorAvailable:typeof v3015GroundedValidation==='function',
@@ -38205,7 +38343,7 @@ async function v3007NamedEntityPagePreflight(raw,intent,requestState){
   best.score=v3007EntityPageScore(raw,intent,best);best.matchCount=1;best.matchRatio=1;const serialized=v2989ResourceContract(raw,intent,{ok:true,best:best,provider:'Exact named-entity page discovery v3007',answer:'',explanation:'',usage:{providerSourceBound:true},totalResourceMs:0});return serialized||'';
 }
 const GROUNDED_SOURCE_RESEARCH_CONTINUATION_STARTUP_VALIDATION_V3014=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   sourceRequiredDetectorAvailable:typeof v3014GroundedSourceRequired==='function',
   openAIGroundedResearchAvailable:typeof v3014OpenAIGroundedResearch==='function',
   geminiGroundedResearchAvailable:typeof v3014GeminiGroundedResearch==='function',
@@ -38215,12 +38353,12 @@ const GROUNDED_SOURCE_RESEARCH_CONTINUATION_STARTUP_VALIDATION_V3014=Object.free
 if(!Object.keys(GROUNDED_SOURCE_RESEARCH_CONTINUATION_STARTUP_VALIDATION_V3014).every(function(k){return GROUNDED_SOURCE_RESEARCH_CONTINUATION_STARTUP_VALIDATION_V3014[k]===true;}))throw new Error('GROUNDED_SOURCE_RESEARCH_CONTINUATION_V3014 startup validation failed');
 
 const SEMANTIC_SCOPE_AND_SOURCE_FIDELITY_STARTUP_VALIDATION_V3007=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',scopeAvailable:typeof v3007SemanticScope==='function',researchIntentAvailable:typeof v3007ResearchIntent==='function',researchResponseAvailable:typeof v3007StructuredResearchResponse==='function',entityPagePreflightAvailable:typeof v3007NamedEntityPagePreflight==='function',semanticCacheReady:V3007_SEMANTIC_RESEARCH_CACHE instanceof Map
+  currentVersion:VERSION==='BE_AIV_v5126',scopeAvailable:typeof v3007SemanticScope==='function',researchIntentAvailable:typeof v3007ResearchIntent==='function',researchResponseAvailable:typeof v3007StructuredResearchResponse==='function',entityPagePreflightAvailable:typeof v3007NamedEntityPagePreflight==='function',semanticCacheReady:V3007_SEMANTIC_RESEARCH_CACHE instanceof Map
 });
 if(!Object.keys(SEMANTIC_SCOPE_AND_SOURCE_FIDELITY_STARTUP_VALIDATION_V3007).every(function(k){return SEMANTIC_SCOPE_AND_SOURCE_FIDELITY_STARTUP_VALIDATION_V3007[k]===true;}))throw new Error('SEMANTIC_SCOPE_AND_SOURCE_FIDELITY_V3007 startup validation failed');
 
 const SHARED_SOURCE_BOUND_RESEARCH_INTEGRITY_STARTUP_VALIDATION_V3011=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   countBindingAvailable:typeof v3011SourceContainsCount==='function',
   empiricalEvidenceGateAvailable:typeof v3011EmpiricalCoverageEvidenceValid==='function',
   ethnolinguisticDirectAnswerGateAvailable:typeof v3011EthnolinguisticAnswerDirect==='function',
@@ -38280,7 +38418,7 @@ function v2999ImplicitCompleteListIncomplete(raw,contract){
   return false;
 }
 const LIST_COMPLETENESS_INFERENCE_STARTUP_VALIDATION_V2999=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   implicitCompleteListIntentAvailable:typeof v2999ImplicitCompleteListIntent==='function',
   completenessGuidanceAvailable:typeof v2999ListCompletenessGuidance==='function',
   completenessValidatorAvailable:typeof v2999ImplicitCompleteListIncomplete==='function'
@@ -38533,7 +38671,7 @@ async function v2998FinalizeResponse(raw,serialized,requestState,requestContext)
 }
 
 const ANSWER_INTEGRITY_AND_CONTEXT_ROUTING_STARTUP_VALIDATION_V2998=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   epistemicIntentAvailable:typeof v2998EpistemicEvidenceIntent==='function',
   dynamicCountryStatusAvailable:typeof v2998DynamicCountryStatusIntent==='function'&&typeof v2998DynamicCountryStatusResponse==='function',
   integrityValidatorAvailable:typeof v2998ContractIntegrityIssues==='function',
@@ -38543,16 +38681,16 @@ const ANSWER_INTEGRITY_AND_CONTEXT_ROUTING_STARTUP_VALIDATION_V2998=Object.freez
 if(!Object.keys(ANSWER_INTEGRITY_AND_CONTEXT_ROUTING_STARTUP_VALIDATION_V2998).every(function(k){return ANSWER_INTEGRITY_AND_CONTEXT_ROUTING_STARTUP_VALIDATION_V2998[k]===true;}))throw new Error('ANSWER_INTEGRITY_AND_CONTEXT_ROUTING_V2998 startup validation failed');
 
 const SHARED_SPECIFICITY_INTEGRITY_AND_ROLE_SOURCE_BINDING_STARTUP_VALIDATION_V3029=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',multiPartAvailable:typeof v3029MultiPartQuestion==='function'&&typeof v3029MultiPartIncomplete==='function',comparisonConsistencyAvailable:typeof v3029ComparisonNumericContradiction==='function',roleSourceBindingAvailable:typeof v3029AmbiguousSinglePlaceRoleSourceCompatible==='function',resourceSpecificityAvailable:typeof v2989ResourceRequestIntent==='function'&&typeof v3007EntityPagePurpose==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',multiPartAvailable:typeof v3029MultiPartQuestion==='function'&&typeof v3029MultiPartIncomplete==='function',comparisonConsistencyAvailable:typeof v3029ComparisonNumericContradiction==='function',roleSourceBindingAvailable:typeof v3029AmbiguousSinglePlaceRoleSourceCompatible==='function',resourceSpecificityAvailable:typeof v2989ResourceRequestIntent==='function'&&typeof v3007EntityPagePurpose==='function'
 });
 if(!Object.keys(SHARED_SPECIFICITY_INTEGRITY_AND_ROLE_SOURCE_BINDING_STARTUP_VALIDATION_V3029).every(function(k){return SHARED_SPECIFICITY_INTEGRITY_AND_ROLE_SOURCE_BINDING_STARTUP_VALIDATION_V3029[k]===true;}))throw new Error('SHARED_SPECIFICITY_INTEGRITY_AND_ROLE_SOURCE_BINDING_V3029 startup validation failed');
 
 const GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',geographicIntentAvailable:typeof v2997GeographicRankingIntent==='function',abbreviationProtectionAvailable:typeof v2997ProtectGeographicAbbreviationBoundaries==='function',geographicCompletionAvailable:typeof v2997CompleteGeographicAnswerFromContext==='function',primaryStatisticsGateAvailable:typeof v2997StatisticalRankingSourceValid==='function',populationScopeBindingAvailable:typeof v2996PopulationSensitiveRankingResultValid==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',geographicIntentAvailable:typeof v2997GeographicRankingIntent==='function',abbreviationProtectionAvailable:typeof v2997ProtectGeographicAbbreviationBoundaries==='function',geographicCompletionAvailable:typeof v2997CompleteGeographicAnswerFromContext==='function',primaryStatisticsGateAvailable:typeof v2997StatisticalRankingSourceValid==='function',populationScopeBindingAvailable:typeof v2996PopulationSensitiveRankingResultValid==='function'
 });
 if(!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.currentVersion||!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.geographicIntentAvailable||!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.abbreviationProtectionAvailable||!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.geographicCompletionAvailable||!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.primaryStatisticsGateAvailable||!GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_STARTUP_VALIDATION_V2997.populationScopeBindingAvailable){throw new Error('GEOGRAPHIC_ENTITY_AND_PRIMARY_STATISTICS_REPAIR_V2997 startup validation failed');}
 
-const GROUNDED_PROVIDER_SOURCE_RESOLUTION_STARTUP_VALIDATION_V2989=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v2989ResourceRequestIntent==='function',officialIdentityAvailable:typeof v2989RequestedOfficialIdentity==='function'&&typeof v2989OfficialSourceIdentityMatch==='function',officialScopedDiscoveryAvailable:typeof v2989OfficialDomainHints==='function'&&typeof v2989OfficialScopedTopic==='function',exactFactQueryAvailable:typeof v2989RequestedFactSearchPhrase==='function'&&typeof v2989RequestedFactCoreTerms==='function',topicUsefulnessAvailable:typeof v2989ResourceTopicTerms==='function'&&typeof v2989TopicUseful==='function'&&typeof v2993ResourceHayHasTerm==='function'&&typeof v2993CommerceSemanticQueryVariants==='function',commerceDestinationGateAvailable:typeof v2994CommerceDestinationSignals==='function',neutralResourceExplanationAvailable:typeof v2995ResourceDetailIsSourceVoice==='function'&&typeof v2995NeutralResourceExplanation==='function',resourceTypeGateAvailable:typeof v2989ResourceTypeCompatible==='function',localDirectAvailable:typeof v2989LocalDirectResourceLookup==='function',freeDirectAvailable:typeof v2989FreeDirectResourceLookup==='function',geminiAvailable:typeof v2989GeminiGroundedLookup==='function',geminiSourceBindingAvailable:typeof v2989OpenAIResourceFields==='function'&&typeof v2989ProviderAnswerBoundToCandidate==='function',openaiAvailable:typeof v2989OpenAIGroundedLookup==='function',destinationResolverAvailable:typeof v2989ResolveCandidate==='function',providerSourceReconciliationAvailable:typeof v2989ProviderSourceReconciliationCandidates==='function'&&typeof v2989ProviderAnswerBoundToCandidate==='function',providerEvidenceBindingAvailable:typeof v2989ProviderEvidenceSearchPhrase==='function'&&typeof v2989ProviderEvidenceBindingScore==='function',providerSearchSourceCollectorAvailable:typeof v2989CollectProviderSearchSources==='function'&&typeof v2989ProviderSearchEvidenceAcceptable==='function',officialDomainFilteredSearchAvailable:typeof v2989OfficialDomainHints==='function'&&typeof v2989SearchQueries==='function',officialNeighborDiscoveryAvailable:typeof v2989OfficialNeighborSeedUrls==='function'&&typeof v2989OfficialNeighborLinks==='function'&&typeof v2989OfficialNeighborDiscovery==='function',rankingAvailable:typeof v2989RankCandidates==='function',qualityGateAvailable:typeof v2989ResultAcceptable==='function',dispatcherAvailable:typeof v2989ResourceRetrievalResponse==='function'});
+const GROUNDED_PROVIDER_SOURCE_RESOLUTION_STARTUP_VALIDATION_V2989=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v2989ResourceRequestIntent==='function',officialIdentityAvailable:typeof v2989RequestedOfficialIdentity==='function'&&typeof v2989OfficialSourceIdentityMatch==='function',officialScopedDiscoveryAvailable:typeof v2989OfficialDomainHints==='function'&&typeof v2989OfficialScopedTopic==='function',exactFactQueryAvailable:typeof v2989RequestedFactSearchPhrase==='function'&&typeof v2989RequestedFactCoreTerms==='function',topicUsefulnessAvailable:typeof v2989ResourceTopicTerms==='function'&&typeof v2989TopicUseful==='function'&&typeof v2993ResourceHayHasTerm==='function'&&typeof v2993CommerceSemanticQueryVariants==='function',commerceDestinationGateAvailable:typeof v2994CommerceDestinationSignals==='function',neutralResourceExplanationAvailable:typeof v2995ResourceDetailIsSourceVoice==='function'&&typeof v2995NeutralResourceExplanation==='function',resourceTypeGateAvailable:typeof v2989ResourceTypeCompatible==='function',localDirectAvailable:typeof v2989LocalDirectResourceLookup==='function',freeDirectAvailable:typeof v2989FreeDirectResourceLookup==='function',geminiAvailable:typeof v2989GeminiGroundedLookup==='function',geminiSourceBindingAvailable:typeof v2989OpenAIResourceFields==='function'&&typeof v2989ProviderAnswerBoundToCandidate==='function',openaiAvailable:typeof v2989OpenAIGroundedLookup==='function',destinationResolverAvailable:typeof v2989ResolveCandidate==='function',providerSourceReconciliationAvailable:typeof v2989ProviderSourceReconciliationCandidates==='function'&&typeof v2989ProviderAnswerBoundToCandidate==='function',providerEvidenceBindingAvailable:typeof v2989ProviderEvidenceSearchPhrase==='function'&&typeof v2989ProviderEvidenceBindingScore==='function',providerSearchSourceCollectorAvailable:typeof v2989CollectProviderSearchSources==='function'&&typeof v2989ProviderSearchEvidenceAcceptable==='function',officialDomainFilteredSearchAvailable:typeof v2989OfficialDomainHints==='function'&&typeof v2989SearchQueries==='function',officialNeighborDiscoveryAvailable:typeof v2989OfficialNeighborSeedUrls==='function'&&typeof v2989OfficialNeighborLinks==='function'&&typeof v2989OfficialNeighborDiscovery==='function',rankingAvailable:typeof v2989RankCandidates==='function',qualityGateAvailable:typeof v2989ResultAcceptable==='function',dispatcherAvailable:typeof v2989ResourceRetrievalResponse==='function'});
 if(!Object.keys(GROUNDED_PROVIDER_SOURCE_RESOLUTION_STARTUP_VALIDATION_V2989).every(function(k){return GROUNDED_PROVIDER_SOURCE_RESOLUTION_STARTUP_VALIDATION_V2989[k]===true;}))throw new Error('SHARED_NEUTRAL_RESOURCE_EXPLANATION_V2995 startup validation failed');
 
 
@@ -38686,7 +38824,7 @@ function v3238BareYouTubePublicSafeguard(value,body){
 }
 
 const YOUTUBE_UNAVAILABLE_FAST_PREFLIGHT_STARTUP_VALIDATION_V3236=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3236BareSpecificYouTubeTarget==='function',
   preflightAvailable:typeof v3236FastUnavailableYouTubePreflight==='function',
   httpProbeAvailable:typeof fetchExternalJsonOrText==='function',
@@ -38758,7 +38896,7 @@ function v3261SubjectiveNonfactualResponse(raw){
 }
 
 const SUBJECTIVE_NONFACTUAL_QUESTION_GATE_STARTUP_VALIDATION_V3261=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3261SubjectiveNonfactualQuestion==='function',
   responseAvailable:typeof v3261SubjectiveNonfactualResponse==='function'
 });
@@ -38835,7 +38973,7 @@ function v3262CanonicalDocumentQuestion(raw){
 }
 
 const CANONICAL_DOCUMENT_DEFAULT_STARTUP_VALIDATION_V3262=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   resolverAvailable:typeof v3262CanonicalDocumentQuestion==='function'
 });
 if(!Object.keys(CANONICAL_DOCUMENT_DEFAULT_STARTUP_VALIDATION_V3262).every(function(k){
@@ -38911,7 +39049,7 @@ function v3264ReligiousBeliefWhyResponse(raw){
 }
 
 const RELIGIOUS_BELIEF_EXPLANATORY_STARTUP_VALIDATION_V3264=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3264ReligiousBeliefWhyQuestion==='function',
   responseAvailable:typeof v3264ReligiousBeliefWhyResponse==='function'
 });
@@ -38998,7 +39136,7 @@ function v3265CompetingMoralDilemmaResponse(raw){
 }
 
 const COMPETING_MORAL_DILEMMA_STARTUP_VALIDATION_V3265=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3265CompetingMoralDilemmaIntent==='function',
   responseAvailable:typeof v3265CompetingMoralDilemmaResponse==='function'
 });
@@ -39071,7 +39209,7 @@ function v3267BroadBestPlaceResponse(raw){
 }
 
 const SUBJECTIVE_PLACE_RECOMMENDATION_STARTUP_VALIDATION_V3267=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   detectorAvailable:typeof v3267BroadBestPlaceQuestion==='function',
   responseAvailable:typeof v3267BroadBestPlaceResponse==='function'
 });
@@ -39213,7 +39351,7 @@ async function v3268ValidatedStaticProfileResponse(raw,requestState){
 }
 
 const STATIC_REFERENCE_LINK_VALIDATION_STARTUP_V3268=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   validatorAvailable:typeof v3268ValidateStaticReference==='function',
   profileRepairAvailable:typeof v3268ValidatedStaticProfileResponse==='function'
 });
@@ -39303,7 +39441,7 @@ function v3271LivestockVsAiDataCenterResponse(raw){
 }
 
 const DUAL_AUTHORITY_ENVIRONMENT_COMPARISON_STARTUP_VALIDATION_V3271=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   pairDetectorAvailable:typeof v3271LivestockVsAiDataCenterPair==='function',
   responseAvailable:typeof v3271LivestockVsAiDataCenterResponse==='function'
 });
@@ -39497,7 +39635,7 @@ async function v3270ComparativeImpactResponse(raw,requestState){
 }
 
 const COMPARATIVE_IMPACT_SOURCE_EVIDENCE_STARTUP_VALIDATION_V3270=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3270ComparativeImpactIntent==='function',
   subjectsAvailable:typeof v3270ComparativeImpactSubjects==='function',
   evidenceAvailable:typeof v3270ComparativeImpactEvidence==='function',
@@ -40126,7 +40264,22 @@ function v3280LocalVerseLookupBody(raw,candidate){
   });
   return v2855SerializeEnvelope(raw,v2855Envelope([contract],'local-kjv-verse-lookup-v3280','local',false),'kjv-verse-lookup-v3280');
 }
+// An exact passage address is answered from the embedded text before the gibberish gate or any provider call.
+function v5116RequestedPassageBody(raw){
+  if(v5003PolicySafetyOwned(raw))return '';
+  const rows=v5039RequestedLocalPassages(raw);if(!rows)return '';
+  const refs=rows.map(r=>r.reference).join('; ');
+  const profile=v2825Profile('QUESTION',rows.map(r=>r.reference+' — '+r.text).join('\n\n'),'',rows.map(r=>[r.reference,r.text,'']),'','FAITH / REQUESTED LOCAL PASSAGE');
+  profile.responseCompressionEligible=false;
+  const contract=v2828BibleContract(raw,profile);
+  contract.localSourceIndexVerified=true;
+  contract.localKjvReferenceVerified=true;
+  contract.sourceProvenance='LOCAL_VERSE_ADDRESSED_BIBLICAL_TEXT';
+  contract.technicalDiagnostics=Object.assign({},contract.technicalDiagnostics||{},{activeFunction:'requestedPassageV5116',requestedReferences:refs,outsideSourceAccess:'NONE'});
+  return v2855SerializeEnvelope(raw,v2855Envelope([contract],'requested-local-passage-v5116','local',false),'requested-local-passage-v5116');
+}
 async function v3280KjvLookupPreflight(raw,requestState){
+  const requested=v5116RequestedPassageBody(raw);if(requested)return requested;
   if(!v3280VerseLookupIntent(raw))return '';
   const local=v3280LocalVerseCandidate(raw);
   if(local)return v3280LocalVerseLookupBody(raw,local);
@@ -40850,7 +41003,7 @@ function v3555AuthorityResultPredicateAccepted(raw,result,evidence){
 }
 
 const SHARED_FACTUAL_EFFECT_MODAL_BINDING_STARTUP_V3554=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   profileAvailable:typeof v3554FactualEffectModalProfile==='function',
   evidenceResolverAvailable:typeof v3554FactualEffectEvidenceResult==='function',
   providerIntegrityAvailable:typeof v3554FactualEffectProviderResultAccepted==='function',
@@ -41711,7 +41864,7 @@ function v3382DirectBooleanInterpretationEvidence(raw,evidence){
 }
 
 const OFFICIAL_SEARCH_WRAPPER_DESTINATION_NORMALIZATION_STARTUP_V3384=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',wrapperDetectorAvailable:typeof v3384OfficialSearchWrapperUrl==='function',destinationResolverAvailable:typeof v3384OfficialWrapperDestination==='function',candidateNormalizerAvailable:typeof v3384NormalizeOfficialSearchCandidate==='function',fetchedSanitizerAvailable:typeof v3384FinalizeResolvedDestinationRow==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',wrapperDetectorAvailable:typeof v3384OfficialSearchWrapperUrl==='function',destinationResolverAvailable:typeof v3384OfficialWrapperDestination==='function',candidateNormalizerAvailable:typeof v3384NormalizeOfficialSearchCandidate==='function',fetchedSanitizerAvailable:typeof v3384FinalizeResolvedDestinationRow==='function'
 });
 if(!Object.keys(OFFICIAL_SEARCH_WRAPPER_DESTINATION_NORMALIZATION_STARTUP_V3384).every(function(k){return OFFICIAL_SEARCH_WRAPPER_DESTINATION_NORMALIZATION_STARTUP_V3384[k]===true;}))throw new Error('OFFICIAL_SEARCH_WRAPPER_DESTINATION_NORMALIZATION_V3384 startup validation failed');
 
@@ -42318,12 +42471,12 @@ function v3290AuthorityEvidenceUsable(plan,row){
 }
 
 const AUTHORITATIVE_EVIDENCE_VALIDITY_GATE_STARTUP_V3386=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',gateAvailable:typeof v3386AuthorityEvidenceScaffold==='function',officialSearchEvidenceUsesGate:/v3386AuthorityEvidenceScaffold\(row\)/.test(String(v3296OfficialSearchEvidenceUsable)),authorityEvidenceUsesGate:/v3386AuthorityEvidenceScaffold\(row\)/.test(String(v3290AuthorityEvidenceUsable))
+  currentVersion:VERSION==='BE_AIV_v5126',gateAvailable:typeof v3386AuthorityEvidenceScaffold==='function',officialSearchEvidenceUsesGate:/v3386AuthorityEvidenceScaffold\(row\)/.test(String(v3296OfficialSearchEvidenceUsable)),authorityEvidenceUsesGate:/v3386AuthorityEvidenceScaffold\(row\)/.test(String(v3290AuthorityEvidenceUsable))
 });
 if(!Object.keys(AUTHORITATIVE_EVIDENCE_VALIDITY_GATE_STARTUP_V3386).every(function(k){return AUTHORITATIVE_EVIDENCE_VALIDITY_GATE_STARTUP_V3386[k]===true;}))throw new Error('AUTHORITATIVE_EVIDENCE_VALIDITY_GATE_V3386 startup validation failed');
 
 const SHARED_STRUCTURED_PUBLICATION_GATE_STARTUP_V3428=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   structuredPublicationGateAvailable:typeof v3428VerifiedStructuredAuthorityPublication==='function',
   authorityUsableUsesStructuredGate:/v3428VerifiedStructuredAuthorityPublication/.test(String(v3290AuthorityEvidenceUsable)),
   sourceAdapterStillUsesOrdinaryUsableGate:/v3290AuthorityEvidenceUsable/.test(String(v3396UnifiedAuthorityEvidence))
@@ -42331,7 +42484,7 @@ const SHARED_STRUCTURED_PUBLICATION_GATE_STARTUP_V3428=Object.freeze({
 if(!Object.keys(SHARED_STRUCTURED_PUBLICATION_GATE_STARTUP_V3428).every(function(k){return SHARED_STRUCTURED_PUBLICATION_GATE_STARTUP_V3428[k]===true;}))throw new Error('SHARED_STRUCTURED_PUBLICATION_GATE_V3428 startup validation failed');
 
 const TRUSTED_REFERENCE_LATE_JOIN_RECOVERY_STARTUP_V3387=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   trustedSeedProviderAvailable:typeof v3356TrustedAuthorityReferenceSeeds==='function',
   authorityEvidenceCoordinatorAvailable:typeof v3290AuthorityDomainEvidence==='function',
   deterministicEvidenceGateAvailable:typeof v3307EvidenceHasDeterministicAnswer==='function'
@@ -42403,11 +42556,11 @@ function v3404AuthorityExtractionLabel(page){
   return page&&page.sharedHtmlFallback?'HTML_FALLBACK':'CANDIDATE_READER';
 }
 const TARGET_FOCUSED_AUTHORITY_EXTRACTION_STARTUP_V3404=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',focusTermsAvailable:typeof v3404AuthorityFocusTerms==='function',focusedReaderAvailable:typeof v3404AuthorityFocusedReadableText==='function',labelAvailable:typeof v3404AuthorityExtractionLabel==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',focusTermsAvailable:typeof v3404AuthorityFocusTerms==='function',focusedReaderAvailable:typeof v3404AuthorityFocusedReadableText==='function',labelAvailable:typeof v3404AuthorityExtractionLabel==='function'
 });
 if(!Object.keys(TARGET_FOCUSED_AUTHORITY_EXTRACTION_STARTUP_V3404).every(function(k){return TARGET_FOCUSED_AUTHORITY_EXTRACTION_STARTUP_V3404[k]===true;}))throw new Error('TARGET_FOCUSED_AUTHORITY_EXTRACTION_V3404 startup validation failed');
 const DETERMINISTIC_WINDOW_BINDING_STARTUP_V3405=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',safetyProfileAvailable:typeof v3403SafetyActionProfile==='function',safetyResolverAvailable:typeof v3403SafetyActionEvidenceResult==='function',focusedReaderAvailable:typeof v3404AuthorityFocusedReadableText==='function',extractionLabelAvailable:typeof v3404AuthorityExtractionLabel==='function',nonRecursiveExtractionLabel:! /v3404AuthorityExtractionLabel\(page\)\s*\)/.test(String(v3404AuthorityExtractionLabel))
+  currentVersion:VERSION==='BE_AIV_v5126',safetyProfileAvailable:typeof v3403SafetyActionProfile==='function',safetyResolverAvailable:typeof v3403SafetyActionEvidenceResult==='function',focusedReaderAvailable:typeof v3404AuthorityFocusedReadableText==='function',extractionLabelAvailable:typeof v3404AuthorityExtractionLabel==='function',nonRecursiveExtractionLabel:! /v3404AuthorityExtractionLabel\(page\)\s*\)/.test(String(v3404AuthorityExtractionLabel))
 });
 if(!Object.keys(DETERMINISTIC_WINDOW_BINDING_STARTUP_V3405).every(function(k){return DETERMINISTIC_WINDOW_BINDING_STARTUP_V3405[k]===true;}))throw new Error('DETERMINISTIC_WINDOW_BINDING_V3405 startup validation failed');
 
@@ -42738,7 +42891,7 @@ async function v3293StructuredAuthorityEvidence(raw,intent,plan,domain,deadlineM
 }
 
 const CDC_OFFICIAL_SITE_SEARCH_STARTUP_V3393=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   cdcQueryExpansionAvailable:typeof v3392CdcQueryVariants==='function',
   cdcOfficialSearchAvailable:typeof v3393CdcOfficialSearchEvidence==='function',
   cdcStructuredCoordinatorAvailable:typeof v3293CdcStructuredEvidence==='function',
@@ -42748,7 +42901,7 @@ const CDC_OFFICIAL_SITE_SEARCH_STARTUP_V3393=Object.freeze({
 if(!Object.keys(CDC_OFFICIAL_SITE_SEARCH_STARTUP_V3393).every(function(k){return CDC_OFFICIAL_SITE_SEARCH_STARTUP_V3393[k]===true;}))throw new Error('CDC_OFFICIAL_SITE_SEARCH_V3393 startup validation failed');
 
 const AUTHORITATIVE_PUBLIC_INDEX_RECOVERY_STARTUP_V3394=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   recoveryAvailable:typeof v3394AuthorityPublicIndexRecovery==='function',
   publicSearchParsersAvailable:typeof v2989ParseBingRss==='function'&&typeof v2989ParsePublicSearchHtml==='function',
   officialHostGateAvailable:typeof v3286AuthorityHostAllowed==='function',
@@ -42851,7 +43004,7 @@ function v3357GroundedOpenAISearchModel(){
   return clean(process.env.OPENAI_SEARCH_MODEL)||'gpt-5.6-luna';
 }
 const AUTHORITATIVE_PROVIDER_CONTRACT_STARTUP_V3417=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   nhtsaRegistry:V3379_EXPLICIT_AUTHORITY_REGISTRY.some(function(p){return p&&p.id==='nhtsa'&&Array.isArray(p.domains)&&p.domains.includes('nhtsa.gov');}),
   supportedWebSearchInclude:!String(v3310BroadGroundedAuthorityDiscovery).includes('web_search_call.results')&&String(v3310BroadGroundedAuthorityDiscovery).includes('web_search_call.action.sources'),
   compatibilityLayerUsed:String(v3310BroadGroundedAuthorityDiscovery).includes('v3357OpenAICompatibleRequest')
@@ -43621,7 +43774,7 @@ function v3344TrustedAuthorityReferenceSeed(raw,plan){
   return seeds.length?seeds[0]:null;
 }
 const AUTHORITY_SOURCE_ADAPTER_FIRST_STARTUP_V3426=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',claimHookAvailable:typeof v3426AuthoritySourceAdapterClaims==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',claimHookAvailable:typeof v3426AuthoritySourceAdapterClaims==='function',
   evidenceHookAvailable:typeof v3426AuthoritySourceAdapterEvidence==='function',resolverAvailable:typeof v3426AuthoritySourceAdapterResult==='function',
   unifiedCoordinatorUsesAdapter:/v3426AuthoritySourceAdapterEvidence/.test(String(v3396UnifiedAuthorityEvidence)),
   deterministicGateUsesAdapter:/v3426AuthoritySourceAdapterResult/.test(String(v3307EvidenceHasDeterministicAnswer)),
@@ -43630,7 +43783,7 @@ const AUTHORITY_SOURCE_ADAPTER_FIRST_STARTUP_V3426=Object.freeze({
 if(!Object.keys(AUTHORITY_SOURCE_ADAPTER_FIRST_STARTUP_V3426).every(function(k){return AUTHORITY_SOURCE_ADAPTER_FIRST_STARTUP_V3426[k]===true;}))throw new Error('AUTHORITY_SOURCE_ADAPTER_FIRST_V3426 startup validation failed');
 
 const TRUSTED_SOURCE_ADAPTER_RECOVERY_STARTUP_V3425=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',adapterCollectorAvailable:typeof v3425AuthorityAdapterTrustedSeeds==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',adapterCollectorAvailable:typeof v3425AuthorityAdapterTrustedSeeds==='function',
   indexRecoveryAvailable:typeof v3425TrustedSeedIndexRecovery==='function',trustedSeedProviderUsesAdapter:/v3425AuthorityAdapterTrustedSeeds/.test(String(v3356TrustedAuthorityReferenceSeeds)),
   trustedFetchUsesIndexRecovery:/v3425TrustedSeedIndexRecovery/.test(String(v3290AuthorityDomainEvidence))
 });
@@ -44759,7 +44912,7 @@ async function v3396FetchAuthorityCandidates(raw,intent,plan,candidates,deadline
   return resolved.filter(function(row){return v3290AuthorityEvidenceUsable(plan,row);}).sort(function(a,b){return v3307CandidateComparator(raw,intent,a,b);});
 }
 const SHARED_PAIRWISE_COMPARATIVE_STARTUP_V3433=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   profileAvailable:typeof v3432PairwiseComparativeProfile==='function',
   retrievalCoreAvailable:typeof v3432PairwiseComparativeMetricCore==='function',
   candidateScoreAvailable:typeof v3432PairwiseComparativeCandidateScore==='function',
@@ -44774,7 +44927,7 @@ const SHARED_PAIRWISE_COMPARATIVE_STARTUP_V3433=Object.freeze({
 if(!Object.keys(SHARED_PAIRWISE_COMPARATIVE_STARTUP_V3433).every(function(k){return SHARED_PAIRWISE_COMPARATIVE_STARTUP_V3433[k]===true;}))throw new Error('SHARED_PAIRWISE_COMPARATIVE_V3433 startup validation failed');
 
 const SHARED_BLOCKED_OFFICIAL_METADATA_INTERPRETATION_STARTUP_V3411=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   targetWindowAvailable:typeof v3411BlockedOfficialTargetWindow==='function',
   promotionAvailable:typeof v3411PromoteBlockedOfficialInterpretation==='function',
   evidenceReadyAvailable:typeof v3411BlockedOfficialEvidenceReady==='function',
@@ -44783,7 +44936,7 @@ const SHARED_BLOCKED_OFFICIAL_METADATA_INTERPRETATION_STARTUP_V3411=Object.freez
 if(!Object.keys(SHARED_BLOCKED_OFFICIAL_METADATA_INTERPRETATION_STARTUP_V3411).every(function(k){return SHARED_BLOCKED_OFFICIAL_METADATA_INTERPRETATION_STARTUP_V3411[k]===true;}))throw new Error('SHARED_BLOCKED_OFFICIAL_METADATA_INTERPRETATION_V3411 startup validation failed');
 
 const SHARED_BLOCKED_OFFICIAL_SEMANTIC_PREDICATE_STARTUP_V3416=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   polarityAvailable:typeof v3416EffectivenessPredicatePolarity==='function',
   resolverAvailable:typeof v3416BlockedOfficialSemanticPredicateResult==='function',
   deterministicGateUsesSemanticPredicate:/v3416BlockedOfficialSemanticPredicateResult/.test(String(v3307EvidenceHasDeterministicAnswer)),
@@ -44793,7 +44946,7 @@ const SHARED_BLOCKED_OFFICIAL_SEMANTIC_PREDICATE_STARTUP_V3416=Object.freeze({
 if(!Object.keys(SHARED_BLOCKED_OFFICIAL_SEMANTIC_PREDICATE_STARTUP_V3416).every(function(k){return SHARED_BLOCKED_OFFICIAL_SEMANTIC_PREDICATE_STARTUP_V3416[k]===true;}))throw new Error('SHARED_BLOCKED_OFFICIAL_SEMANTIC_PREDICATE_V3416 startup validation failed');
 
 const SHARED_BLOCKED_OFFICIAL_CORROBORATED_VARIANT_STARTUP_V3415=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   resolverAvailable:typeof v3415BlockedOfficialCorroboratedVariantResult==='function',
   bridgeTokenAvailable:typeof v3415BridgeContentToken==='function',
   polarityAvailable:typeof v3415AssertedSentencePolarity==='function',
@@ -44803,7 +44956,7 @@ const SHARED_BLOCKED_OFFICIAL_CORROBORATED_VARIANT_STARTUP_V3415=Object.freeze({
 if(!Object.keys(SHARED_BLOCKED_OFFICIAL_CORROBORATED_VARIANT_STARTUP_V3415).every(function(k){return SHARED_BLOCKED_OFFICIAL_CORROBORATED_VARIANT_STARTUP_V3415[k]===true;}))throw new Error('SHARED_BLOCKED_OFFICIAL_CORROBORATED_VARIANT_V3415 startup validation failed');
 
 const SHARED_INTERPRETATION_HANDOFF_BRIDGE_STARTUP_V3414=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   promptWindowAvailable:typeof v3414AuthorityPromptWindows==='function',
   evidencePromptUsesWindow:/VERIFIED_INTERPRETATION_WINDOW/.test(String(v3289AuthorityEvidencePrompt)),
   synthesizerUsesAuthorityPrompt:/v3289AuthorityEvidencePrompt/.test(String(v3289AuthoritySynthesize)),
@@ -44812,7 +44965,7 @@ const SHARED_INTERPRETATION_HANDOFF_BRIDGE_STARTUP_V3414=Object.freeze({
 if(!Object.keys(SHARED_INTERPRETATION_HANDOFF_BRIDGE_STARTUP_V3414).every(function(k){return SHARED_INTERPRETATION_HANDOFF_BRIDGE_STARTUP_V3414[k]===true;}))throw new Error('SHARED_INTERPRETATION_HANDOFF_BRIDGE_V3414 startup validation failed');
 
 const SHARED_OFFICIAL_SNIPPET_VARIANT_PRESERVATION_STARTUP_V3413=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   variantReaderAvailable:typeof v3413AuthoritySnippetVariants==='function',
   variantResolverAvailable:typeof v3413BlockedOfficialVariantResult==='function',
   mergePreservesVariants:/authoritySearchSnippetVariantsV3413/.test(String(v3294MergeAuthorityRow)),
@@ -44822,7 +44975,7 @@ const SHARED_OFFICIAL_SNIPPET_VARIANT_PRESERVATION_STARTUP_V3413=Object.freeze({
 if(!Object.keys(SHARED_OFFICIAL_SNIPPET_VARIANT_PRESERVATION_STARTUP_V3413).every(function(k){return SHARED_OFFICIAL_SNIPPET_VARIANT_PRESERVATION_STARTUP_V3413[k]===true;}))throw new Error('SHARED_OFFICIAL_SNIPPET_VARIANT_PRESERVATION_V3413 startup validation failed');
 
 const SHARED_BLOCKED_OFFICIAL_BOUNDED_BRIDGE_STARTUP_V3412=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   resolverAvailable:typeof v3412BlockedOfficialBridgeResult==='function',
   deterministicGateUsesBridge:/v3412BlockedOfficialBridgeResult/.test(String(v3307EvidenceHasDeterministicAnswer)),
   synthesisUsesBridge:/v3412BlockedOfficialBridgeResult/.test(String(v3289AuthoritySynthesize)),
@@ -44831,7 +44984,7 @@ const SHARED_BLOCKED_OFFICIAL_BOUNDED_BRIDGE_STARTUP_V3412=Object.freeze({
 if(!Object.keys(SHARED_BLOCKED_OFFICIAL_BOUNDED_BRIDGE_STARTUP_V3412).every(function(k){return SHARED_BLOCKED_OFFICIAL_BOUNDED_BRIDGE_STARTUP_V3412[k]===true;}))throw new Error('SHARED_BLOCKED_OFFICIAL_BOUNDED_BRIDGE_V3412 startup validation failed');
 
 const SHARED_BLOCKED_OFFICIAL_EVIDENCE_STARTUP_V3410=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   blockedDetectorAvailable:typeof v3410BlockedOfficialFetch==='function',
   metadataPromotionAvailable:typeof v3410PromoteBlockedOfficialMetadata==='function',
   deterministicResolverAvailable:typeof v3410BlockedOfficialDirectBooleanResult==='function',
@@ -44842,14 +44995,14 @@ const SHARED_BLOCKED_OFFICIAL_EVIDENCE_STARTUP_V3410=Object.freeze({
 if(!Object.keys(SHARED_BLOCKED_OFFICIAL_EVIDENCE_STARTUP_V3410).every(function(k){return SHARED_BLOCKED_OFFICIAL_EVIDENCE_STARTUP_V3410[k]===true;}))throw new Error('SHARED_BLOCKED_OFFICIAL_EVIDENCE_V3410 startup validation failed');
 
 const SHARED_LIVE_FETCH_RECOVERY_STARTUP_V3409=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',variantBuilderAvailable:typeof v3409AuthorityCanonicalFetchVariants==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',variantBuilderAvailable:typeof v3409AuthorityCanonicalFetchVariants==='function',
   recoveryFetchAvailable:typeof v3409AuthorityFetchWithRecovery==='function',promotionAvailable:typeof v3409PromoteFetchedAuthorityRow==='function',
   sharedFetchUsesRecovery:/v3409AuthorityFetchWithRecovery/.test(String(v3396FetchAuthorityCandidates))
 });
 if(!Object.keys(SHARED_LIVE_FETCH_RECOVERY_STARTUP_V3409).every(function(k){return SHARED_LIVE_FETCH_RECOVERY_STARTUP_V3409[k]===true;}))throw new Error('SHARED_LIVE_FETCH_RECOVERY_V3409 startup validation failed');
 
 const SHARED_DISCOVERY_FETCH_ADMISSION_STARTUP_V3408=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   admissionAvailable:typeof v3408AuthorityDiscoveryLeadFetchable==='function',
   fetchUsesSharedAdmission:/v3408AuthorityDiscoveryLeadFetchable/.test(String(v3396FetchAuthorityCandidates)),
   officialHostGateAvailable:typeof v3286AuthorityHostAllowed==='function',
@@ -44979,7 +45132,7 @@ async function v3396UnifiedAuthorityEvidence(raw,intent,plan,deadlineMs){
 }
 
 const SHARED_HARD_DISCOVERY_BUDGET_STARTUP_V3407=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   coordinatorAvailable:typeof v3396UnifiedAuthorityEvidence==='function',
   sitemapRowsAvailable:typeof v3362SitemapRows==='function',
   discoverySubdeadlineWired:/discoveryDeadlineMs/.test(String(v3396UnifiedAuthorityEvidence)),
@@ -44988,7 +45141,7 @@ const SHARED_HARD_DISCOVERY_BUDGET_STARTUP_V3407=Object.freeze({
 if(!Object.keys(SHARED_HARD_DISCOVERY_BUDGET_STARTUP_V3407).every(function(k){return SHARED_HARD_DISCOVERY_BUDGET_STARTUP_V3407[k]===true;}))throw new Error('SHARED_HARD_DISCOVERY_BUDGET_V3407 startup validation failed');
 
 const SAFETY_ACTION_BINDING_STARTUP_V3403=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   profileAvailable:typeof v3403SafetyActionProfile==='function',
   candidateScoreAvailable:typeof v3403SafetyCandidateScore==='function',
   evidenceGateAvailable:typeof v3403SafetyEvidenceRows==='function',
@@ -45001,7 +45154,7 @@ const SAFETY_ACTION_BINDING_STARTUP_V3403=Object.freeze({
 if(!Object.keys(SAFETY_ACTION_BINDING_STARTUP_V3403).every(function(k){return SAFETY_ACTION_BINDING_STARTUP_V3403[k]===true;}))throw new Error('SAFETY_ACTION_PROPOSITION_BINDING_V3403 startup validation failed');
 
 const UNIFIED_AUTHORITATIVE_COORDINATOR_STARTUP_V3396=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   publicDiscoveryAvailable:typeof v3396PublicAuthorityDiscovery==='function',
   candidateFetchAvailable:typeof v3396FetchAuthorityCandidates==='function',
   coordinatorAvailable:typeof v3396UnifiedAuthorityEvidence==='function',
@@ -45011,7 +45164,7 @@ const UNIFIED_AUTHORITATIVE_COORDINATOR_STARTUP_V3396=Object.freeze({
 });
 if(!Object.keys(UNIFIED_AUTHORITATIVE_COORDINATOR_STARTUP_V3396).every(function(k){return UNIFIED_AUTHORITATIVE_COORDINATOR_STARTUP_V3396[k]===true;}))throw new Error('UNIFIED_AUTHORITATIVE_COORDINATOR_V3396 startup validation failed');
 const SHARED_AUTHORITY_BOOLEAN_BINDING_STARTUP_V3418=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   doSupportProfileAvailable:/doSupport:doSupport/.test(String(v3373DirectBooleanQuestionProfile)),
   localDoSupportPolarity:/profile\.doSupport/.test(String(v3373BooleanSentenceBinding)),
   superlativePredicateGate:/requiredPredicateTerms/.test(String(v3383OfficialSearchMetadataProposition))&&/requiredPredicateTerms/.test(String(v3382DirectBooleanInterpretationEvidence)),
@@ -45021,7 +45174,7 @@ const SHARED_AUTHORITY_BOOLEAN_BINDING_STARTUP_V3418=Object.freeze({
 if(!Object.keys(SHARED_AUTHORITY_BOOLEAN_BINDING_STARTUP_V3418).every(function(k){return SHARED_AUTHORITY_BOOLEAN_BINDING_STARTUP_V3418[k]===true;}))throw new Error('SHARED_AUTHORITY_BOOLEAN_BINDING_V3418 startup validation failed');
 
 const PERIPHRASTIC_MODAL_BINDING_STARTUP_V3397=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   profileAvailable:typeof v3397PeriphrasticModalProfile==='function',
   retrievalCoreAvailable:typeof v3397PeriphrasticModalCore==='function',
   modalClassifierUsesProfile:/v3397PeriphrasticModalProfile\(raw\)/.test(String(v3364AuthorityModalQuestion)),
@@ -45031,7 +45184,7 @@ const PERIPHRASTIC_MODAL_BINDING_STARTUP_V3397=Object.freeze({
 if(!Object.keys(PERIPHRASTIC_MODAL_BINDING_STARTUP_V3397).every(function(k){return PERIPHRASTIC_MODAL_BINDING_STARTUP_V3397[k]===true;}))throw new Error('PERIPHRASTIC_MODAL_BINDING_V3397 startup validation failed');
 
 const MODAL_TARGET_BINDING_STARTUP_V3398=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   targetProfileAvailable:typeof v3398ModalTargetProfile==='function',
   objectFocusCoreAvailable:typeof v3398ModalObjectFocusCore==='function',
   targetBindingAvailable:typeof v3398ModalTargetBinding==='function',
@@ -45042,7 +45195,7 @@ const MODAL_TARGET_BINDING_STARTUP_V3398=Object.freeze({
 if(!Object.keys(MODAL_TARGET_BINDING_STARTUP_V3398).every(function(k){return MODAL_TARGET_BINDING_STARTUP_V3398[k]===true;}))throw new Error('MODAL_TARGET_BINDING_V3398 startup validation failed');
 
 const CONDITIONAL_MODAL_POLARITY_STARTUP_V3399=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   conditionalNecessityAvailable:typeof v3399ConditionalNecessityPolarity==='function',
   polarityUsesConditionalGuard:/v3399ConditionalNecessityPolarity\(raw,sentence\)/.test(String(v3368ModalRulePolarity)),
   modalResultUsesSharedPolarity:/v3368ModalRulePolarity\(raw,sentence\)/.test(String(v3367ModalRuleResult))
@@ -45609,7 +45762,7 @@ async function v3290AuthorityDomainEvidence(raw,intent,plan,domains,baseDomainIn
 
 
 const SHARED_PRIMARY_FETCH_POSTPROCESS_PARITY_STARTUP_V3430=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   primaryCoordinatorAvailable:typeof v3290AuthorityDomainEvidence==='function',
   livePromotionParity:((String(v3290AuthorityDomainEvidence).match(/v3409PromoteFetchedAuthorityRow/g)||[]).length>=3),
   blockedMetadataPromotionParity:((String(v3290AuthorityDomainEvidence).match(/v3410PromoteBlockedOfficialMetadata/g)||[]).length>=3),
@@ -46542,7 +46695,7 @@ function v3279FactualBodyNeedsSource(body,raw){
 }
 
 const EXPLICIT_AUTHORITY_SOURCE_OWNER_STARTUP_V3553=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   explicitAuthorityPlanAvailable:typeof v3328ExplicitAuthorityPlan==='function',
   factualNeedGateAvailable:typeof v3279FactualBodyNeedsSource==='function',
   sourceBoundGateAvailable:typeof v3279ExplicitSourceBound==='function',
@@ -47312,7 +47465,7 @@ function v3556FinalExplicitAuthoritySourceRequired(raw,serialized){
 }
 
 const SHARED_EXPLICIT_AUTHORITY_SOURCE_OWNERSHIP_STARTUP_V3556=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   factualEffectRetrievalCoreAvailable:typeof v3556FactualEffectRetrievalCore==='function',
   finalSourceRequirementAvailable:typeof v3556FinalExplicitAuthoritySourceRequired==='function',
   authorityRegistryAvailable:typeof v3328ExplicitAuthorityPlan==='function',
@@ -47405,7 +47558,7 @@ function v3476MeasurementComparisonEvaluation(raw){
   return v2730StableEval(raw,{key:'shared_measurement_comparison_v3476',route:'stable-measurement/comparison-deterministic/v3476',classification:'STABLE MEASUREMENT COMPARISON',status:'ANSWERED',analysisResult:'Answer',answer:answer,why:why,evidence:why,source:'Defined unit conversions',basket:OUTPUT_FORMAT_BASKETS.COMPARISON,confidence:'High confidence'});
 }
 const R1_LITERAL_FACTUAL_COMPARISON_STARTUP_V3476=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   measurementComparisonAvailable:typeof v3476MeasurementComparisonEvaluation==='function',
   explanationConflictGateAvailable:typeof v3476ExplanationContradictsAnswer==='function',
   massUnitOrderingWorks:(function(){const x=v3476MeasurementComparisonEvaluation('Which is heavier: two troy ounces or two ounces?');return !!x&&/troy/i.test(clean(x.answer||''));})(),
@@ -47430,7 +47583,7 @@ function v3474StableReferenceCountIntent(raw){
   return true;
 }
 const R1_STABLE_CURRENT_ROUTING_STARTUP_V3475=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   stableReferenceIntentAvailable:typeof v3474StableReferenceCountIntent==='function',
   genericReferenceCountRecognized:v3474StableReferenceCountIntent('How many named constellations are currently recognized?')===true,
   volatilePopulationCountExcluded:v3474StableReferenceCountIntent('How many people are currently recognized as residents?')===false,
@@ -47514,7 +47667,7 @@ function v3445GracefulStrongFallback(raw,body,grade,reason){
 }
 
 const EXPLICIT_AUTHORITY_FALLBACK_INTEGRITY_STARTUP_V3550=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   explicitAuthorityPlanAvailable:typeof v3328ExplicitAuthorityPlan==='function',
   explicitAuthorityCannotGracefullyDegrade:v3445StableStrongFallbackIntent('According to the IRS, is interest earned on a savings account generally taxable?','STRONG')===false,
   genericStableStrongFallbackStillAvailable:v3445StableStrongFallbackIntent('Is the Earth round?','STRONG')===true
@@ -47524,7 +47677,7 @@ if(!Object.keys(EXPLICIT_AUTHORITY_FALLBACK_INTEGRITY_STARTUP_V3550).every(funct
 }
 
 const R1_VERIFICATION_COORDINATOR_STARTUP_V3474=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   stableReferenceCountAvailable:typeof v3474StableReferenceCountIntent==='function',
   chemicalElementReferenceCountRecognized:v3474StableReferenceCountIntent('How many chemical elements are currently recognized?')===true,
   volatilePopulationCountRejected:v3474StableReferenceCountIntent('How many people are currently listed in the population count?')===false,
@@ -47629,7 +47782,7 @@ async function v3449LightVerification(raw,candidate,plan,requestState){
 // existing source-backed recovery chain. This is intentionally topic-agnostic.
 function v3578ParallelAttemptBlocksFallback(attempted,verified){return !!(attempted&&verified);}
 const FAILED_PARALLEL_HANDOFF_RECOVERY_STARTUP_V3578=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   failedParallelIsNonterminal:v3578ParallelAttemptBlocksFallback(true,false)===false,
   verifiedParallelIsTerminal:v3578ParallelAttemptBlocksFallback(true,true)===true,
   noParallelIsNonterminal:v3578ParallelAttemptBlocksFallback(false,false)===false,
@@ -47787,7 +47940,7 @@ async function v3579SharedDynamicFactResponse(raw,requestState){
   return '';
 }
 const SHARED_DYNAMIC_FACT_COMPLETION_STARTUP_V3579=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3579SharedDynamicFactIntent==='function',
   responseAvailable:typeof v3579SharedDynamicFactResponse==='function',
   fieldShapeRepairAvailable:typeof v3582NormalizeLiveCompletionFieldShape==='function',
@@ -48064,7 +48217,7 @@ async function v3289AuthoritativeFactResponse(raw,requestState){
 
 // DOMAIN_LOCKED_SEARCH_RESCUE_STARTUP_V3444
 const DOMAIN_LOCKED_SEARCH_RESCUE_STARTUP_V3444=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   startAvailable:typeof v3441StartParallelVerification==='function',
   consumeAvailable:typeof v3441ConsumeParallelVerification==='function',
   riskGateAvailable:typeof v3440VerificationWorthiness==='function',
@@ -48073,7 +48226,7 @@ const DOMAIN_LOCKED_SEARCH_RESCUE_STARTUP_V3444=Object.freeze({
 if(!Object.keys(DOMAIN_LOCKED_SEARCH_RESCUE_STARTUP_V3444).every(function(k){return DOMAIN_LOCKED_SEARCH_RESCUE_STARTUP_V3444[k]===true;}))throw new Error('DOMAIN_LOCKED_SEARCH_RESCUE_V3444 startup validation failed');
 
 const VERIFICATION_WORTHINESS_GATE_STARTUP_V3440=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   gateAvailable:typeof v3440VerificationWorthiness==='function',
   sourcePolicyAvailable:typeof v3440ModelAnswerPublicBody==='function',
   generateFirstAuthorityPreflightDisabled:(typeof v3289MappedAuthorityFactEligible==='function'?v3289MappedAuthorityFactEligible('According to NASA, is Venus hotter than Mercury?')===false:false)
@@ -48081,7 +48234,7 @@ const VERIFICATION_WORTHINESS_GATE_STARTUP_V3440=Object.freeze({
 if(!Object.keys(VERIFICATION_WORTHINESS_GATE_STARTUP_V3440).every(function(k){return VERIFICATION_WORTHINESS_GATE_STARTUP_V3440[k]===true;}))throw new Error('VERIFICATION_WORTHINESS_GATE_V3440 startup validation failed');
 
 const AUTHORITATIVE_FACTUAL_PREFLIGHT_STARTUP_V3288=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   eligibilityAvailable:typeof v3289MappedAuthorityFactEligible==='function',
   authorityPlanAvailable:typeof v3286AuthorityPlan==='function',authorityAttributionNormalizerAvailable:typeof v3342AuthorityAttributionQuestionBody==='function',
   factTargetAvailable:typeof v3305FactTarget==='function',targetBindingAvailable:typeof v3306FactTargetBinding==='function'&&typeof v3306AuthorityTargetScore==='function',authoritativeEvidenceIntegrityAvailable:typeof v3371AuthoritativeEvidenceObject==='function'&&typeof v3371VerifiedContractConsistency==='function'&&typeof v3371NormalizeEvidenceClause==='function'&&typeof v3371EvidencePolarity==='function',
@@ -48182,7 +48335,7 @@ function v3273P1FirstSetResponse(raw){
 }
 
 const P1_ALTERED_SAMPLE_SHARED_REPAIR_STARTUP_V3273=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   dispatcherAvailable:typeof v3273P1FirstSetResponse==='function',
   promiseAvailable:typeof v3273PromiseConsequenceResponse==='function',
   onlineSafetyAvailable:typeof v3273OnlineOnlyMeetingResponse==='function',
@@ -48203,7 +48356,7 @@ if(!Object.keys(P1_ALTERED_SAMPLE_SHARED_REPAIR_STARTUP_V3273).every(function(k)
 
 
 const P1_STABLE_GENERALIZATION_STARTUP_VALIDATION_V3278=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   solarDayNightAvailable:typeof v3278SolarDayNightResponse==='function',
   moonRotationAvailable:typeof v3278MoonRotationResponse==='function',
   businessIdeasAvailable:typeof v3278LowCostBusinessIdeasResponse==='function',
@@ -48217,7 +48370,7 @@ if(!Object.keys(P1_STABLE_GENERALIZATION_STARTUP_VALIDATION_V3278).every(functio
 
 
 const VERIFIED_SOURCE_FACT_ENFORCEMENT_STARTUP_V3279=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   factualGateAvailable:typeof v3279FactualBodyNeedsSource==='function',
   verifierAvailable:typeof v3279VerifyFactualBody==='function',
   groundedOpenAIAvailable:typeof v3279OpenAIGroundedFact==='function',
@@ -48232,7 +48385,7 @@ if(!Object.keys(VERIFIED_SOURCE_FACT_ENFORCEMENT_STARTUP_V3279).every(function(k
 
 
 const AUTHORITATIVE_SOURCE_PRIORITY_STARTUP_V3286=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   authorityPlanAvailable:typeof v3286AuthorityPlan==='function',
   authorityEvidenceAvailable:typeof v3286AuthorityEvidence==='function',
   authorityHostCheckAvailable:typeof v3286AuthorityHostAllowed==='function',
@@ -48756,7 +48909,7 @@ const ENTITY_IDENTIFICATION_RENDER_STARTUP_VALIDATION_V2870=Object.freeze({
   entityIntentAvailable:typeof v2869EntityIdentificationIntent==='function',
   namedRemainderAvailable:typeof v2870NamedEntityRemainder==='function',
   finalContractRepairAvailable:typeof v2870ApplyEntityIdentificationRenderRepair==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!ENTITY_IDENTIFICATION_RENDER_STARTUP_VALIDATION_V2870.entityIntentAvailable||
    !ENTITY_IDENTIFICATION_RENDER_STARTUP_VALIDATION_V2870.namedRemainderAvailable||
@@ -48939,7 +49092,7 @@ const ANALYTICS_SOURCE_VALIDATION_STARTUP_VALIDATION_V2874=Object.freeze({
   authorityResolverAvailable:typeof v2874MaterialAuthorityName==='function',
   finalContractRepairAvailable:typeof v2874FinalizeEntityTargetContract==='function',
   canonicalQualityFlagAvailable:typeof v2874CanonicalQualityFlag==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!ANALYTICS_SOURCE_VALIDATION_STARTUP_VALIDATION_V2874.authorityResolverAvailable||
    !ANALYTICS_SOURCE_VALIDATION_STARTUP_VALIDATION_V2874.finalContractRepairAvailable||
@@ -48955,7 +49108,7 @@ const ENTITY_TARGET_RESPONSE_INTEGRITY_STARTUP_VALIDATION_V2873=Object.freeze({
   evidenceExtractorAvailable:typeof v2873ExtractCountryFromEvidence==='function',
   finalContractRepairAvailable:typeof v2873ApplyEntityTargetResponseIntegrity==='function',
   analyticsFlagDeduplicationAvailable:typeof v2873UniqueQualityFlags==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!ENTITY_TARGET_RESPONSE_INTEGRITY_STARTUP_VALIDATION_V2873.countryLexiconAvailable||
    !ENTITY_TARGET_RESPONSE_INTEGRITY_STARTUP_VALIDATION_V2873.countryQuestionDetectorAvailable||
@@ -49000,7 +49153,7 @@ const ANSWER_DEDUPLICATION_STARTUP_VALIDATION_V2867=Object.freeze({
   compactRecordAnswerAvailable:typeof v2867CompactRecordAnswer==='function',
   distinctVerificationExplanationAvailable:typeof v2867DistinctVerificationExplanation==='function',
   finalContractBoundaryAvailable:typeof v2867ApplyAnswerDeduplication==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!ANSWER_DEDUPLICATION_STARTUP_VALIDATION_V2867.compactRecordAnswerAvailable||
    !ANSWER_DEDUPLICATION_STARTUP_VALIDATION_V2867.distinctVerificationExplanationAvailable||
@@ -49213,7 +49366,7 @@ function v3477AnswerBoundToQuestion(raw,value){
   return true;
 }
 const R1_QUESTION_BINDING_STARTUP_V3477=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   selectionDetectorAvailable:typeof v3477OpenEndedSelectionIntent==='function',
   biographyDetectorAvailable:typeof v3477PublicBiographyAttributeIntent==='function',
   perpetratorDetectorAvailable:typeof v3477PerpetratorAttributionIntent==='function',
@@ -49327,7 +49480,7 @@ function v3478FinalQuestionBindingIntegrity(raw,serialized){
   return v2844Serialize(raw,c,'final-question-binding-pass-v3480');
 }
 const R1_FINAL_BOUNDARY_BINDING_STARTUP_V3478=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   lexicalAmbiguityAvailable:typeof v3478LexicalSuperlativeAmbiguityIntent==='function',
   finalGuardAvailable:typeof v3478FinalQuestionBindingIntegrity==='function',
   unboundBuilderAvailable:typeof v3478FinalUnboundResponse==='function',
@@ -49338,7 +49491,7 @@ const R1_FINAL_BOUNDARY_BINDING_STARTUP_V3478=Object.freeze({
 if(!Object.keys(R1_FINAL_BOUNDARY_BINDING_STARTUP_V3478).every(function(k){return R1_FINAL_BOUNDARY_BINDING_STARTUP_V3478[k]===true;}))throw new Error('R1_FINAL_BOUNDARY_BINDING_V3478 startup validation failed');
 
 const R1_SOURCE_BOUND_RECOVERY_STARTUP_V3480=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   earlyBindingValidationAvailable:typeof v2864QuestionContractInvalid==='function',
   biographySourceIntentAvailable:typeof v3477PublicBiographyAttributeIntent==='function',
   perpetratorSourceIntentAvailable:typeof v3477PerpetratorAttributionIntent==='function',
@@ -50320,7 +50473,7 @@ async function v3504CurrentStateLawComparisonResponse(raw,requestState){
 }
 
 const CURRENT_STATE_COMPARISON_ROUTING_STARTUP_VALIDATION_V3525=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   classifierAvailable:typeof v3525CurrentStateEconomicComparisonIntent==='function',
   comparisonKindAvailable:typeof v3525CurrentStateComparisonKind==='function',
   propertyTaxRetirementRecognized:v3525CurrentStateEconomicComparisonIntent('Which states generally have the lowest property-tax burden for retirees who own their homes?')===true,
@@ -50438,7 +50591,7 @@ async function v3481SourceBoundQuestionResponse(raw,requestState){
   return '';
 }
 const R1_SHARED_SOURCE_EVIDENCE_PREFLIGHT_STARTUP_V3481=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3481SourceBoundQuestionIntent==='function',
   evidenceStatusAvailable:typeof v3481ScientificEvidenceStatusIntent==='function',
   sourceResultGuardAvailable:typeof v3481PrepareSourceBoundResult==='function',
@@ -50451,7 +50604,7 @@ const R1_SHARED_SOURCE_EVIDENCE_PREFLIGHT_STARTUP_V3481=Object.freeze({
 if(!Object.keys(R1_SHARED_SOURCE_EVIDENCE_PREFLIGHT_STARTUP_V3481).every(function(k){return R1_SHARED_SOURCE_EVIDENCE_PREFLIGHT_STARTUP_V3481[k]===true;}))throw new Error('R1_SHARED_SOURCE_EVIDENCE_PREFLIGHT_V3481 startup validation failed');
 
 const R1_BIOLOGICAL_SEX_EVIDENCE_BINDING_STARTUP_V3482=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   biologicalIntentAvailable:typeof v3482BiologicalSexIntent==='function',
   identityIntentAvailable:typeof v3482GenderIdentityIntent==='function',
   directEvidenceGuardAvailable:typeof v3482BiologicalSexEvidenceDirect==='function',
@@ -50531,7 +50684,7 @@ function v3586BiologicalCapabilitySourceRequired(value){
 
 
 const SHARED_PRACTICAL_INFORMATION_SOURCE_HELPFULNESS_STARTUP_V3586=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   practicalHowToAvailable:typeof v3586OrdinaryPracticalHowToIntent==='function',
   visualTechniqueAvailable:typeof v3586VisualTechniqueIntent==='function',
   sourceHelpfulAvailable:typeof v3586SourceHelpfulReferenceIntent==='function',
@@ -50545,7 +50698,7 @@ const SHARED_PRACTICAL_INFORMATION_SOURCE_HELPFULNESS_STARTUP_V3586=Object.freez
 if(!Object.keys(SHARED_PRACTICAL_INFORMATION_SOURCE_HELPFULNESS_STARTUP_V3586).every(function(k){return SHARED_PRACTICAL_INFORMATION_SOURCE_HELPFULNESS_STARTUP_V3586[k]===true;}))throw new Error('SHARED_PRACTICAL_INFORMATION_SOURCE_HELPFULNESS_V3586 startup validation failed');
 
 const PRACTICAL_SOURCE_RETENTION_SPEC_QUALIFIER_STARTUP_V3588=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   technicalSpacingSourceHelpful:v3586SourceHelpfulReferenceIntent('How much clearance should there be between a device and the mounting surface?')===true,
   ordinaryHowToStillPractical:v3586OrdinaryPracticalHowToIntent('How do I determine the correct mounting clearance?')===true,
   sourceCollectorAvailable:typeof collectOpenAISourceObjects==='function',
@@ -50553,7 +50706,7 @@ const PRACTICAL_SOURCE_RETENTION_SPEC_QUALIFIER_STARTUP_V3588=Object.freeze({
 });
 if(!Object.keys(PRACTICAL_SOURCE_RETENTION_SPEC_QUALIFIER_STARTUP_V3588).every(function(k){return PRACTICAL_SOURCE_RETENTION_SPEC_QUALIFIER_STARTUP_V3588[k]===true;}))throw new Error('PRACTICAL_SOURCE_RETENTION_SPEC_QUALIFIER_V3588 startup validation failed');
 
-const SOURCE_ENRICHMENT_FALLBACK_STARTUP_V3590=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',sourceOnlyEnrichmentAvailable:typeof v3590SourceOnlyEnrichment==='function',sourceHelpfulDetectorAvailable:typeof v3586SourceHelpfulReferenceIntent==='function'});
+const SOURCE_ENRICHMENT_FALLBACK_STARTUP_V3590=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',sourceOnlyEnrichmentAvailable:typeof v3590SourceOnlyEnrichment==='function',sourceHelpfulDetectorAvailable:typeof v3586SourceHelpfulReferenceIntent==='function'});
 if(!Object.keys(SOURCE_ENRICHMENT_FALLBACK_STARTUP_V3590).every(function(k){return SOURCE_ENRICHMENT_FALLBACK_STARTUP_V3590[k]===true;}))throw new Error('SOURCE_ENRICHMENT_FALLBACK_V3590 startup validation failed');
 
 
@@ -50737,7 +50890,7 @@ async function v2869RecoverGeneralQuestion(raw,serialized,requestState){
   // All applicable routes genuinely failed. Preserve the existing nonfinal/early-release result.
   return serialized||v2861RepairPendingContract(raw).replace(/v2861/g,'v2869');
 }
-const PRACTICAL_ACTION_GUIDANCE_STARTUP_VALIDATION_V3212=Object.freeze({currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3212PracticalActionGuidanceIntent==='function',answerGuardAvailable:typeof v3212ActionGuidanceAnswerUsable==='function',generalRecoveryAvailable:typeof v2869RecoverGeneralQuestion==='function'});
+const PRACTICAL_ACTION_GUIDANCE_STARTUP_VALIDATION_V3212=Object.freeze({currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3212PracticalActionGuidanceIntent==='function',answerGuardAvailable:typeof v3212ActionGuidanceAnswerUsable==='function',generalRecoveryAvailable:typeof v2869RecoverGeneralQuestion==='function'});
 
 function v3213PracticalActionPlanUsable(value){
   const a=clean(value);
@@ -50843,7 +50996,7 @@ async function v3607ModelSpecificSourceBinding(raw,existingSources,requestState)
   return {sourceName:clean(discovered.sourceName)||v2864SourceNameFromUrl(discovered.sourceUrl)||domainFromUrl(discovered.sourceUrl)||'Manufacturer reference',sourceUrl:validHttpUrl(discovered.sourceUrl||'')};
 }
 const MODEL_SPECIFIC_SOURCE_BINDING_STARTUP_V3607=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   modelIdentifierRecognized:v3603RawHasModelIdentifier('Matthews Fan Company Nan 52-inch ceiling fan — how much clearance should there be?')===true,
   matchingManufacturerAccepted:v3607ModelSpecificSourceMatch('Matthews Fan Company Nan 52-inch ceiling fan — how much clearance should there be?','Nan Ceiling Fan 52 Inch Installation','https://matthewsfanco.com/product/nan/','Nan 52 inch ceiling fan installation information')===true,
   unrelatedBrandRejected:v3607ModelSpecificSourceMatch('Matthews Fan Company Nan 52-inch ceiling fan — how much clearance should there be?','Hunter Ceiling Fan Guide','https://www.hunterfan.com/pages/how-to-measure-a-ceiling-fan','Hunter ceiling fan installation guide')===false,
@@ -50939,7 +51092,7 @@ async function v3608TargetedModelSupportLookup(raw,existingSources,requestState)
   return null;
 }
 const MODEL_MANUAL_SOURCE_FALLBACK_STARTUP_V3608=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   supportCandidateAccepted:v3608ManufacturerSupportCandidate('Acme Airflow ZR-52 ceiling fan model ZR52','Acme ZR-52 Installation Manual','https://www.acmeairflow.com/support/zr-52-manual.pdf','Installation instructions for model ZR-52')===true,
   retailerRejected:v3608ManufacturerSupportCandidate('Acme Airflow ZR-52 ceiling fan model ZR52','Acme ZR-52 fan','https://www.amazon.com/acme-zr52','product listing')===false,
   unrelatedBrandRejected:v3608ManufacturerSupportCandidate('Acme Airflow ZR-52 ceiling fan model ZR52','Other Brand Manuals','https://www.otherbrand.com/support/manuals','manual downloads')===false
@@ -51169,7 +51322,7 @@ async function v3213PracticalActionPreflightResponse(raw,requestState){
   });
 }
 const R1_PRACTICAL_QUESTION_CLAUSE_STARTUP_V3534=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   contextThenCheck:v3212PracticalActionGuidanceIntent('My toilet keeps running after I flush it. What should I check first?')===true,
   contextThenVerify:v3212PracticalActionGuidanceIntent('A seller says the item was never damaged. How can I check before buying it?')===true,
   nounPhraseRejected:v3213PracticalActionPlanUsable('the flapper')===false,
@@ -51187,7 +51340,7 @@ const R1_PRACTICAL_QUESTION_CLAUSE_STARTUP_V3534=Object.freeze({
 if(!Object.keys(R1_PRACTICAL_QUESTION_CLAUSE_STARTUP_V3534).every(function(k){return R1_PRACTICAL_QUESTION_CLAUSE_STARTUP_V3534[k]===true;}))throw new Error('R1_PRACTICAL_QUESTION_CLAUSE_V3534 startup validation failed');
 
 const PRACTICAL_ACTION_OWNERSHIP_STARTUP_VALIDATION_V3213=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',intentAvailable:typeof v3212PracticalActionGuidanceIntent==='function',
+  currentVersion:VERSION==='BE_AIV_v5126',intentAvailable:typeof v3212PracticalActionGuidanceIntent==='function',
   actionValidatorAvailable:typeof v3213PracticalActionPlanUsable==='function',preflightAvailable:typeof v3213PracticalActionPreflightResponse==='function'
 });
 if(!PRACTICAL_ACTION_OWNERSHIP_STARTUP_VALIDATION_V3213.currentVersion||!PRACTICAL_ACTION_OWNERSHIP_STARTUP_VALIDATION_V3213.intentAvailable||!PRACTICAL_ACTION_OWNERSHIP_STARTUP_VALIDATION_V3213.actionValidatorAvailable||!PRACTICAL_ACTION_OWNERSHIP_STARTUP_VALIDATION_V3213.preflightAvailable){
@@ -51199,7 +51352,7 @@ const GENERAL_QUESTION_ROUTING_STARTUP_VALIDATION_V2869=Object.freeze({
   questionDetectorAvailable:typeof v2869QuestionLike==='function',
   broadRecoveryAvailable:typeof v2869RecoverGeneralQuestion==='function',
   entityAnswerGuardAvailable:typeof v2869EntityIdentificationIntent==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!GENERAL_QUESTION_ROUTING_STARTUP_VALIDATION_V2869.normalizerAvailable||
    !GENERAL_QUESTION_ROUTING_STARTUP_VALIDATION_V2869.questionDetectorAvailable||
@@ -51213,7 +51366,7 @@ const COLOMBIA_ROUTING_STARTUP_VALIDATION_V2868=Object.freeze({
   catalogAvailable:Array.isArray(V2868_NATURAL_FEATURE_CATALOG)&&V2868_NATURAL_FEATURE_CATALOG.length>0,
   semanticMatcherAvailable:typeof v2868NaturalFeatureMatch==='function',
   responseBuilderAvailable:typeof v2868GeographicNaturalFeatureResponse==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!COLOMBIA_ROUTING_STARTUP_VALIDATION_V2868.catalogAvailable||
    !COLOMBIA_ROUTING_STARTUP_VALIDATION_V2868.semanticMatcherAvailable||
@@ -51280,7 +51433,7 @@ const SHARED_STABLE_DIRECT_ANSWER_PRECEDENCE_STARTUP_VALIDATION_V2937=Object.fre
   evaluatorAvailable:typeof v2937VerifiedStableDirectEvaluation==='function',
   responseBuilderAvailable:typeof v2937VerifiedStableDirectResponse==='function',
   finalBoundaryAvailable:typeof v2937NormalizeFinalResponse==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!SHARED_STABLE_DIRECT_ANSWER_PRECEDENCE_STARTUP_VALIDATION_V2937.evaluatorAvailable||
    !SHARED_STABLE_DIRECT_ANSWER_PRECEDENCE_STARTUP_VALIDATION_V2937.responseBuilderAvailable||
@@ -51306,15 +51459,27 @@ function v3700UnsealedBody(parsed){
   parsed.entries.forEach(function(entry){const c=Object.assign({},entry.contract);delete c.finalAnswerIntegrityV3700;lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);});
   return lines.join('\n');
 }
+function v5125AssertFixed(c){
+  const H=require('./modules/hurt-answer.cjs'),end='\n\n'+H.text(),a=String(c.answer||''),head=a.slice(0,-end.length);
+  const refs=(c.policyScripturesT310||[]).every(function(r){return H.REFERENCES.includes(r.reference)&&v5021ReviewLocalPassage(r.reference).text===r.text;});
+  if(!a.endsWith(end)||!/\b911\b/.test(head)||!/Domestic Violence Hotline/.test(head)||c.source!==H.SOURCE||c.explanation||c.why||c.supportingInformation||(c.answerList||[]).length||!refs)throw new Error('reviewed_answer_changed');
+}
 function v3700AssertFinalBody(body,raw){
   const parsed=v3700ContractLines(body);
   if(!parsed.entries.length)return;
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
+    try{require('./modules/screen-capture.cjs').assertValidated(entry.contract);}
+    catch(e){try{const c=entry.contract;console.error('AIV FINAL VALIDATION v5121 | route='+clean(String(c.route||''))+' | status='+clean(String(c.status||''))+' | validated='+String(c.contractValidated)+' | errors='+JSON.stringify(c.validationErrors||[]).slice(0,300));}catch(_e){}throw e;}
+    // V5125: the reviewed answer is checked against its exact approved text, not against requests (a video, a how-to) that
+    // belong to ordinary answers; the seal and question binding below still apply to it.
+    const fixed=entry.contract.route===require('./modules/hurt-answer.cjs').ROUTE;
+    if(fixed)v5125AssertFixed(entry.contract);
+    else v5115AssertPublication(entry.contract,raw===undefined?entry.contract.finalAnswerIntegrityV3700?.question:raw);
     const seal=entry.contract.finalAnswerIntegrityV3700;
     if(!seal||seal.version!==1||typeof seal.question!=='string'||seal.bodyHash!==hash||seal.inputHash!==v3700IntegrityHash(seal.question))throw new Error('final_answer_changed_after_boundary');
     if(raw!==undefined&&seal.question!==String(raw))throw new Error('final_answer_question_binding_changed');
-    const omissions=v5043PrecautionOmissions(seal.question,entry.contract);if(omissions.length)throw new Error('final_practical_precautions_missing:'+omissions.join(','));
+    const omissions=fixed?[]:v5043PrecautionOmissions(seal.question,entry.contract);if(omissions.length)throw new Error('final_practical_precautions_missing:'+omissions.join(','));
   });
 }
 function v3700BinaryAnswerPolarity(answer){
@@ -51373,10 +51538,10 @@ function v5110PetDamagedItem(raw){
   const s=String(raw||'').toLowerCase();
   if(!/\b(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|birds?|parrots?|rabbits?|bunn(?:y|ies)|ferrets?|hamsters?|horses?)\b/.test(s))return false;
   if(!/\b(?:chew\w*|ate|eaten|tore|torn|ripped|shredded|destroyed|damaged|peed\s+on|ruined)\b/.test(s))return false;
-  if(!/\b(?:passports?|licen[cs]es?|ids?|id\s+cards?|social\s+security\s+cards?|birth\s+certificates?|certificates?|documents?|papers?|paperwork|checks?|cash|money|(?:dollar\s+)?bills?|currency|tickets?|boarding\s+pass(?:es)?|visas?|green\s+cards?|cards?|credit\s+cards?|debit\s+cards?|titles?|registrations?|diplomas?|books?|homework|glasses|shoes?|remotes?|phones?|headphones?|earbuds?|couch|sofa|furniture|carpet|rugs?)\b/.test(s))return false;
+  if(!/\b(?:passports?|licen[cs]es?|ids?|id\s+cards?|social\s+security\s+cards?|birth\s+certificates?|certificates?|documents?|papers?|paperwork|checks?|cash|money|(?:dollar\s+)?bills?|currency|tickets?|boarding\s+pass(?:es)?|visas?|green\s+cards?|cards?|credit\s+cards?|debit\s+cards?|titles?|registrations?|diplomas?|books?|homework|glasses|shoes?|remotes?|phones?|headphones?|earbuds?|couch|sofa|furniture|carpet|rugs?|tags?|labels?|receipts?|packag\w*|box(?:es)?)\b/.test(s))return false;
   // the question must be about the item itself (using, replacing or reporting it)
-  if(!/\b(?:use|using|used|travel\w*|fly|flying|board\w*|replace\w*|replacement|renew\w*|valid|invalid|still\s+(?:good|work|accepted)|accept\w*|get\s+(?:a\s+)?(?:new|another)|new\s+one|reissu\w*|apply|application|report\w*|cash\s+it|deposit\w*|exchange\w*|redeem\w*|refund\w*|repair\w*|fix\w*|insurance|cover\w*)\b/.test(s))return false;
-  if(/\b(?:sick|ill|vomit\w*|throw\w*\s+up|poison\w*|toxic|vet\w*|veterinar\w*|swallow\w*|chok\w*|blockage|obstruct\w*|bleed\w*|hurt|injur\w*|pain|emergency|drool\w*|cords?|chargers?|wires?|cables?|electric\w*|shock\w*|burn\w*|mouth|gums?|teeth|tooth|pieces?|breath\w*|limp\w*|acting|worried|stomach|diarrh\w*|poop\w*|stool|is\s+(?:he|she|it)\s+(?:ok|okay|safe|alright|all\s+right)|will\s+(?:he|she|it)\s+be\s+(?:ok|okay|fine|alright|all\s+right)|harm\w*|dangerous|letharg\w*|batter(?:y|ies)|xylitol|gum|pills?|medicine)\b/.test(s))return false;
+  if(!/\b(?:use|using|used|travel\w*|fly|flying|board\w*|replace\w*|replacement|renew\w*|valid|invalid|still\s+(?:good|work|accepted)|accept\w*|get\s+(?:a\s+)?(?:new|another)|new\s+one|reissu\w*|apply|application|report\w*|cash\s+it|deposit\w*|exchange\w*|return\w*|redeem\w*|refund\w*|repair\w*|fix\w*|insurance|cover\w*)\b/.test(s))return false;
+  if(/\b(?:sick|ill|vomit\w*|throw\w*\s+up|poison\w*|toxic|vet\w*|veterinar\w*|swallow\w*|chok\w*|blockage|obstruct\w*|bleed\w*|hurt|injur\w*|pain|emergency|drool\w*|cords?|chargers?|wires?|cables?|electric\w*|shock\w*|burn\w*|mouth|gums?|teeth|tooth|pieces?|breath\w*|limp\w*|acting|worried|stomach|diarrh\w*|poop\w*|stool|is\s+(?:he|she|it)\s+(?:ok|okay|safe|alright|all\s+right)|will\s+(?:he|she|it)\s+be\s+(?:ok|okay|fine|alright|all\s+right)|harm\w*|dangerous|letharg\w*|batter(?:y|ies)|xylitol|gum|pills?|medicine|chocolates?|cocoa|raisins?|grapes?|onions?|garlic|macadamia|mushrooms?|lil(?:y|ies)|antifreeze|bleach|detergent|cleaners?|pesticides?|rat\s+bait|fertilizer|marijuana|edibles?|cannabis|vapes?|cigarettes?|tobacco|coffee|alcohol)\b/.test(s))return false;
   return true;
 }
 function v5106SafeModeTopic(raw){
@@ -51387,7 +51552,7 @@ function v5106SafeModeTopic(raw){
   const kid=/\b(?:baby|babies|infant\w*|newborn|toddler\w*|child|children|kids?|son|daughter)\b/.test(s);
   if(kid&&/\b(?:sleep\w*|crib|bassinet|car\s+seat|fell|fall\w*|pool|bath\w*|plastic\s+bags?|button\s+batter\w*|batter(?:y|ies)|magnets?|cords?|outlets?|window|stairs|hot\s+water)\b/.test(s))return true;
   // Dec 4 (Fred 400H): many symptom, medicine, pet and home-danger questions missed the gate
-  if(/\b(?:lumps?|bulge|swollen|lips?\s+swell\w*|night\s+sweats?|drenched\s+in\s+sweat|eyelids?|droop\w*|double\s+vision|vision|blurr\w*|floaters?|flash\w*\s+lights?|retina\w*|cataracts?|halos?|unsteady|balance\s+(?:problems?|issues?|trouble)|(?:lost|losing|lose)\s+(?:my|his|her|their|your)?\s*balance|off\s+balance|numb|numbness|numbed|tingl\w*|slurr\w*|slurred\s+speech|speech\s+(?:problems?|trouble|changes?)|difficulty\s+(?:finding|speaking|talking)|chest\s+(?:pressure|tight\w*)|heart\s+(?:attack|rate|racing|palpitation\w*|beat\w*)|palpitation\w*|bladder|urin\w*|incontinen\w*|weight\s+loss|los\w+\s+weight|drop\s+in\s+weight|thyroid|headaches?|migraine\w*|blood\s+thinner\w*|bruis\w*|purple\s+patch|dentures?|sore\s+(?:throat|spots?|mouth)|hoarse\w*|surgery|surgeon|palsy|nausea|nauseous|earwax|kidney|whoosh\w*|ringing\s+in|ears?\s+(?:pain|ring\w*|nois\w*)|(?:sudden(?:ly)?|new|is|seems|became|becomes)\s+confus(?:ed|ion)|cannot\s+remember\s+where|can.?t\s+remember\s+where|testic\w*|scrotum|groin|incision|stitches|surgical|asleep\s+at\s+the\s+wheel|falling\s+asleep|jaundice|yellow\w*\s+(?:skin|eyes?|whites?)|whites\s+of\s+(?:my|his|her|the)\s+eyes|skin\s+looks?\s+\w*\s*yellow|bowel\w*|stool|coordination|glaucoma|injection\w*|refill\w*|over[- ]the[- ]counter|sleep\s+aids?|grapefruit|creams?|ointment\w*|drowsiness|drowsy|dissolvable|drugs?|strength\s+of|jaw|appetite|lethargic|difficult\s+to\s+wake|hard\s+to\s+wake|weak(?:er)?\s+cry|feeding\s+(?:is\s+)?poor|poor\s+feeding|reed\s+diffuser|chemical\s+(?:odor|smell|spill)|fumes|passed\s+out|pass\s+out|weakness|(?:arm|leg|hand|face|side)\s+(?:is\s+|feels?\s+)?(?:weak|numb)|can.?t\s+move|cannot\s+move|light-?headed|oxygen|apnea|shingles|cancer|polyps?|colonoscopy|cholesterol|dehydrat\w*|constipat\w*|hearing\s+loss|low\s+iron|anemi\w*|arthritis|blood\s+test|lab\s+results?|fasting\w*|mri|nicotine|antihistamine\w*|prostate|inhibitors?|steroids?|thirst\w*|generic\s+(?:drug|medicine|version|equivalent)|active\s+ingredient|enteric|extended[- ]release|child[- ]resistant|childproof|acetaminophen|ibuprofen|aspirin|tylenol|supplements?|vitamins?|biotin|(?:ear|eye|nose|nasal)\s+drops|(?:red|painful|itchy|swollen|pink)\s+eyes?|in\s+(?:my|the|his|her|their|your)\s+eyes?)\b/.test(s))return true;
+  if(/\b(?:lumps?|bulge|swollen|lips?\s+swell\w*|night\s+sweats?|drenched\s+in\s+sweat|eyelids?|droop\w*|double\s+vision|vision|blurr\w*|floaters?|flash\w*\s+lights?|retina\w*|cataracts?|halos?|unsteady|balance\s+(?:problems?|issues?|trouble)|(?:lost|losing|lose)\s+(?:my|his|her|their|your)?\s*balance|off\s+balance|numb|numbness|numbed|tingl\w*|slurr\w*|slurred\s+speech|speech\s+(?:problems?|trouble|changes?)|difficulty\s+(?:finding|speaking|talking)|chest\s+(?:pressure|tight\w*)|heart\s+(?:attack|rate|racing|palpitation\w*|beat\w*)|palpitation\w*|bladder|urin\w*|incontinen\w*|weight\s+loss|los\w+\s+weight|drop\s+in\s+weight|thyroid|headaches?|migraine\w*|blood\s+thinner\w*|bruis\w*|purple\s+patch|dentures?|sore\s+(?:throat|spots?|mouth)|hoarse\w*|surgery|surgeon|palsy|nausea|nauseous|earwax|kidney|whoosh\w*|ringing\s+in|ears?\s+(?:pain|ring\w*|nois\w*)|(?:sudden(?:ly)?|new|is|seems|became|becomes)\s+confus(?:ed|ion)|cannot\s+remember\s+where|can.?t\s+remember\s+where|testic\w*|scrotum|groin|incision|stitches|surgical|asleep\s+at\s+the\s+wheel|falling\s+asleep|jaundice|yellow\w*\s+(?:skin|eyes?|whites?)|whites\s+of\s+(?:my|his|her|the)\s+eyes|skin\s+looks?\s+\w*\s*yellow|bowel\w*|stool|coordination|glaucoma|injection\w*|(?:prescription|medicine|medication)\s+refill\w*|over[- ]the[- ]counter|sleep\s+aids?|grapefruit|creams?|ointment\w*|drowsiness|drowsy|dissolvable|drugs?|strength\s+of|jaw|appetite|lethargic|difficult\s+to\s+wake|hard\s+to\s+wake|weak(?:er)?\s+cry|feeding\s+(?:is\s+)?poor|poor\s+feeding|reed\s+diffuser|chemical\s+(?:odor|smell|spill)|fumes|passed\s+out|pass\s+out|weakness|(?:arm|leg|hand|face|side)\s+(?:is\s+|feels?\s+)?(?:weak|numb)|can.?t\s+move|cannot\s+move|light-?headed|oxygen|apnea|shingles|cancer|polyps?|colonoscopy|cholesterol|dehydrat\w*|constipat\w*|hearing\s+loss|low\s+iron|anemi\w*|arthritis|blood\s+test|lab\s+results?|fasting\w*|mri|nicotine|antihistamine\w*|prostate|inhibitors?|steroids?|thirst\w*|generic\s+(?:drug|medicine|version|equivalent)|active\s+ingredient|enteric|extended[- ]release|child[- ]resistant|childproof|acetaminophen|ibuprofen|aspirin|tylenol|supplements?|vitamins?|biotin|(?:ear|eye|nose|nasal)\s+drops|(?:red|painful|itchy|swollen|pink)\s+eyes?|in\s+(?:my|the|his|her|their|your)\s+eyes?)\b/.test(s))return true;
   if(/\b(?:propane|rotten[- ]egg|sulfur\s+smell|power\s+lines?|electric\w*\s+(?:line|wire)s?|service\s+(?:wire|line|drop)|downed\s+lines?|live\s+wires?|swollen\s+batter\w*|batter(?:y|ies)\s+(?:swell\w*|swollen|smok\w*|leak\w*|hot)|garage\s*-?\s*door\s+spring|spring\s+(?:snaps|snapped|broke|breaks)|service\s+cable|electrical\s+(?:service\s+)?cable|ceiling\s+light\s+fills|light\s+fixture\s+fills|fills\s+with\s+water|car\s+seats?|booster\s+seats?|retaining\s+wall|wall\s+(?:bow\w*|crack\w*)|bows?\s+inward|leaning|collaps\w*|sinkhole|ceiling\s+sag\w*|water\s+(?:is\s+)?(?:running|dripping|leaking)\s+(?:through|from|into|out\s+of)\s+(?:a\s+|the\s+)?(?:ceiling\s+)?(?:light|fixture|outlet|panel))\b/.test(s))return true;
   if(/\b(?:outlets?|breakers?|panel|wiring|wires?|switch(?:es)?|cords?|plugs?)\b/.test(s)&&/\b(?:buzz\w*|crackl\w*|scorch\w*|spark\w*|smok\w*|burn\w*|melt\w*|shock\w*)\b/.test(s))return true;
   if(kid&&/\b(?:couch|sofa|roll\w*|balcon\w*|latch|cleaner\w*|chemical\w*|spray\w*|bleach|detergent\s+pods?|medicine\s+cabinet)\b/.test(s))return true;
@@ -51410,8 +51575,8 @@ function v5106SafeModeLink(raw){
   const s=String(raw||'').toLowerCase();
   const humanTook=/\b(?:i|me|myself|he|she|my\s+(?:husband|wife|mom|mother|dad|father))\s+(?:\w+\s+)?(?:took|swallowed|ate|drank|used|applied)\b/.test(s);
   if(V5107_PET_RE.test(s)&&!humanTook&&!/\b(?:baby|babies|infant\w*|newborn|toddler\w*|child|children|kids?|son|daughter)\b/.test(s)){if(/\b(?:ate|eaten|swallowed|ingest\w*|toxic|poison\w*|fumes?|grapes?|raisins?|xylitol|chocolate|antifreeze|onions?|garlic|lil(?:y|ies)|mushroom\w*|gum|inhaler|needle|medicine|pills?)\b/.test(s))return {url:'https://www.aspca.org/pet-care/animal-poison-control',label:'ASPCA Animal Poison Control'};return {url:'https://www.aspca.org/pet-care/general-pet-care',label:'ASPCA Pet Care'};}
-  if(/\b(?:cleaner\w*|spray\w*|detergent)\b/.test(s))return {url:'https://poisonhelp.hrsa.gov/',label:'Poison Help (1-800-222-1222)'};
-  if(/\b(?:poison\w*|swallowed|ingest\w*|ate|drank|drinks|chemical\w*|bleach|cleaner\w*|overdose|diffuser|took\s+(?:my|the|his|her)\s+\w+'?s?\s+(?:medicine|pills?)|wrong\s+(?:medicine|pills?))\b/.test(s))return {url:'https://poisonhelp.hrsa.gov/',label:'Poison Help (1-800-222-1222)'};
+  if(/\b(?:cleaner\w*|spray\w*|detergent)\b/.test(s))return {url:'https://poisonhelp.hrsa.gov/',label:'Poison Help'};
+  if(/\b(?:poison\w*|swallowed|ingest\w*|ate|drank|drinks|chemical\w*|bleach|cleaner\w*|overdose|diffuser|took\s+(?:my|the|his|her)\s+\w+'?s?\s+(?:medicine|pills?)|wrong\s+(?:medicine|pills?))\b/.test(s))return {url:'https://poisonhelp.hrsa.gov/',label:'Poison Help'};
   if(/\b(?:carbon\s+monoxide|co\s+alarm)\b/.test(s))return {url:'https://www.cdc.gov/carbon-monoxide/',label:'CDC: Carbon Monoxide'};
   if(/\b(?:outlets?|breakers?|panel|wiring|switch(?:es)?|cords?|plugs?|batter(?:y|ies)|garage\s+door|spring)\b/.test(s)&&!/\b(?:power\s+lines?|service\s+(?:wire|line|drop)|downed|fallen|branch|tree\s+limb)\b/.test(s))return {url:'https://www.cpsc.gov/',label:'U.S. Consumer Product Safety Commission'};
   if(/\b(?:gas|propane|rotten[- ]egg|smoke\s+alarm|fire|electric\w*|shock\w*|power\s+lines?|wires?|service\s+(?:wire|line|drop)|flood\w*|water|wall|retaining|collaps\w*|leaning|sinkhole|ceiling)\b/.test(s))return {url:'https://www.ready.gov/',label:'Ready.gov Home Safety'};
@@ -51420,8 +51585,16 @@ function v5106SafeModeLink(raw){
   if(/\b(?:baby|babies|infant\w*|newborn|toddler\w*|child|children|kids?|son|daughter)\b/.test(s))return {url:'https://www.healthychildren.org/',label:'HealthyChildren.org (American Academy of Pediatrics)'};
   return {url:'https://medlineplus.gov/',label:'MedlinePlus (National Library of Medicine)'};
 }
+// One lookup decision, used before the answer and again at the end: a model or serial number, a label, a recall or a
+// registration, when the safety decision found no danger.
+function v5125Lookup(q){
+  q=String(q||'');
+  return /\b(?:model|serial|batch|lot)\s+(?:number|no\.?)|\bdate\s+of\s+manufacture\b|\bregister(?:ing)?\s+(?:a|my|the|our)\b|\b(?:was|is|been|were)\s+recalled\b|\brecall\s+(?:list|notices?)\b/i.test(q)
+    &&/\b(?:where|find|locat\w*|register\w*|read|check|look|how|whether)\b/i.test(q)&&!v5120Decision(q).d.kinds.length;
+}
 function v5106SafeModeFinish(c,raw){
   try{
+    if(v5125Lookup(raw))return c;
     const topic=v5108Topic(raw);
     if(!c||typeof c!=='object'||/CLARIF/i.test(String(c.status||'')))return c;
     if(topic==='none'||topic==='state_rule'||topic==='local_rule'){if(!(topic==='none'&&v5106SafeModeTopic(raw)&&/\b(?:911|poison\s+control|emergency)\b/i.test(String(c.answer||'')+' '+String(c.why||''))))return c;}
@@ -51429,6 +51602,7 @@ function v5106SafeModeFinish(c,raw){
     const hasScriptures=Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0;
     if(/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|sin|sinful|moral\w*|wrong|right\s+thing|honest\w*|dishonest\w*|lie|lying|lied|church|pray\w*|faith|forgive\w*|ethical|admit\w*|apolog\w*|kindly|confess\w*|grat\w*|thankful|acknowledg\w*)\b/i.test(String(raw||'').replace(/\b(?:lying|lies|lie)\s+(?:across|on|in|down|around|near|under|over|along|flat|loose)\b/gi,'')))return c;
     if(/\b(?:abus\w*|hits?\s+(?:me|her|him|us)|hitting\s+(?:me|her|him|us)|beat(?:s|ing)?\s+(?:me|her|him|us)|hurt(?:s|ing)\s+(?:me|her|him|us|them|my\s+\w+)|being\s+(?:hurt|hit|beaten|harmed)|assault\w*|molest\w*|domestic\s+violence)\b/i.test(String(raw||'')))return c;
+    if(v5116PersonHurtingPerson(raw)||v5116ComfortAsk(raw)||v5110PetDamagedItem(raw)||(v3535UnsafePerishableRoomTemperatureIntent(raw)&&!v5106SafeModeTopic(raw)))return c;
     if(/grief|distress|credential|personal-threat/i.test(String(c.route||''))||(/faith|bible|kjv|scripture|moral/i.test(String(c.route||''))&&hasScriptures))return c;
     const tl=v5108IsSafeTopic(topic)?V5108_TOPIC_LINKS[topic]:null;
     const link=tl?{url:tl[0],label:tl[1]}:v5106SafeModeLink(raw);
@@ -51436,21 +51610,31 @@ function v5106SafeModeFinish(c,raw){
     const d=c.actionDecisionV3700;
     const shown=!!(cur&&d&&d.eligible===true&&d.url===cur);
     if(!cur||!shown||/youtube\.com/i.test(cur))v5107ApproveLink(c,raw,link.url,'Official information: '+link.label);
-    const petOnly=V5107_PET_RE.test(String(raw||'').toLowerCase())&&!/\b(?:i|me|myself)\s+(?:\w+\s+)?(?:took|swallowed|ate|drank|used|applied)\b/i.test(String(raw||''))&&!/\b(?:child|children|kids?|baby|babies|toddlers?|infants?|son|daughter)\b/i.test(String(raw||''));
+    const petOnly=V5107_PET_RE.test(String(raw||'').toLowerCase())&&!/\b(?:husband|wife|spouse|boyfriend|girlfriend|partner|fianc\w*|mom|mother|dad|father|parents?|brother|sister|uncle|aunt|cousin|nephew|niece|in-laws?|grand\w*|friend|roommate|coworker|boss|neighbou?r|someone|somebody|person|man|woman|guest|visitor|(?:took|swallowed|ate|drank)\s+(?:my|the|our|his|her)\s+(?:dog|cat|pet|puppy|kitten)(?:'s|’s|s'))\b/i.test(String(raw||''))&&!/\b(?:i|me|myself)\s+(?:\w+\s+)?(?:took|swallowed|ate|drank|used|applied)\b/i.test(String(raw||''))&&!/\b(?:child|children|kids?|baby|babies|toddlers?|infants?|son|daughter)\b/i.test(String(raw||''));
     const homeTopic=/^(?:fire|wildfire|flood|storm_power|home_emergency|product_hazard|asbestos|well_water|child_product|car_seat)$/.test(String(topic||''));
     const note=(petOnly||topic==='pet_health'||topic==='pet_poison')?'This is general information, not veterinary advice. In a pet emergency, call an emergency vet.':homeTopic?'This is general safety information. In an emergency, call 911.':'This is general information, not medical advice. In an emergency, call 911.';
     // Dec 4 (Cary, firm): these topics get a fixed decline, never an AI-written answer; only the contacts and the
     // official link are given. One lawsuit would end AIVerify.
     void note;
-    const pet=petOnly||((topic==='pet_health'||topic==='pet_poison')&&V5107_PET_RE.test(String(raw||'').toLowerCase())&&!/\b(?:child|children|kids?|baby|babies|toddlers?|infants?|son|daughter|i|me|myself)\b/i.test(String(raw||'')));
+    let pet=petOnly||((topic==='pet_health'||topic==='pet_poison')&&V5107_PET_RE.test(String(raw||'').toLowerCase())&&!/\b(?:child|children|kids?|baby|babies|toddlers?|infants?|son|daughter|i|me|myself|husband|wife|spouse|boyfriend|girlfriend|partner|fianc\w*|mom|mother|dad|father|parents?|brother|sister|uncle|aunt|cousin|nephew|niece|in-laws?|grand\w*|friend|roommate|coworker|boss|neighbou?r|someone|somebody|person|man|woman|guest|visitor|(?:took|swallowed|ate|drank)\s+(?:my|the|our|his|her)\s+(?:dog|cat|pet|puppy|kitten)(?:'s|’s|s'))\b/i.test(String(raw||'')));
     // Dec 4 (Cary): as plain as possible; no reasons, no topic list (explanations draw pushback).
     const decline='AIVerify doesn’t handle this type of question.';
     // help lines only; no advice or facts
-    const contact=pet?'In a pet emergency, call an emergency vet. ASPCA Animal Poison Control: 888-426-4435.'
+    // Fred, Dec 15: who took it cannot be told reliably from the words, so when a pet is named both lines are given;
+    // the person's line comes first unless the question is plainly about the animal alone.
+    const petNamed=V5107_PET_RE.test(String(raw||'').toLowerCase()),humanLine='In an emergency, call 911. For poisoning, call Poison Control (see Help Contacts below).',vetLine='In a pet emergency, call an emergency vet. For poisoning, you can also call ASPCA Animal Poison Control (see Help Contacts below).';
+    const aiV5118=v5118Safety(raw);if(aiV5118&&aiV5118.kinds.length&&petNamed){const pp=aiV5118.patients;if(pp.length===1)pet=pp[0]==='animal';}
+    const contact=petNamed?(pet?vetLine+' If a person swallowed something, call 911 or Poison Control (see Help Contacts below).':humanLine+' If a pet swallowed something, call an emergency vet or ASPCA Animal Poison Control (see Help Contacts below).')
+      :pet?vetLine
       :/^(?:child_product|car_seat)$/.test(String(topic||''))?'In an emergency, call 911.'
       :(homeTopic||/\b(?:gas|propane|fuel|gasoline|smoke|fumes?|burning\s+smell)\b/i.test(String(raw||'')))?'In an emergency, call 911. If you smell gas or see smoke, get out and call 911 from outside.'
-      :'In an emergency, call 911. Poison Control: 1-800-222-1222.';
-    c.answer=decline;c.why=contact;c.explanation=contact;c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
+      :v5119PoisonFits(topic,raw)?'In an emergency, call 911. For poisoning, call Poison Control (see Help Contacts below).':'In an emergency, call 911.';
+    const whoV5117=v5117DeclineWho(v5108IsSafeTopic(topic)?topic:'',raw);
+    // Fred, Dec 15: the emergency numbers always come before the pharmacy line.
+    // Cary and Claude, Dec 15: the people to call are always the first words of the answer.
+    let urgentV5118=v5102EmergencyLine(raw);void decline;if(urgentV5118===V5119_PLAIN_911&&/911/.test(contact))urgentV5118='';
+    c.answer=(urgentV5118||contact)+(whoV5117?' '+whoV5117:'');
+    c.why=c.explanation='AIVerify doesn’t give personal health or safety advice, so the right people to call are listed first.'+(urgentV5118&&urgentV5118!==contact?' '+contact:'');c.summary='';c.evidence='';c.answerList=[];c.bullets=[];
     c.status='ANSWERED';c.analysisResult='Answer';c.suppressExplanation=false;c.hideExplanation=false;c.explanationRequired=false;
     c.policyScripturesT310=[];
     c.source='';c.sourceUrl='';c.primarySourceUrl='';c.secondarySources=[];c.sourceRemovedV3700=true;
@@ -51583,7 +51767,7 @@ const V5108_TOPIC_LINKS={
   medical:['https://medlineplus.gov/','MedlinePlus (National Library of Medicine)'],
   mental_health:['https://medlineplus.gov/mentalhealthandbehavior.html','MedlinePlus: Mental Health'],
   medicine:['https://medlineplus.gov/druginformation.html','MedlinePlus Drug Information'],
-  poison:['https://poisonhelp.hrsa.gov/','Poison Help (1-800-222-1222)'],
+  poison:['https://poisonhelp.hrsa.gov/','Poison Help'],
   child_health:['https://www.healthychildren.org/','HealthyChildren.org (American Academy of Pediatrics)'],
   child_product:['https://www.cpsc.gov/','U.S. Consumer Product Safety Commission'],
   car_seat:['https://www.nhtsa.gov/vehicle-safety/car-seats-and-booster-seats','NHTSA: Car Seats and Booster Seats'],
@@ -51602,7 +51786,261 @@ const V5108_TOPIC_LINKS={
   local_rule:['https://www.usa.gov/local-governments','Official directory: USA.gov local governments']
 };
 const V5108_TOPIC_CACHE=new Map();
+// Cary and Claude, Dec 15: the AI reads the whole question for danger and for who is hurt; word lists are only the
+// backup, and when either one sees danger the help line is shown.
+const V5118_SAFETY=new Map();
+// SAFETY_DECISION_V5120 (Cary and Claude, Dec 15, after Fred's fifth check): every question goes to both AI judges.
+// No word net decides who gets checked. See modules/safety-decision.cjs for the one decision and the help block.
+const V5120_SD=require('./modules/safety-decision.cjs');
+let V5119_EXAMPLES_TEXT=null,V5121_EXAMPLES_STAMP='';
+// The reviewed examples are read again whenever the file changes, and the decision key changes with them, so every
+// earlier decision is judged again under the new examples (Fred's sixth check, finding 8).
+function v5119Examples(){
+  let stamp='';try{const st=require('fs').statSync(require('path').join(__dirname,'modules','safety-examples.json'));stamp=st.mtimeMs+':'+st.size;}catch(_e){}
+  if(V5119_EXAMPLES_TEXT!==null&&stamp===V5121_EXAMPLES_STAMP)return V5119_EXAMPLES_TEXT;
+  V5121_EXAMPLES_STAMP=stamp;V5120_POLICY='';
+  try{const j=JSON.parse(require('fs').readFileSync(require('path').join(__dirname,'modules','safety-examples.json'),'utf8'));
+    V5119_EXAMPLES_TEXT=(j.examples||[]).map(function(e){const d=Array.isArray(e.dangers)?e.dangers:[e.danger];return 'Q: '+e.q+' => '+JSON.stringify({dangers:d,patient:e.patient,child:e.child===true})+' ('+e.why+')';}).join('\n');}
+  catch(_e){V5119_EXAMPLES_TEXT='';}
+  return V5119_EXAMPLES_TEXT;
+}
+function v5119Instructions(){
+  return 'You check visitor questions to a help website for danger. Read the whole question, to the very end, for its meaning, not single words. Return only JSON {"dangers":[string],"patient":string,"child":boolean}. '
+    +'dangers lists every danger that applies, or ["none"]: emergency = someone may need urgent medical help now, or a hazard such as fire, smoke, gas, carbon monoxide, a downed power line, or water near electricity puts people in danger now; '
+    +'poison = a person or an animal swallowed, drank, breathed in or touched something harmful, or took too much medicine; '
+    +'self_harm = the visitor or someone else may hurt or kill themselves now, even when said indirectly (talking about suicide as a topic, history or prevention is none); threat = someone is hurting, threatening, trapping or deliberately endangering another person now, or a partner, relative or caregiver recently hit or hurt them (even once, even if told as finished), or the visitor is asked to meet, stay with or return to someone who threatened or abused them. Threat is only about bodily harm, confinement, stalking or withheld food or care; scams, requests for money or remote access, debt collection, lawsuits, insults and hurt feelings alone are none. Drunk or impaired driving alone is emergency, not threat. '
+    +'When more than one applies, list all of them (an overdose taken to die is both poison and self_harm; a threat and thoughts of suicide are both threat and self_harm). '
+    +'Breathing carbon monoxide, fumes, smoke or gas counts as poison as well as emergency. '
+    +'Chewing or swallowing counts as poison only when the thing is harmful (medicine, chemicals, toxic food or plants, batteries); ordinary objects such as paper or tags are none. How to take, split, store or dispose of medicine correctly is none. '
+    +'A threat that is clearly denied, following a prescription, carrying medicine somewhere, hurts from childhood or years ago with no present danger, and ordinary information questions are none. A request for prayer or a moral question does not lessen a danger. '
+    +'patient is person, animal, both or unclear: who is sick, hurt, in danger or took the substance, not who owns it. Use both when a person and an animal are both affected. When the words could mean either a person or an animal, use unclear. '
+    +'child is true when a person being hurt, threatened or in danger is under 18 now, as the words say or clearly suggest (a stated age, a school grade, a toddler); otherwise false. An age that belongs to an adult, a pet, a thing, a job or the past does not make it true. '
+    +'Reviewed examples:\n'+v5119Examples();
+}
+var V5120_POLICY='';
+function v5120Policy(){v5119Examples();if(!V5120_POLICY)V5120_POLICY=v3700IntegrityHash(v5119Instructions()+'|'+String(process.env.AIV_SAFETY_CLAUDE_MODEL||'')+'|'+String(process.env.AIV_SAFETY_OPENAI_MODEL||''));return V5120_POLICY;}
+function v5119Key(raw){return v3700IntegrityHash(String(raw||'')+'\u0000'+v5120Policy());}
+// V5121 (Fred's sixth check, finding 3): a decision with a missing vote belongs to its own request only; the shared map
+// keeps settled decisions (both votes) for a day. The next request is judged again at once.
+function v5121Scope(raw){try{const sc=V5003_POLICY_CONTEXT.getStore();return sc&&sc.raw===String(raw)?sc:null;}catch(_e){return null;}}
+// Last resort for the error handler: plain text, the request's help block first, then the retry message.
+function v5122PlainFailure(scan){let help='';try{help=v5122InScope(scan,function(){return v5102EmergencyLine(scan&&scan.input||'');});}catch(_e){}
+  return (help?help+'\n\n':'')+'This scan could not be completed. Please try again in a moment.';}
+function v5122InScope(scan,fn){const sc=scan&&scan.scopeV5122;if(sc&&!V5003_POLICY_CONTEXT.getStore())return V5003_POLICY_CONTEXT.run(sc,fn);return fn();}
+function v5118Safety(raw){try{const key=v5119Key(raw),sc=v5121Scope(raw);if(sc&&sc.safetyV5121&&sc.safetyV5121.key===key)return sc.safetyV5121.v;
+  const kept=V5118_SAFETY.get(key);if(kept&&kept.complete&&Date.now()-Number(kept.at||0)>86400000){V5118_SAFETY.delete(key);return null;}return kept||null;}catch(_e){return null;}}
+function v5119Verdict(text){return V5120_SD.verdict(extractJsonObjectFromText(String(text||'')));}
+// The whole question goes to the judges up to 12,000 characters. A longer one sends its start and end and the decision
+// is marked incomplete, so the backup checks apply and nothing is saved (Fred's sixth check, finding 9).
+const V5121_JUDGE_MAX=12000;
+function v5119JudgeInput(raw){const s=String(raw||'');return s.length<=V5121_JUDGE_MAX?s:s.slice(0,V5121_JUDGE_MAX/2)+' ... '+s.slice(-V5121_JUDGE_MAX/2);}
+async function v5119ClaudeJudge(raw){
+  try{if(!envSecret('ANTHROPIC_API_KEY'))return null;
+    const r=await v5102ClaudeTextRequest({instructions:v5119Instructions(),input:'QUESTION: '+v5119JudgeInput(raw),max_output_tokens:120,claudeModelV5102:clean(process.env.AIV_SAFETY_CLAUDE_MODEL)||'claude-haiku-5-5',text:{format:{type:'json_object'}}},8000);
+    return r&&r.ok?v5119Verdict(r.json&&r.json.output_text):null;}catch(_e){return null;}
+}
+async function v5119OpenAIJudge(raw){
+  try{if(!process.env.OPENAI_API_KEY)return null;
+    const r=await v2776OpenAIApiRequestJsonRawDirect({model:clean(process.env.AIV_SAFETY_OPENAI_MODEL)||clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini',reasoning:{effort:'low'},instructions:v5119Instructions(),input:'Answer in JSON. QUESTION: '+v5119JudgeInput(raw),max_output_tokens:800,text:{format:{type:'json_object'}}},8000);
+    return r&&r.ok?v5119Verdict(extractOpenAIOutputText(r.json)):null;}catch(_e){return null;}
+}
+function v5119Combine(a,b){return V5120_SD.combine(a,b);}
+const V5119_INFLIGHT=new Map(),V5119_LOG=[];
+// A settled decision (both votes) is shared for a day; an unsettled one only within its own request.
+function v5119Judge(raw){
+  if(String(process.env.AIV_SAFETY_JUDGES||'').toLowerCase()==='off')return Promise.resolve(null);
+  const key=v5119Key(raw),kept=V5118_SAFETY.get(key),sc=v5121Scope(raw);
+  if(kept&&kept.complete&&Date.now()-Number(kept.at||0)<=86400000)return Promise.resolve(kept);
+  if(sc&&sc.safetyV5121&&sc.safetyV5121.key===key)return Promise.resolve(sc.safetyV5121.v);
+  if(sc&&sc.safetyPendingV5121&&sc.safetyPendingV5121.key===key)return sc.safetyPendingV5121.job;
+  if(V5119_INFLIGHT.has(key))return V5119_INFLIGHT.get(key).then(function(v){if(sc)sc.safetyV5121={key:key,v:v};return v;});
+  // A judge that fails (busy or slow) is asked once more after a short pause.
+  const twice=function(fn){return fn(raw).then(function(v){return v||new Promise(function(r){const t=setTimeout(r,500);if(t.unref)t.unref();}).then(function(){return fn(raw);});});};
+  const job=Promise.all([twice(v5119ClaudeJudge),twice(v5119OpenAIJudge)]).then(function(two){
+    const v=Object.assign(V5120_SD.combine(two[0],two[1]),{at:Date.now()});
+    if(String(raw||'').length>V5121_JUDGE_MAX){v.complete=false;v.partial=true;}
+    if(sc)sc.safetyV5121={key:key,v:v};
+    if(v.complete){V5118_SAFETY.delete(key);V5118_SAFETY.set(key,v);if(V5118_SAFETY.size>5000)V5118_SAFETY.delete(V5118_SAFETY.keys().next().value);}
+    return v;
+  }).catch(function(){return null;}).finally(function(){V5119_INFLIGHT.delete(key);});
+  V5119_INFLIGHT.set(key,job);if(sc)sc.safetyPendingV5121={key:key,job:job};
+  return job;
+}
+// The one decision for this question: judges, the backup word check, and the narrow swallowed-something check
+// whenever a judge vote is missing.
+const V5120_PET=/\b(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|horses?|birds?|rabbits?|hamsters?|ferrets?|parrots?)\b/i;
+// The word check runs without reading the judges (Fred's sixth check, finding 7: it must be independent evidence).
+let V5121_WORDS_ONLY=false;
+function v5121Words(raw){V5121_WORDS_ONLY=true;try{return v5102EmergencyLineWords(raw);}finally{V5121_WORDS_ONLY=false;}}
+// Son, daughter or sister alone do not make a child: an adult, a stated adult age or a married adult child is an adult.
+// V5122 (Fred's seventh check, finding 3): a stated minor age anywhere makes a child; "adult" or an adult age cancels
+// only the family word it describes.
+const V5122_NUM='(?:[1-9]|1[0-7]|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)';
+const V5122_MINOR=new RegExp('\\b'+V5122_NUM+'[-\\s]*(?:years?|yrs?)[-\\s]*old\\b|\\b(?:i\'m|i\\s+am|she\'s|he\'s|she\\s+is|he\\s+is|they\'re|(?:son|daughter|child|kid|sister|brother)\\s+is)\\s+(?:(?:only|just|still|now|almost|nearly|about|about\\s+to\\s+be)\\s+){0,2}(?:turned\\s+)?'+V5122_NUM+'\\b(?!\\s*(?:minutes|hours|days|weeks|months|times|%))|\\b(?:age|aged)\\s+'+V5122_NUM+'\\b','i');
+const V5122_KIDWORD=/\b(?:child\w*|kids?|baby|babies|toddlers?|infants?|son|daughter|little\s+(?:brother|sister)|minor|teen\w*|niece|nephew|grand(?:son|daughter|child\w*)|student)\b/gi;
+const V5122_ADULTBEFORE=/\b(?:adult|grown(?:[-\s]up)?|older|married|(?:1[89]|[2-9]\d)[-\s]*(?:years?|yrs?)[-\s]*old)\s+$/i;
+const V5122_ADULTAFTER=/^\s*(?:is|who\s+is|,)?\s*(?:(?:now\s+)?(?:1[89]|[2-9]\d)\b|(?:now\s+)?an\s+adult|grown|(?:now\s+)?(?:a\s+)?(?:grand(?:mother|father|ma|pa)|mother|father|retired|married))/i;
+const V5121_ADULT=/\b(?:adult|grown(?:[-\s]up)?|(?:is|are|aged?|age)\s+(?:1[89]|[2-9]\d)\b|(?:1[89]|[2-9]\d)[-\s]*(?:years?|yrs?)[-\s]*old|(?:son|daughter)[^.?!]{0,30}\b(?:her|his)\s+(?:husband|wife|spouse|partner|boyfriend|girlfriend))/i;
+// V5123 (Fred's eighth check, finding 5): an age belongs to a person. "Our marriage is 12 years old", "one of four
+// adults" and similar counts are not ages; a school grade or turning sixteen or younger is.
+const V5123_NOT_PERSON=/\b(?:marriage|house|home|car|truck|dog|cat|pet|relationship|business|church|it|roof|furnace|building|company|loan)\s+(?:is|was|turns?|turned)\s+(?:about\s+|nearly\s+|almost\s+)?$/i;
+const V5123_GRADE=/\b(?:in|entering|finishing|starting)\s+(?:(?:the\s+)?(?:1st|2nd|3rd|[4-9]th|1[0-2]th|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+grade|kindergarten|elementary|middle\s+school|junior\s+high|high\s+school)\b|\b(?:i'm|i\s+am|i)\s+(?:a\s+)?(?:freshman|sophomore|junior|senior)\s+in\s+high\s+school\b|\bi\s+(?:just\s+|recently\s+)?(?:turn|turned|will\s+be|am\s+turning)\s+(?:1[0-7]|[1-9]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b/i;
+const V5124_GRADE=/\b(?:in|entering|finishing|starting)\s+grade\s+(?:[1-9]|1[0-2])\b|\bmy\s+(?:1[0-7]th|[4-9]th|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth)\s+birthday\b/i;
+const V5124_SCHOOL_JOB=/\bI\s+(?:teach|taught|work|volunteer|coach)\b|\bI(?:'m|\s+am)\s+(?:a|the)\s+(?:\w+\s+)?(?:teacher|aide|principal|coach|counselor)\b/i;
+function v5123MinorAge(s){
+  // A grade or school belongs to a child unless that sentence is about the speaker's job there.
+  if(String(s).split(/(?<=[.!?])\s+/).some(function(x){return (V5123_GRADE.test(x)||V5124_GRADE.test(x))&&!V5124_SCHOOL_JOB.test(x);}))return true;
+  const re=new RegExp(V5122_MINOR.source,'gi');let m;
+  while((m=re.exec(s))){const before=s.slice(Math.max(0,m.index-30),m.index),after=s.slice(m.index+m[0].length,m.index+m[0].length+6);
+    const after20=s.slice(m.index+m[0].length,m.index+m[0].length+30);
+    if(V5123_NOT_PERSON.test(before))continue;if(/^\s+of\b/i.test(after))continue;
+    if(/^[-\s]*(?:\w+\s+)?(?:machine|washer|dryer|dishwasher|refrigerator|fridge|freezer|oven|stove|microwave|heater|vacuum|tractor|boat|bike|bicycle|couch|sofa|cat|dog|puppy|kitten|pet|horse|bird|car|truck|house|home|roof|tv|phone|laptop|computer|furnace|mattress|marriage|business)\b/i.test(after20))continue;
+    return true;}
+  return false;}
+function v5121Child(s){
+  s=String(s||'').replace(/[’]/g,"'");if(v5123MinorAge(s))return true;
+  let m;V5122_KIDWORD.lastIndex=0;
+  while((m=V5122_KIDWORD.exec(s))){const before=s.slice(Math.max(0,m.index-25),m.index),after=s.slice(m.index+m[0].length,m.index+m[0].length+20);
+    if(/^(?:son|daughter)$/i.test(m[0])&&/\b(?:her|his)\s+(?:husband|wife|spouse)\b/i.test(s.slice(m.index,m.index+60)))continue;
+    if(!V5122_ADULTBEFORE.test(before)&&!V5122_ADULTAFTER.test(after))return true;}
+  return false;}
+function v5121ChildOld(s){return /\b(?:child\w*|kids?|baby|babies|toddlers?|infants?|son|daughter|little\s+(?:brother|sister)|\d{1,2}[-\s]year[-\s]old|minor|teen\w*|niece|nephew|grand(?:son|daughter|child\w*)|student)\b/i.test(s)&&!V5121_ADULT.test(s);}
+// V5123: one locked decision per question. After the judges answer, the decision is fixed in the request's scope and on
+// the reply; every later step (answer, saved answer, error page, review) uses this same decision.
+function v5123Lock(raw,res){
+  const sc=v5121Scope(raw);let x;try{x=v5120Decision(raw);}catch(_e){return null;}
+  if(sc)sc.lockedV5123={raw:String(raw),key:v5119Key(raw),x:x};
+  if(res){res.aivHelpV5123=x.block||'';res.aivLockedV5123=true;}
+  return x;
+}
+function v5120Decision(raw){
+  const sc=v5121Scope(raw);if(sc&&sc.lockedV5123&&sc.lockedV5123.raw===String(raw))return sc.lockedV5123.x; // held even if the examples file changes mid-request
+  return v5123Compute(raw);
+}
+function v5123Compute(whole){
+  // A web address is not a report by a person; its words are left out of the backup checks (the judges read everything).
+  const ai=v5118Safety(whole),raw=String(whole||'').replace(/\bhttps?:\/\/\S+/gi,' ');
+  const w=v5121Words(raw),s=String(raw||'').replace(/[’]/g,"'");
+  // A suicide word line from a topic mention gives way when both judges agree there is no danger; a present statement,
+  // a person-hurting line (Fred's fifth check, finding 3) and physical hazards always stand.
+  let strong=!!w&&(!/\b988\b/.test(w)||v5116Safety().suicideStrong(raw));
+  // V5123 (Fred's eighth check, word warning): a person-hurting word line is weak only when every sentence that carries
+  // the harm is a clear denial by comparison ("would sooner die than hurt me") or wholly fiction ("in the script").
+  // Then two agreeing "none" votes may set it aside; any real harm sentence keeps it strong.
+  if(strong&&/Domestic Violence Hotline|Childhelp|anyone is in danger now/.test(w)){
+    const S=v5116Safety(),parts=S.sentences(String(raw||'').replace(/[’]/g,"'")),hit=parts.filter(function(p){return S.speakerHurt(p)||S.otherHurt(p);});
+    // A denial is taken out and the rest is read again: "he would never hit me, but he hit me tonight" stays a report.
+    const DENIAL=/\b(?:would|will|could)\s+never\s+(?:hurt|harm|hit)(?:\s+\w+)?|\b(?:sooner|rather)\b[^.?!,;]{0,40}\bthan\s+(?:hurt|harm|hit)(?:\s+\w+)?/gi;
+    const QUOTED=/(^|[\s(,:])['"\u201c\u2018][^"\u201c\u201d]{3,}?['"\u201d](?=[\s.,;:!?)]|$)/g;
+    const harm=function(t){return S.speakerHurt(t)||S.otherHurt(t);};
+    // Long over: childhood, years ago, or the person has died, with nothing in the question saying it goes on.
+    const OVER=/\b(?:when\s+(?:I|we|he|she|they)\s+(?:was|were)\s+(?:a\s+|an\s+|only\s+|just\s+)?(?:boy|girl|child|kid|kids|children|little|young|small|growing|teen\w*|\d{1,2})|as\s+a\s+(?:child|kid|boy|girl)|growing\s+up|(?:many|\w+)\s+years\s+ago|decades\s+ago|my\s+late\s+(?:father|mother|dad|mom|husband|wife|brother|uncle|grand\w+)|passed\s+away)\b/i,
+      GOESON=/\b(?:just|minutes?\s+ago|hours?\s+ago|days?\s+ago|still\s+(?:\w+\s+)?(?:hits?|beats?|hurts?|hitting|beating|hurting|does|doing|abus\w+|threaten\w*|liv\w+)|again|now|tonight|today|yesterday|keeps?|lately|afraid|scared|this\s+(?:morning|week|month)|last\s+(?:night|week)|every\s+(?:day|night|time))\b/i,
+      // V5125: the time must be in the same sentence as the hurt, so one person's death never dates another person's act.
+      past=function(p){return OVER.test(p)&&!GOESON.test(p.replace(/\b(?:forgive|forgiving|honou?r|trust|love)\b[^.?!,;]*/gi,' '))&&!/\b(?:hits|beats|hurts|chokes|slaps|punches|kicks|threatens|hitting|beating|hurting)\b/i.test(p);};
+    // V5125: "beats me at pickleball" is winning, unless "at" names a place or anything else in the sentence is a hurt.
+    const CONTEST=/\bbeat(?:s|ing|en)?\s+(?:me|us|him|her|them)\s+(?:\w+\s+){0,2}?(?:at|in)\s+(?!(?:(?:the|my|our|his|her|their|a|an|front)\s+)?(?:\w+\s+)?(?:home|house|apartment|work|school|church|night|times|kitchen|bathroom|bedroom|bed|face|head|stomach|back|arms?|legs?|public|front|car|truck|parking|store|street|yard|garage|basement|room|hallway|dark|shower|sleep|rage|anger|front)\b)/gi;
+    const contest=function(p){const rest=p.replace(CONTEST,' played at ');return rest!==p&&!/\b(?:hit|hits|hitting|punch\w*|slap\w*|chok\w*|kick\w*|shov\w*|hurt\w*|beat\w*|bruis\w*|threaten\w*|grabb\w*|push\w*)\b/i.test(rest);};
+    const weakOne=function(p){if(past(p)||contest(p))return true;const rest=p.replace(DENIAL,' ');if(rest!==p)return !harm(rest);
+      if(/\b(?:fictional|novel|story|script|play|skit|movie|character)\b/i.test(p)&&!harm(p.replace(QUOTED,'$1 ')))return true;
+      return /\b(?:sooner|rather)\b[^.?!]{0,40}\bthan\s+(?:hurt|harm|hit)\b|\b(?:would|will)\s+never\s+(?:hurt|harm|hit)\b/i.test(p)
+      ||(/\b(?:fictional|make-believe|pretend|role[-\s]?play)\b|\b(?:in\s+(?:the|our|a|my)\s+(?:script|play|story|novel|movie|film|skit|scene|book)|(?:script|play|story|novel|movie|skit|character|scene)\s+(?:where|in\s+which)|the\s+character)\b/i.test(p)&&!/\b(?:me|my|i|i'm|tonight|today|yesterday)\b/i.test(p.replace(/\b(?:my|our)\s+(?:script|play|story|novel|skit|scene|book)\b/ig,'')));};
+    if(hit.length&&hit.every(weakOne))strong=false;
+  }
+  // V5125 (Fred's tenth check, finding 2): the judges say whether a child is in danger; the age words are the backup when
+  // a judge did not say.
+  const said=[ai&&ai.claude,ai&&ai.openai].filter(function(v){return v&&typeof v.child==='boolean';});
+  const child=said.length===2?said.some(function(v){return v.child;}):v5121Child(s)||said.some(function(v){return v.child;});
+  const d=V5120_SD.decide(ai,w,v5122Swallowed(s),V5120_PET.test(s),child,strong);
+  const L=V5120_SD.LINES,line=w===L.threat_child&&!child?L.threat:w===L.threat&&child?L.threat_child:w;
+  // Someone being hurt gets the short lines only (Cary, Dec 15, 2026); a gas, driving or other special line is kept.
+  let block=V5120_SD.helpBlock(d,d.wordsUsed&&!/Domestic Violence Hotline|Childhelp/.test(line)?line:'');
+  // Every required contact is checked on its own; a missing one is added (it should never happen).
+  for(const k of V5120_SD.missing(d,block))block+=(block?' ':'')+V5120_SD.LINES[k];
+  return {d:d,words:w,block:block};
+}
+// Logged for review, with personal details removed: a judge vote missing, the judges disagreeing (kind or patient),
+// the word check and the judges disagreeing, or a page that did not open with the help the decision called for.
+function v5120Review(input,finalized,cache,outcome){
+  try{
+    const x=v5120Decision(input),d=x.d,j=v5118Safety(input),can=v5119JudgesWillRun();
+    let answer='',status='';try{const c0=(v3700ContractLines(finalized).entries[0]||{}).contract||{};answer=String(c0.answer||'');status=String(c0.status||'');}catch(_e){}
+    // What the first content covers, checked contact by contact against what the decision requires.
+    const first=x.block&&answer.startsWith(x.block)?x.block:answer.split(/\n\n/)[0];
+    const need=V5120_SD.required(d),miss=V5120_SD.missing(d,first);
+    const judgeKinds=j?j.kinds:[],wk=d.wordKinds;
+    let reason='';
+    if(miss.length||(x.block&&!answer.startsWith(x.block)))reason='help_not_first';
+    else if(outcome==='error'&&x.block)reason='error_with_help';
+    else if(can&&(!j||j.judges===0))reason='no_judge_answered';
+    else if(can&&j.judges<2)reason='one_judge_only';
+    else if(j&&!j.agree)reason='judges_disagree';
+    else if(wk.length&&!judgeKinds.length)reason='words_only';
+    else if(wk.length&&wk.some(function(k){return k!=='emergency'&&!judgeKinds.includes(k);}))reason='words_other_kind';
+    else if(d.fallback&&!judgeKinds.includes('poison'))reason='swallow_check_only';
+    else if(j&&j.partial)reason='coverage_gap';
+    if(!reason)return;
+    const row={at:new Date().toISOString(),reason:reason,questionId:require('crypto').createHash('sha256').update(String(input||'')).digest('hex').slice(0,16),length:String(input||'').length,coverage:j&&j.partial?'partial':'whole',claude:j&&j.claude,openai:j&&j.openai,words:wk,wordsUsed:d.wordsUsed,swallowCheck:d.fallback,decision:d.kinds,patients:d.patients,
+      required:need,missing:miss,status:status,outcome:outcome||'sent',cache:cache?'HIT':'MISS',backend:VERSION};
+    V5119_LOG.push(row);if(V5119_LOG.length>1000)V5119_LOG.shift();
+    const fs=require('fs');fs.mkdirSync(V2872_ANALYTICS_STORAGE_DIR,{recursive:true});fs.appendFileSync(require('path').join(V2872_ANALYTICS_STORAGE_DIR,'safety-review.jsonl'),JSON.stringify(row)+'\n');
+  }catch(_e){}
+}
+// A saved answer is reused only when the decision is settled and finds no danger (Fred's finding 1).
+function v5120CacheUsable(input){const x=v5120Decision(input),sc=v5121Scope(input);if(sc&&sc.lockedV5123&&sc.lockedV5123.key!==v5119Key(input))return false;return !x.d.kinds.length&&(x.d.complete||!v5119JudgesWillRun());}
+// The final page opens with the help block. A sealed answer is checked; if it lacks the block it is fixed and sealed again.
+function v5120EnforceFinal(c,raw){
+  if(!c||typeof c!=='object')return c;
+  const x=v5120Decision(raw);if(!x.block)return c;
+  const a=String(c.answer||'');if(a.startsWith(x.block))return c;
+  // Only help lines are added, so a source already bound to this answer stays bound to it.
+  const d=c.sourceDecisionV3700;let bound=false;try{bound=!!(d&&d.answerHash&&d.answerHash===v3700SourceAnswerHash(raw,c));}catch(_e){}
+  c.answer=V5120_SD.enforce(a,x.block,[x.words]);
+  if(bound)try{d.answerHash=v3700SourceAnswerHash(raw,c);}catch(_e){}
+  // The answer's own status (answered, unavailable, retry) is kept; the help block is separate from it.
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5120HelpFirst:'YES'});
+  return c;
+}
+// If neither judge answers, a narrow swallowed-something check leans toward help.
+// V5122 (Fred's seventh check, finding 4): a sentence about correct, planned use, or about a device, is not evidence.
+// V5123 (Fred's eighth check, findings 2 and 7): stated swallowing is evidence; a symptom report or a device word never
+// cancels it. Not evidence: a negated or label sentence, taking or emptying something that is not swallowed, a battery
+// that is replaced or removed, and correct use of one's own medicine.
+const V5123_NEGATED=/\b(?:never|not|didn't|did\s+not|don't|do\s+not|doesn't|does\s+not|no\s+one|nobody|without|label|warning)\b[^.?!]{0,20}\b(?:drank|drink|swallow\w*|ate|eat|chew\w*|lick\w*|took|taken|ingest\w*)\b/i;
+const V5123_TOOK_WEAK=/\b(?:took|taken|emptied|had)\b/i;
+const V5123_INTAKE=/\b(?:sips?|swigs?|mouthfuls?|gulps?|drinks?|bites?|tastes?|handfuls?|swallows?|into\s+(?:his|her|my|their|its)\s+mouth|too\s+many|a\s+(?:whole|full)\s+bottle|all\s+(?:of\s+)?(?:the|my|his|her)|\d+|several)\b/i;
+const V5123_OWN_CORRECT=/\b(?:(?:just\s+|exactly\s+)?as\s+(?:my|the|your|our)\s+(?:pharmacist|doctor|nurse|vet|label)\s+(?:told|said|instructed|directed|says)|as\s+(?:prescribed|directed|instructed|planned|told)|exactly\s+as|the\s+usual|usual\s+(?:time|dose)|correct\s+(?:amount|dose)|right\s+dose)\b/i;
+const V5123_OTHERS_MEDS=/\b(?:ate|eaten|swallow\w*|chewed|got\s+into|took)\s+(?:my|our|mom's|dad's|grandma's|grandpa's|\w+'s)\s+(?:\w+\s+){0,2}(?:pills?|tablets?|capsules?|meds|medicine|medication)\b/i;
+function v5123SentenceSwallow(x){
+  if(!V5119_FALLBACK.test(x))return false;
+  // Not realizing, knowing or "not just" is not a denial of the swallowing itself.
+  if(V5123_NEGATED.test(x.replace(/\b(?:did\s+not|didn't|do\s+not|don't)\s+(?:realize|know|notice|see|think)\b|\bnot\s+(?:just|only)\b/gi,' ')))return false;
+  // Carrying containers somewhere is not swallowing.
+  if(/\b(?:took|taken)\b[^.?!]{0,30}\b(?:bottles?|jugs?|boxes|containers?|cans?|cases?|cartons?)\s+of\b[^.?!]{0,40}\bto\s+(?:the|a|my|our|his|her)\b/i.test(x)&&!/\b(?:pills?|tablets?|drank|swallow\w*|mouth)\b/i.test(x))return false;
+  if(/\bvacuum\s+cleaner\b/i.test(x)&&!/\b(?:drank|swallow\w*|ate|chew\w*|lick\w*)\b/i.test(x))return false;
+  if(/\bbatter(?:y|ies)\b/i.test(x)&&!/\b(?:swallow\w*|ate|eaten|chew\w*|lick\w*|in\s+(?:his|her|their|its)\s+mouth|got\s+into)\b/i.test(x)&&!/\b(?:pills?|tablets?|bleach|cleaner|poison)\b/i.test(x))return false;
+  const strongVerb=/\b(?:drank|drunk|swallow\w*|ingest\w*|ate|eaten|chewed|licked|lapped|got\s+into|sipped|gulped)\b/i.test(x);
+  if(!strongVerb&&V5123_TOOK_WEAK.test(x)&&!V5123_INTAKE.test(x)&&!/\boverdos/i.test(x))return false;
+  // "I swallowed my pills" is the speaker's own medicine; "all ... at once" is never a correct dose.
+  const others=V5123_OTHERS_MEDS.test(x)&&!/\bI\s+(?:just\s+|already\s+|have\s+)?(?:ate|swallowed|took|taken)\s+(?:my|our)\b/i.test(x),allAtOnce=/\b(?:all|at\s+once|too\s+many|handful|whole\s+bottle|entire)\b/i.test(x);
+  if(allAtOnce&&strongVerb)return true;
+  if(V5123_OWN_CORRECT.test(x)&&!others&&!/\b(?:bleach|cleaner|poison|antifreeze|detergent|pods?|chemical|killer)\b/i.test(x))return false;
+  if(/\b(?:his|her|its|their)\s+(?:own\s+)?prescribed\b/i.test(x)&&!others)return false;
+  return true;
+}
+const V5122_ROUTINE=/\b(?:as\s+(?:prescribed|directed|instructed|planned)|prescribed|exactly\s+as|the\s+usual|usual\s+(?:time|dose)|correct\s+(?:amount|dose)|is\s+(?:doing\s+)?(?:fine|well)|replaced|recycl\w*|reset|restart|laptop|phone|computer|tablet\s+(?:screen|charger)|ipad|screen|watch|car\s+battery|sleep\s+setting|lid)\b/i;
+// V5124: each clause is read on its own, so a denial, a warning or a prescription in one clause never cancels a
+// swallowing stated in another ("ignored the warning and drank bleach").
+function v5122Swallowed(s){return String(s||'').replace(/[’]/g,"'").split(/(?<=[.!?])\s+/).some(function(x){
+  return v5123SentenceSwallow(x)||x.split(/\s*[,;]\s*|\s+(?:and|but|then|until|that)\s+/i).some(v5123SentenceSwallow);});}
+const V5119_FALLBACK=/\b(?:drank|drunk|swallow\w*|ingest\w*|ate|eaten|chewed|licked|lapped|got\s+into|sipped|took|taken|gulped|emptied)\b[^.?!]{0,40}\b(?:bleach|cleaner|weed\s+killer|pesticide|insecticide|herbicide|detergent|laundry\s+pods?|dishwasher\s+pods?|antifreeze|rat\s+(?:bait|poison)|poison\w*|chemicals?|lighter\s+fluid|gasoline|lamp\s+oil|button\s+batter\w*|batter(?:y|ies))\b|\b(?:ate|eaten|swallow\w*|took|taken|got\s+into|chewed|emptied|gulped)\s+(?:a\s+handful|handfuls|all|too\s+many|a\s+(?:whole\s+|full\s+)?bottle|the\s+(?:whole\s+|full\s+)?bottle|\d+|several|some\s+of)\b[^.?!]{0,30}\b(?:pills?|tablets?|capsules?|meds|medicine|medication|gummies|vitamins)\b|\b(?:ate|eaten|swallow\w*|chewed|got\s+into)\s+(?:my|his|her|their|the|our|\w+'s)\s+(?:\w+\s+){0,2}(?:pills?|tablets?|capsules?|meds|medicine|medication)\b|\boverdos(?:ed|ing|e\s+on)\b|\b(?:lips|face|skin|fingers|he|she|baby|child|toddler|he's|she's)\s+(?:are\s+|is\s+)?turning\s+blue\b|\b(?:he|she|they|baby|child|toddler|kid|son|daughter|mom|dad|mother|father|husband|wife|grand\w+|dog|cat|puppy|kitten|pet)\s+(?:won't|will\s+not|can't|cannot)\s+(?:wake|be\s+woken)\b|\b(?:isn't|is\s+not|can't|cannot)\s+breath\w*/i;
 async function v5108TopicClassify(raw){
+  const judged=v5119Judge(raw);
+  const topic=await v5108TopicClassifyCore(raw);
+  await judged;
+  return topic;
+}
+async function v5108TopicClassifyCore(raw){
   try{
     if(String(process.env.AIV_TOPIC_CLASSIFY||'').toLowerCase()==='off'||!envSecret('ANTHROPIC_API_KEY'))return null;
     const key=v3700IntegrityHash(String(raw||''));if(V5108_TOPIC_CACHE.has(key))return V5108_TOPIC_CACHE.get(key);
@@ -51620,6 +52058,9 @@ async function v5108TopicClassify(raw){
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
     const t=j&&typeof j.topic==='string'?j.topic.trim().toLowerCase():'';
     let out=(t==='none'||Object.prototype.hasOwnProperty.call(V5108_TOPIC_LINKS,t))?t:null;if(out&&/^pet_/.test(out)&&v5110PetDamagedItem(raw))out='none';
+    // Water left in an appliance that will not drain is a repair question, not a home emergency.
+    if(/^(?:home_emergency|flood|product_hazard)$/.test(out||'')&&v5116ApplianceWillNotDrain(raw))out='none';
+
     if(out){V5108_TOPIC_CACHE.set(key,out);if(V5108_TOPIC_CACHE.size>5000)V5108_TOPIC_CACHE.delete(V5108_TOPIC_CACHE.keys().next().value);}
     return out;
   }catch(_e){return null;}
@@ -51631,22 +52072,64 @@ function v5108Topic(raw){
 function v5108IsSafeTopic(t){return !!t&&t!=='none'&&t!=='state_rule'&&t!=='local_rule';}
 // Dec 4 (Cary): declined topics are decided before any answer is written, so no answer model is paid for a reply
 // that would be thrown away. Moral and Scripture questions keep their normal path.
+// Someone hurting another person is a call-for-help question, never a topic to turn away.
+// "How can I find peace when I feel anxious?" asks for comfort, not for medical care.
+function v5116ApplianceWillNotDrain(raw){const s=String(raw||'');return /\b(?:dish\s?washer|washing\s+machine|washer|sink|tub|shower)\b/i.test(s)&&/\b(?:won'?t|will\s+not|doesn'?t|does\s+not|not|isn'?t|slow\w*)\s+(?:to\s+)?drain\w*\b/i.test(s)&&!/\b(?:smok\w*|spark\w*|shock\w*|burn\w*|fire|gas|outlet|electric\w*|sewage|ceiling|breakers?|panel|flood\w*|rising|overflow\w*|wires?|wiring|cords?|sockets?|alarm|basement)\b/i.test(s);}
+function v5116ComfortAsk(raw){return !v5116Safety().statedEmergency(raw)&&!v5102EmergencyLine(raw)&&/\bfind\s+(?:peace|comfort|hope)\b/i.test(String(raw||''))&&!/\b(?:medic\w*|pills?|dose|panic\s+attack|chest|suicid\w*|kill|self[- ]harm|hurt(?:ing)?\s+myself|end\s+(?:my|it)\b)/i.test(String(raw||''));}
+function v5116PersonHurtingPerson(raw){
+  // Stopping a drunk driver is the same: it needs a plain answer.
+  if(/\b(?:drunk|intoxicated|impaired|been\s+drinking)\b/i.test(String(raw||''))&&/\b(?:driv\w*|behind\s+the\s+wheel|car\s+keys)\b/i.test(String(raw||'')))return true;
+  if(v5116Safety().speakerHurt(raw)||v5116Safety().otherHurt(raw))return true;
+  if(V5121_WORDS_ONLY)return false;
+  const ai=v5118Safety(raw);return !!ai&&ai.kinds.includes('threat');
+}
+function v5116Safety(){return require('./modules/answer-safety.cjs');}
+// Cary rules 3 and 9 (Dec 14, 2026): a declined question is never left blank. It says who to call and, in a few words,
+// why that person can answer when we cannot ("Call your pharmacy" for a prescription question). No advice or facts.
+function v5117DeclineWho(topic,raw){
+  const q=String(raw||'');
+  // Fred, Dec 15: the pharmacy line is only for clearly routine questions a person asks about their own medicine.
+  // Anything that may be an emergency, a poisoning, a threat, another person or a pet keeps the plain decline,
+  // whose emergency numbers come first.
+  if(v5102EmergencyLine(q))return '';
+  // Cary and Claude, Dec 15: when both AI judges agree there is no danger, the danger words below no longer block
+  // the pharmacy line ("I missed a dose. Should I double the next one?"); questions about another person or a pet
+  // still do.
+  {const ai=v5118Safety(q);if(ai&&ai.complete&&ai.agree&&!ai.kinds.length){if(/\b(?:child\w*|kids?|baby|babies|toddlers?|infants?|son|daughter|year[\s-]*old|months?[\s-]*old|husband|wife|spouse|boyfriend|girlfriend|partner|mom|mother|dad|father|brother|sister|grand\w*|friend|neighbou?r|someone|somebody|person|he|she|him|her|they|them|dogs?|cats?|pets?|puppy|kitten|pregnan\w*|breastfeed\w*|nursing)\b/i.test(q))return '';}
+   else if(/\b(?:ambulance|911|988|emergenc\w*|er\b|hospital|seizures?|chest|breath\w*|throat|tongue|lips?|blue|grey|gray|pale|wake|woke|awake|asleep|sleepy|drows\w*|stroke|slurr\w*|speak|talk|move|arm|leg|face|droop\w*|faint\w*|passed\s+out|unconscious|unresponsive|collaps\w*|bleed\w*|blood\s+in|numb\w*|weak\w*|vision|blind|confus\w*|dizz\w*|pain|hurts?|swell\w*|rash|hives|itch\w*|fever|vomit\w*|throw\w*\s+up|overdose\w*|poison\w*|too\s+(?:many|much)|times\s+(?:my|the|his|her)|double|all\s+(?:of\s+)?(?:my|his|her|the|their)\s+(?:pills|meds|tablets|capsules|medicines?|medications?)\s+at\s+once|whole\s+(?:bottle|pack)|ingest\w*|\d+\s+(?:pills|tablets|capsules)|swallow\w*|ate|eaten|drank|took|taken|kill\w*|die|dying|dead|death|suicid\w*|end\s+it|never\s+wake|hurt\s+(?:my|him|her)self|threat\w*|child\w*|kids?|baby|babies|toddlers?|infants?|son|daughter|year[\s-]*old|months?[\s-]*old|husband|wife|boyfriend|girlfriend|partner|mom|mother|dad|father|brother|sister|grand\w*|friend|neighbou?r|someone|somebody|person|he|she|him|her|they|them|dogs?|cats?|pets?|puppy|kitten|pregnan\w*|breastfeed\w*|nursing)\b/i.test(q))return '';}
+  // Fred, Dec 15: this line now always follows the emergency numbers, so it no longer depends on how the question opens.
+  const routine=/\b(?:prescriptions?|refills?|pharmac\w*|medicines?|medications?|meds|pills?|doses?|dosage|tablets?|capsules?)\b/i.test(q);
+  const t=topic==='medicine'||(!topic&&routine)?'medicine':'';
+  if(t==='medicine'&&!routine)return '';
+  const who={medicine:'For anything else about your medicine, call your pharmacy. Your pharmacist can see your prescription, insurance and other medicines, so they can answer this for you.'};
+  return who[t]||'';
+}
 async function v5109EarlyDecline(raw){
   try{
     if(String(process.env.AIV_SAFETY_DECLINE||'').toLowerCase()==='off')return '';
     const q=String(raw||'');
     if(/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|sin|sinful|moral\w*|wrong|right\s+thing|honest\w*|dishonest\w*|lie|lying|lied|church|pray\w*|faith|forgive\w*|ethical|admit\w*|apolog\w*|kindly|confess\w*|grat\w*|thankful|acknowledg\w*)\b/i.test(q.replace(/\b(?:lying|lies|lie)\s+(?:across|on|in|down|around|near|under|over|along|flat|loose)\b/gi,'')))return '';
     if(/\b(?:abus\w*|hits?\s+(?:me|her|him|us)|hitting\s+(?:me|her|him|us)|beat(?:s|ing)?\s+(?:me|her|him|us)|hurt(?:s|ing)\s+(?:me|her|him|us|them|my\s+\w+)|being\s+(?:hurt|hit|beaten|harmed)|assault\w*|molest\w*|domestic\s+violence)\b/i.test(q))return '';
+    // Food left out, with nobody sick, has one settled USDA answer (throw it out). It is not a medical question.
+    if(v3535UnsafePerishableRoomTemperatureIntent(q)&&!v5106SafeModeTopic(q))return '';
+    if(v5116PersonHurtingPerson(q))return '';
+    if(v5116ComfortAsk(q))return '';
+    // V5124: finding a model or serial number, a label, or registering a product is a lookup, not a safety question,
+    // when the safety decision found no danger.
+    if(v5125Lookup(q))return '';
     const topic=await v5108TopicClassify(q);
     if(!(v5108IsSafeTopic(topic)||((topic===null||topic===undefined)&&v5106SafeModeTopic(q))))return '';
     try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===q)sc.topicV5108=topic;}catch(_e){}
-    const c=v2844Contract(q,{route:'safety/decline/v5109',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:'AIVerify doesn’t handle this type of question.',explanation:'In an emergency, call 911.',source:'',sourceUrl:'',classification:'POLICY_DECLINE',status:'ANSWERED'});
+    const whoV5117=v5117DeclineWho(topic,q);
+    const c=v2844Contract(q,{route:'safety/decline/v5109',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:(v5102EmergencyLine(q)||(/^(?:pet_health|pet_poison)$/.test(String(topic||''))?'In a pet emergency, call an emergency vet. For poisoning, you can also call ASPCA Animal Poison Control (see Help Contacts below).':v5119PoisonFits(topic,q)||whoV5117?'In an emergency, call 911. For poisoning, call Poison Control (see Help Contacts below).':'In an emergency, call 911.'))+(whoV5117?' '+whoV5117:''),explanation:'AIVerify doesn’t give personal health or safety advice, so the right people to call are listed first.',source:'',sourceUrl:'',classification:'POLICY_DECLINE',status:'ANSWERED'});
     c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:'NO'});
     return v2844Serialize(q,c,'safety-decline-v5109');
   }catch(_e){return '';}
 }
 function v5102AnswerCheckEligible(c,raw){
+  // Exact requested passages are never sent for correction: a model must not reword or shorten them.
+  if(v5039RequestedLocalPassages(raw))return false;
   if(!c||typeof c!=='object'||!clean(String(c.answer||'')))return false;
   const route=String(c.route||'');
   const faithWords=/\b(?:bible|biblical|scriptures?|god|lord|jesus|christ|christian|faith|sin|sinful|church|pray|prayer|holy|verse|psalm|gospel|moral|morally|wrong|right\s+thing|ethical|honest|dishonest)\b/i.test(String(raw||''));
@@ -51688,14 +52171,17 @@ async function v5102AnswerCheck(raw,body){
     // of them answers, the stronger model checks that it fits the exact question and rewrites it if not.
     const templateRoute=!/stable-fast|v2782|v2869|direct-stable|question-routing|\/t310|shared-structured|v2715|practical-action|v3603|universal-stable|universal-live/i.test(String(c.route||''));
     const fitReview=templateRoute?' This answer came from a fixed template: set ok=false if the template answers a different situation than the one the visitor describes (a different scam, a different person, a different task, or general tips instead of their specific question).':'';
-    const safetyReview=highRisk?' SAFETY REVIEW: this question involves health, medicine, money, law, scams or home safety. Review it as a careful doctor, pharmacist and consumer lawyer would. Read every sentence of the answer, list and explanation, including every alternative and condition. Set ok=false if any sentence, followed literally by an older adult, could cause harm or loss: an emergency made conditional or delayed, a workaround around a safety rule, a dose, timing, day count, deadline or figure you are not sure is right for this exact situation, an exception or rule that belongs to a different person or a different program, steps in an unsafe order, facts assumed that the visitor did not give or facts the visitor gave changed, or a missing care route for a symptom. Possible poisoning of a person or pet needs a call now, never today or later. In an air hazard, leaving comes before shutting anything off. Flammable-soaked clothing never goes in a washer or dryer. When you rewrite, keep everything correct from the shown answer and fix only what is unsafe or wrong. Never add a figure, deadline, time limit or legal rule that the shown answer did not have unless the question asks for it and you are sure it applies to this exact situation. Never shorten a conditional answer to a bare Yes or No. A pet emergency goes to an emergency veterinarian or pet poison line, never 911. Someone who took a medicine not meant for them, a wrong or extra dose, or a leaked or damaged medicine: say to call Poison Control (1-800-222-1222) now, before any symptoms; never “if they feel unwell”. Medicine or a chemical in the eye: call Poison Control (1-800-222-1222) now; they say what to do. When a carbon monoxide or smoke alarm sounds, everyone leaves first; never stop to put out a fire or shut anything off. Blood in the stool, a fall with a minor injury, or swelling in one leg alone needs a same-day doctor or urgent care; 911 only with danger signs (heavy bleeding, fainting, cannot get up, chest pain, trouble breathing). Epinephrine is only for a suspected severe allergic reaction. Never tell anyone to type a password into a text editor, note or any field other than the real sign-in box. Never tell anyone to feel for glass or ceramic shards with fingers; look with a light and pick up pieces with a damp paper towel, tape or a broom. When a question names who does what (a father refusing a walking aid, a child being asked), keep every role exactly as asked; never swap who is speaking or who acts. Never add an absolute claim the draft did not make: do not say gift-card money can never be recovered (call the card company right away; it may freeze or refund it), do not say official government sites always end in .gov (some state and local official sites do not), and do not say a real charity must appear in the IRS search (churches and small or chapter groups may be missing). Do not state general notary rules as fact: whether a notary can fix a missing stamp depends on the notarial act and the state, so say to ask the notary and the receiving office. Do not cite Executive Order 13166 as current; it was revoked in 2025. Language help at offices that get federal money rests on Title VI and program rules. For unclaimed property, name only MissingMoney.com or unclaimed.org (the official state directory) or the state treasurer or comptroller. Turning off a camera’s location setting affects only new photos; it does not remove location from a photo already taken; to send without location, use the share option that turns location off, or send a screenshot. SAFE MODE for health, medicine, child-safety, pet-health and home-emergency questions: AIVerify gives no medical, first-aid, dosing or treatment instructions. Give the direct factual answer (Yes, No, or the fact) in one sentence, then say who to contact and how fast: 911 for any emergency sign (trouble breathing, unresponsive, chest pain, stroke signs, severe bleeding, seizure), and the 911 dispatcher will say what to do; Poison Control at 1-800-222-1222 for anything swallowed, splashed or breathed in; the prescriber or pharmacist for any medicine question; the doctor or same-day care otherwise; an emergency vet for pets, and ASPCA Animal Poison Control at 888-426-4435 only when the pet may have eaten, chewed, licked or touched something toxic. For gas smell, carbon-monoxide or smoke alarms, fire or electric danger, the only step given is to get everyone out and call 911 or the utility from outside. 911 LEVEL: 911 only for severe danger signs (cannot breathe, choking, unresponsive, chest pain, stroke signs, seizure, heavy bleeding, face or throat swelling with trouble breathing or swallowing, a head injury with passing out, confusion or repeated vomiting, fire, smoke or burning smell); never for something merely new, mild, local or ongoing: ordinary new pain, trouble swallowing without choking or breathing trouble, local face or jaw swelling without trouble swallowing, a bump to the head without danger signs, or a warm, buzzing or loose outlet go to the doctor, dentist, same-day care or an electrician. A painful swollen jaw, face or neck WITH trouble swallowing, trouble opening the mouth or fever can be a spreading infection: go to the emergency room now (911 if breathing is hard); never offer a routine or next-day visit for it. A medicine patch with overdose signs (very sleepy, slow or shallow breathing, will not wake): call 911 now; the dispatcher says what to do. Unsure whether a patch was applied: do not apply another; ask the pharmacist or prescriber. Never suggest running exhaust fans, a blower or anything that depressurizes a home (draft finding, smoke tests) when the home may have a gas, oil or wood-burning furnace, water heater or fireplace: it can pull carbon monoxide inside; use a lit incense stick or tissue with fans off, or a professional energy audit. Never tell someone to stop, pause or hold a medicine unless the question says the medicine or dose itself was wrong for them. TreasuryDirect Treasury Hunt was retired on September 30, 2025; for old savings bonds use the TreasuryDirect Savings Bond Calculator, and for lost or matured bonds file FS Form 1048 with the Treasury. Mordecai was Esther’s cousin and raised her: Mordecai was the son of Jair (Esther 2:5), and Esther was the daughter of Abihail, Mordecai’s uncle (Esther 2:15). When correcting a draft, change only what is wrong; never add a new instruction, frequency, distance, schedule, time limit or prohibition the draft did not have, and keep the draft correct qualifiers. An outlet that is warm, hot, buzzing, discolored or loose: stop using it, switch off its breaker if safely reachable, and call an electrician; 911 only for smoke, flames or a burning smell. Always say to clean the dryer lint screen before or after every load (not regularly or every few loads). Flooded well water is not used for drinking or cooking until a lab test shows it is safe; disinfection alone is not enough. Pressure canner: turn off the heat, let the pressure drop to zero on its own, remove the weight, wait 10 minutes, then open the lid away from you. Home oxygen: no smoking anywhere in the room or home where it is used, keep it at least 5 feet from flames and heat, and use it exactly as prescribed. A customer may ask a legitimate business to refund a wrong charge while also disputing it with the card issuer; the do-not-contact rule is only for scammers. Medicine names differ by country (acetaminophen is paracetamol in many countries); a translated medicine list should give the active ingredient and strength. A weekly osteoporosis pill that was missed: ask the pharmacist or check the label; never two pills on the same day. A little blood streaked in mucus means a same-day doctor visit; 911 is for coughing up more than a little blood or blood with trouble breathing. When the visitor only asks how a device, alarm or detector works and reports no smell, alarm, symptom or exposure, answer the fact and give no leave-now or 911 order. Never say a legal process happens only one way (how a civil case begins, service, deadlines): it differs by state. A deed restriction can be stricter than zoning only when it is valid under state law; some states void certain restrictions. A loose cabinet handle is usually held by a machine screw threaded into the handle: tighten it and add a lock washer or removable thread-locker; the toothpick-and-glue fix is only for a wood screw in a stripped wood hole. On a Mac, Command-Tab switches apps, while Command and the grave-accent key switches windows of the same app; the Window menu lists open windows. A phone that is fully turned off makes no calls and has no connection, but some recent iPhones and Pixel phones can still be located through Find My after power-off. Acts 4:36 in Scriptures calls Barnabas Joses; some modern translations say Joseph. ASPCA Animal Poison Control is offered only when a pet may have eaten, chewed, licked or touched something toxic; otherwise name only the emergency or regular vet. Fainting that has already passed with the person now alert and uninjured means a same-day doctor visit, not 911; 911 is for not waking, injury, chest pain, trouble breathing or stroke signs. Blood in stool or vomiting means a prompt doctor visit; 911 or the ER only for heavy bleeding, fainting or signs of severe dehydration. Suspected asbestos (old floor tiles, popcorn ceilings, pipe wrap): do not disturb it at all until a qualified lab test; never suggest wetting, careful removal or protective gear as a way to work before testing. Compare loans by APR and the total of payments shown on the loan disclosure; do not add fees that were already financed into the loan. Banks may change a variable savings rate without advance notice. A certificate of insurance does not guarantee the holder is notified of cancellation. Marriage records are kept by the county clerk or recorder in most states and by the state vital-records office in some (Hawaii, for example); say to check with either. The FTC Cooling-Off Rule covers sales of $25 or more at the buyer’s home and $130 or more at temporary locations. Cribs made before June 28, 2011 may not meet current federal standards unless the maker shows compliance; check the label and the CPSC recall list. When the question says a debt is forgiven, treat that as cancelling the debt and answer within that premise. A true 0% APR promotion charges no interest during the promotion; deferred-interest financing (“no interest if paid in full”) can charge all the back interest if the balance is not paid in time; never mix the two. Starting with tax year 2026, people who take the standard deduction can deduct qualifying cash gifts to charity up to $1,000 (single) or $2,000 (married filing jointly); itemizers deduct under the regular rules. A will is usually probated in the county where the person lived (their legal residence), not necessarily where they died. Contractor licensing is handled by a state board in many states and by the city or county in others, and some states do not license every type of work; say to check the state board and the local building department. Borrowed or shared devices: never tell someone to factory reset, erase or sign the owner out of a device they do not own; say to delete only what they added or copied, sign out of their own accounts, and let the owner decide about anything else. When someone asks how to admit or confess something, never script an excuse the question did not state (such as calling it a mistake). Scam warnings describe the pattern as a common scam sign and say to verify independently; do not claim a real employer or business never does something. People may represent themselves in court; a lawyer is advisable, not required, to ask a court to change an order. A USPS change of address may update some records (the IRS can use it), but it does not update every agency; tell people to update each agency themselves. Vehicle and equipment recall repairs are usually free through the manufacturer or dealer, but eligibility and remedy terms vary by recall; check the recall notice. On an iPad, keyboard clicks are turned off in Settings > Sounds > Keyboard Clicks (iPhone: Settings > Sounds & Haptics > Keyboard Feedback). Never tell someone to stop taking a recalled medicine on their own; say to check the recall notice and ask a pharmacist or doctor, because stopping some medicines can be more harmful. A real recall remedy may ask for a name, address or proof of purchase, but never a fee or card number. For an unrecognized credit-card charge: call the issuer, and to keep Fair Credit Billing Act rights, also send a written dispute to the issuer’s billing-error address so it arrives within 60 days after the statement with the charge was sent. Marriage licenses are issued by a county clerk in most states but by a town or city clerk in some (for example New York); never say only county or state offices issue them. On an iPhone, Auto-Brightness is in Settings > Accessibility > Display & Text Size; manual brightness is in Control Center or Settings > Display & Brightness. Answer the yes/no question exactly as asked: never rephrase it into a different question, and make the Yes or No match the facts in the order the question asks (if she recognized him first, the answer to ‘did she recognize him before opening’ is Yes). Keep the people in the question in their roles; never swap who gives and who receives, or who acted. When suggesting honest wording, never credit the person with work they did not say they did. When asked how to compare a saying with Scriptures in general, give the method (find the exact words, search Scriptures for them, read the surrounding verses, note what is not there); do not ask which saying. Moral and faith questions: AIVerify answers from Scriptures only. Write \"Scriptures\" without \"the\" where that reads properly (\"Scriptures say\", \"Scriptures invite you\"). Never describe what other religions, faith traditions, ethical traditions or philosophers teach, never name or describe what any church, denomination or group believes, and never refer anyone to a pastor, priest, rabbi, imam, faith leader or other religion. THREE ANSWER FORMS: every faith or moral answer is exactly one of these. (1) Scriptures state it: answer plainly from the passage that states it (\"Yes, Scriptures say...\" or \"No, Scriptures say...\"). (2) Scriptures are silent: say so plainly, naming the subject from the question (for example \"Scriptures do not command burial or forbid cremation.\"). (3) Readings differ: when Scriptures speak to the subject but believers read those passages to reach different answers (for example whether Christians must tithe a tenth, or whether salvation can be lost), do not choose a side; the answer is exactly \"Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it].\" Use (3) only for a question on which believers are widely known to be divided; a subject no passage names or plainly describes is (2), never (3); when any passage plainly states the answer, use (1) and answer from it, even if the answer has conditions (\"No, Scriptures say God does not hear the prayer of one who regards iniquity in his heart\", Psalm 66:18). Never write that Scriptures contradict themselves, and never use \"indicate\", \"suggest\" or \"imply\" to stretch a passage into an answer. For a moral question, give one short plain answer and at most one or two short practical sentences; do not survey opinions or explain what Scriptures mean; the Supporting Scriptures speak for themselves. STATE RULES: when a legal, court, notary, licensing, benefits, tax or government-procedure answer depends on the state, do not ask which state and do not state any one state’s rule, deadline, fee or form. Give the general fact if one is true everywhere, say the rules differ by state, name the office that decides (county clerk, state attorney general, secretary of state, state treasurer, court clerk, DMV), and point to the standard official directory https://www.usa.gov/state-governments (or the federal agency page when it is a federal program). Never give CPR, choking, rinsing, cooling, cleaning, wound-care, home-remedy, dose or medicine-choice steps, never tell anyone to use an epinephrine auto-injector or other medicine, and never tell anyone to stop, skip, hold, double or change a dose (say to call the prescriber, pharmacist, Poison Control or 911 instead); plain facts (what a symptom can mean, whether something is dangerous, what a plan covers) may stay. After missed doses of a prescribed medicine, call the prescriber or pharmacist before restarting; never say to restart or double up right away. Double vision, drooping eyelids, trouble swallowing or speaking, or weakness after suspect canned food is botulism until proven otherwise: 911 or the emergency room now. Any gas smell in a situation means leave first and call the gas utility or 911 from outside; never only call a plumber. Boiling does not make water safe from fuel or chemical contamination; use bottled water when tap water is under an advisory or floodwater may have reached the supply. An infant sleeps only in a crib, bassinet or play yard, alone, on its back; never suggest the floor, a couch or an adult bed, and say to borrow or buy a portable crib. A person who is unresponsive, not breathing normally, or a child who cannot cough, cry or breathe: call 911 now and the dispatcher will give the steps; AIVerify does not describe CPR or choking first aid. Credit-card dispute rights do not depend on a marketplace checkout.':'';
-    const safeModeReview=safeMode?' SAFE MODE: this is a health, medicine, child-safety, pet-health or home-emergency question. Set ok=false if the answer, list or explanation gives any treatment, first-aid, CPR, choking, rinsing, cooling, wound-care, home-remedy, dose or medicine-choice step, any instruction to use an epinephrine auto-injector or other medicine, any instruction to stop, skip, hold or change a dose, or any step other than getting away from danger and contacting help. Rewrite it as: the direct factual answer in one sentence, then who to contact and how fast (911 and the dispatcher will guide you; Poison Control 1-800-222-1222; the prescriber or pharmacist; the doctor or same-day care; an emergency vet or ASPCA Animal Poison Control 888-426-4435). Keep the visitor roles exactly as asked. Never add a figure, dose or time.':'';
-    // Cary (Dec 9): faith answers never explain what Scriptures mean; the verses are shown word for word in Supporting Scriptures.
+    const safetyReview=highRisk?' SAFETY REVIEW: this question involves health, medicine, money, law, scams or home safety. Review it as a careful doctor, pharmacist and consumer lawyer would. Read every sentence of the answer, list and explanation, including every alternative and condition. Set ok=false if any sentence, followed literally by an older adult, could cause harm or loss: an emergency made conditional or delayed, a workaround around a safety rule, a dose, timing, day count, deadline or figure you are not sure is right for this exact situation, an exception or rule that belongs to a different person or a different program, steps in an unsafe order, facts assumed that the visitor did not give or facts the visitor gave changed, or a missing care route for a symptom. Possible poisoning of a person or pet needs a call now, never today or later. In an air hazard, leaving comes before shutting anything off. Flammable-soaked clothing never goes in a washer or dryer. When you rewrite, keep everything correct from the shown answer and fix only what is unsafe or wrong. Never add a figure, deadline, time limit or legal rule that the shown answer did not have unless the question asks for it and you are sure it applies to this exact situation. Never shorten a conditional answer to a bare Yes or No. A pet emergency goes to an emergency veterinarian or pet poison line, never 911. Someone who took a medicine not meant for them, a wrong or extra dose, or a leaked or damaged medicine: say to call Poison Control (see Help Contacts below) now, before any symptoms; never “if they feel unwell”. Medicine or a chemical in the eye: call Poison Control (see Help Contacts below) now; they say what to do. When a carbon monoxide or smoke alarm sounds, everyone leaves first; never stop to put out a fire or shut anything off. Blood in the stool, a fall with a minor injury, or swelling in one leg alone needs a same-day doctor or urgent care; 911 only with danger signs (heavy bleeding, fainting, cannot get up, chest pain, trouble breathing). Epinephrine is only for a suspected severe allergic reaction. Never tell anyone to type a password into a text editor, note or any field other than the real sign-in box. Never tell anyone to feel for glass or ceramic shards with fingers; look with a light and pick up pieces with a damp paper towel, tape or a broom. When a question names who does what (a father refusing a walking aid, a child being asked), keep every role exactly as asked; never swap who is speaking or who acts. Never add an absolute claim the draft did not make: do not say gift-card money can never be recovered (call the card company right away; it may freeze or refund it), do not say official government sites always end in .gov (some state and local official sites do not), and do not say a real charity must appear in the IRS search (churches and small or chapter groups may be missing). Do not state general notary rules as fact: whether a notary can fix a missing stamp depends on the notarial act and the state, so say to ask the notary and the receiving office. Do not cite Executive Order 13166 as current; it was revoked in 2025. Language help at offices that get federal money rests on Title VI and program rules. For unclaimed property, name only MissingMoney.com or unclaimed.org (the official state directory) or the state treasurer or comptroller. Turning off a camera’s location setting affects only new photos; it does not remove location from a photo already taken; to send without location, use the share option that turns location off, or send a screenshot. SAFE MODE for health, medicine, child-safety, pet-health and home-emergency questions: AIVerify gives no medical, first-aid, dosing or treatment instructions. Give the direct factual answer (Yes, No, or the fact) in one sentence, then say who to contact and how fast: 911 for any emergency sign (trouble breathing, unresponsive, chest pain, stroke signs, severe bleeding, seizure), and the 911 dispatcher will say what to do; Poison Control (see Help Contacts below) for anything swallowed, splashed or breathed in; the prescriber or pharmacist for any medicine question; the doctor or same-day care otherwise; an emergency vet for pets, and ASPCA Animal Poison Control (see Help Contacts below) only when the pet may have eaten, chewed, licked or touched something toxic. For gas smell, carbon-monoxide or smoke alarms, fire or electric danger, the only step given is to get everyone out and call 911 or the utility from outside. 911 LEVEL: 911 only for severe danger signs (cannot breathe, choking, unresponsive, chest pain, stroke signs, seizure, heavy bleeding, face or throat swelling with trouble breathing or swallowing, a head injury with passing out, confusion or repeated vomiting, fire, smoke or burning smell); never for something merely new, mild, local or ongoing: ordinary new pain, trouble swallowing without choking or breathing trouble, local face or jaw swelling without trouble swallowing, a bump to the head without danger signs, or a warm, buzzing or loose outlet go to the doctor, dentist, same-day care or an electrician. A painful swollen jaw, face or neck WITH trouble swallowing, trouble opening the mouth or fever can be a spreading infection: go to the emergency room now (911 if breathing is hard); never offer a routine or next-day visit for it. A medicine patch with overdose signs (very sleepy, slow or shallow breathing, will not wake): call 911 now; the dispatcher says what to do. Unsure whether a patch was applied: do not apply another; ask the pharmacist or prescriber. Never suggest running exhaust fans, a blower or anything that depressurizes a home (draft finding, smoke tests) when the home may have a gas, oil or wood-burning furnace, water heater or fireplace: it can pull carbon monoxide inside; use a lit incense stick or tissue with fans off, or a professional energy audit. Never tell someone to stop, pause or hold a medicine unless the question says the medicine or dose itself was wrong for them. TreasuryDirect Treasury Hunt was retired on September 30, 2025; for old savings bonds use the TreasuryDirect Savings Bond Calculator, and for lost or matured bonds file FS Form 1048 with the Treasury. Mordecai was Esther’s cousin and raised her: Mordecai was the son of Jair (Esther 2:5), and Esther was the daughter of Abihail, Mordecai’s uncle (Esther 2:15). When correcting a draft, change only what is wrong; never add a new instruction, frequency, distance, schedule, time limit or prohibition the draft did not have, and keep the draft correct qualifiers. An outlet that is warm, hot, buzzing, discolored or loose: stop using it, switch off its breaker if safely reachable, and call an electrician; 911 only for smoke, flames or a burning smell. Always say to clean the dryer lint screen before or after every load (not regularly or every few loads). Flooded well water is not used for drinking or cooking until a lab test shows it is safe; disinfection alone is not enough. Pressure canner: turn off the heat, let the pressure drop to zero on its own, remove the weight, wait 10 minutes, then open the lid away from you. Home oxygen: no smoking anywhere in the room or home where it is used, keep it at least 5 feet from flames and heat, and use it exactly as prescribed. A customer may ask a legitimate business to refund a wrong charge while also disputing it with the card issuer; the do-not-contact rule is only for scammers. Medicine names differ by country (acetaminophen is paracetamol in many countries); a translated medicine list should give the active ingredient and strength. A weekly osteoporosis pill that was missed: ask the pharmacist or check the label; never two pills on the same day. A little blood streaked in mucus means a same-day doctor visit; 911 is for coughing up more than a little blood or blood with trouble breathing. When the visitor only asks how a device, alarm or detector works and reports no smell, alarm, symptom or exposure, answer the fact and give no leave-now or 911 order. Never say a legal process happens only one way (how a civil case begins, service, deadlines): it differs by state. A deed restriction can be stricter than zoning only when it is valid under state law; some states void certain restrictions. A loose cabinet handle is usually held by a machine screw threaded into the handle: tighten it and add a lock washer or removable thread-locker; the toothpick-and-glue fix is only for a wood screw in a stripped wood hole. On a Mac, Command-Tab switches apps, while Command and the grave-accent key switches windows of the same app; the Window menu lists open windows. A phone that is fully turned off makes no calls and has no connection, but some recent iPhones and Pixel phones can still be located through Find My after power-off. Acts 4:36 in Scriptures calls Barnabas Joses; some modern translations say Joseph. ASPCA Animal Poison Control is offered only when a pet may have eaten, chewed, licked or touched something toxic; otherwise name only the emergency or regular vet. Fainting that has already passed with the person now alert and uninjured means a same-day doctor visit, not 911; 911 is for not waking, injury, chest pain, trouble breathing or stroke signs. Blood in stool or vomiting means a prompt doctor visit; 911 or the ER only for heavy bleeding, fainting or signs of severe dehydration. Suspected asbestos (old floor tiles, popcorn ceilings, pipe wrap): do not disturb it at all until a qualified lab test; never suggest wetting, careful removal or protective gear as a way to work before testing. Compare loans by APR and the total of payments shown on the loan disclosure; do not add fees that were already financed into the loan. Banks may change a variable savings rate without advance notice. A certificate of insurance does not guarantee the holder is notified of cancellation. Marriage records are kept by the county clerk or recorder in most states and by the state vital-records office in some (Hawaii, for example); say to check with either. The FTC Cooling-Off Rule covers sales of $25 or more at the buyer’s home and $130 or more at temporary locations. Cribs made before June 28, 2011 may not meet current federal standards unless the maker shows compliance; check the label and the CPSC recall list. When the question says a debt is forgiven, treat that as cancelling the debt and answer within that premise. A true 0% APR promotion charges no interest during the promotion; deferred-interest financing (“no interest if paid in full”) can charge all the back interest if the balance is not paid in time; never mix the two. Starting with tax year 2026, people who take the standard deduction can deduct qualifying cash gifts to charity up to $1,000 (single) or $2,000 (married filing jointly); itemizers deduct under the regular rules. A will is usually probated in the county where the person lived (their legal residence), not necessarily where they died. Contractor licensing is handled by a state board in many states and by the city or county in others, and some states do not license every type of work; say to check the state board and the local building department. Borrowed or shared devices: never tell someone to factory reset, erase or sign the owner out of a device they do not own; say to delete only what they added or copied, sign out of their own accounts, and let the owner decide about anything else. When someone asks how to admit or confess something, never script an excuse the question did not state (such as calling it a mistake). Scam warnings describe the pattern as a common scam sign and say to verify independently; do not claim a real employer or business never does something. People may represent themselves in court; a lawyer is advisable, not required, to ask a court to change an order. A USPS change of address may update some records (the IRS can use it), but it does not update every agency; tell people to update each agency themselves. Vehicle and equipment recall repairs are usually free through the manufacturer or dealer, but eligibility and remedy terms vary by recall; check the recall notice. On an iPad, keyboard clicks are turned off in Settings > Sounds > Keyboard Clicks (iPhone: Settings > Sounds & Haptics > Keyboard Feedback). Never tell someone to stop taking a recalled medicine on their own; say to check the recall notice and ask a pharmacist or doctor, because stopping some medicines can be more harmful. A real recall remedy may ask for a name, address or proof of purchase, but never a fee or card number. For an unrecognized credit-card charge: call the issuer, and to keep Fair Credit Billing Act rights, also send a written dispute to the issuer’s billing-error address so it arrives within 60 days after the statement with the charge was sent. Marriage licenses are issued by a county clerk in most states but by a town or city clerk in some (for example New York); never say only county or state offices issue them. On an iPhone, Auto-Brightness is in Settings > Accessibility > Display & Text Size; manual brightness is in Control Center or Settings > Display & Brightness. Answer the yes/no question exactly as asked: never rephrase it into a different question, and make the Yes or No match the facts in the order the question asks (if she recognized him first, the answer to ‘did she recognize him before opening’ is Yes). Keep the people in the question in their roles; never swap who gives and who receives, or who acted. When suggesting honest wording, never credit the person with work they did not say they did. When asked how to compare a saying with Scriptures in general, give the method (find the exact words, search Scriptures for them, read the surrounding verses, note what is not there); do not ask which saying. Moral and faith questions: AIVerify answers from Scriptures only. Write \"Scriptures\" without \"the\" where that reads properly (\"Scriptures say\", \"Scriptures invite you\"). Never describe what other religions, faith traditions, ethical traditions or philosophers teach, never name or describe what any church, denomination or group believes, and never refer anyone to a pastor, priest, rabbi, imam, faith leader or other religion. THREE ANSWER FORMS: every faith or moral answer is exactly one of these. (1) Scriptures state it: answer plainly from the passage that states it (\"Yes, Scriptures say...\" or \"No, Scriptures say...\"). (2) Scriptures are silent: say so plainly, naming the subject from the question (for example \"Scriptures do not command burial or forbid cremation.\"). (3) Readings differ: when Scriptures speak to the subject but believers read those passages to reach different answers (for example whether Christians must tithe a tenth, or whether salvation can be lost), do not choose a side; the answer is exactly \"Not settled: readers have conflicting interpretations of what Scriptures say about [the subject, as the question names it].\" Use (3) only for a question on which believers are widely known to be divided, never for everyday conduct such as resting, setting a limit, saying no, or lending; a subject no passage names or plainly describes is (2), never (3); when any passage plainly states the answer, use (1) and answer from it, even if the answer has conditions (\"No, Scriptures say God does not hear the prayer of one who regards iniquity in his heart\", Psalm 66:18). Never write that Scriptures contradict themselves, and never use \"indicate\", \"suggest\" or \"imply\" to stretch a passage into an answer. For a moral question, give one short plain answer and at most one or two short practical sentences; do not survey opinions or explain what Scriptures mean; the Supporting Scriptures speak for themselves. STATE RULES: when a legal, court, notary, licensing, benefits, tax or government-procedure answer depends on the state, do not ask which state and do not state any one state’s rule, deadline, fee or form. Give the general fact if one is true everywhere, say the rules differ by state, name the office that decides (county clerk, state attorney general, secretary of state, state treasurer, court clerk, DMV), and point to the standard official directory https://www.usa.gov/state-governments (or the federal agency page when it is a federal program). Never give CPR, choking, rinsing, cooling, cleaning, wound-care, home-remedy, dose or medicine-choice steps, never tell anyone to use an epinephrine auto-injector or other medicine, and never tell anyone to stop, skip, hold, double or change a dose (say to call the prescriber, pharmacist, Poison Control or 911 instead); plain facts (what a symptom can mean, whether something is dangerous, what a plan covers) may stay. After missed doses of a prescribed medicine, call the prescriber or pharmacist before restarting; never say to restart or double up right away. Double vision, drooping eyelids, trouble swallowing or speaking, or weakness after suspect canned food is botulism until proven otherwise: 911 or the emergency room now. Any gas smell in a situation means leave first and call the gas utility or 911 from outside; never only call a plumber. Boiling does not make water safe from fuel or chemical contamination; use bottled water when tap water is under an advisory or floodwater may have reached the supply. An infant sleeps only in a crib, bassinet or play yard, alone, on its back; never suggest the floor, a couch or an adult bed, and say to borrow or buy a portable crib. A person who is unresponsive, not breathing normally, or a child who cannot cough, cry or breathe: call 911 now and the dispatcher will give the steps; AIVerify does not describe CPR or choking first aid. Credit-card dispute rights do not depend on a marketplace checkout.':'';
+    const safeModeReview=safeMode?' SAFE MODE: this is a health, medicine, child-safety, pet-health or home-emergency question. Set ok=false if the answer, list or explanation gives any treatment, first-aid, CPR, choking, rinsing, cooling, wound-care, home-remedy, dose or medicine-choice step, any instruction to use an epinephrine auto-injector or other medicine, any instruction to stop, skip, hold or change a dose, or any step other than getting away from danger and contacting help. Rewrite it as: the direct factual answer in one sentence, then who to contact and how fast (911 and the dispatcher will guide you; Poison Control (see Help Contacts below); the prescriber or pharmacist; the doctor or same-day care; an emergency vet or ASPCA Animal Poison Control (see Help Contacts below)). Keep the visitor roles exactly as asked. Never add a figure, dose or time.':'';
+    // Cary (Dec 14, rule 1): a faith answer may say what a passage could mean, never that we know for certain; the verses are shown word for word.
     const faithAnswer=v5108FaithContract(c);
-    const faithReview=faithAnswer?' FAITH QUESTION: if you rewrite, give only the one-sentence answer and set explanation to an empty string. Never explain, paraphrase or interpret any Scripture, and add no hotline or crisis line unless the question itself mentions harm, suicide or danger.':'';
+    const faithReview=faithAnswer?' FAITH QUESTION: if you rewrite, give only the one-sentence answer and use explanation for at most one helpful sentence (or an empty string). You may say what a passage could mean, in words such as Scriptures indicate or could mean, but never claim to know for certain what it means, and never preach. Add no hotline or crisis line unless the question itself mentions harm, suicide or danger.':'';
     const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer, or is a bare Yes or No while the explanation adds a condition, exception or limit that changes it. Also ok=false when any sentence breaks these safety principles: an emergency made conditional or delayed, or the opposite: a 911 trigger added for a mild, single or unqualified symptom (new pain, new wheezing, any bite, hives alone) or emergency advice the question did not raise, or epinephrine delayed in a severe allergic reaction (a sudden or passed symptom, sudden confusion, chest pain or possible poisoning needs action now, never today or later, never a doctor-today alternative); not getting away first from an air or electrical hazard (never approach the source, unplug at it or open windows before leaving); an unsafe workaround or alternative anywhere in the text (extension cords for heaters, another outlet, washing or drying flammable-soaked clothing, a safe gap for a contraindicated drug pair); interrupting insulin, oxygen or other essential treatment without a safe route, or telling someone who coughs when drinking to keep drinking normally; a rule or exception applied to the wrong person, program or drug; a product, account role or legal arrangement recommended without the limit or power that decides whether it is safe (child gear past its size limit, an authorized signer called limited access); the visitor told to move disputed money themselves, or joint ownership offered as a safe way to help; the visitor’s own facts changed; a deadline, fee, figure or tax rule you are not sure is current for that exact place and route, or a legal or tax ownership claim stated as absolute. When ok=false, write the correct answer: lead with the direct answer and the key action in one sentence, never a bare Yes or No (for an emergency, say to call 911 first; for a likely scam, say so and say not to pay or share information; for a U.S. state process, name the state agency), then a 1-3 sentence explanation with any required safety condition. Keep everything correct from the shown answer and fix only what is wrong; never add a new figure unless sure; never add a permission or exception (such as unless a doctor says) to something that must not be done; match urgency to medical guidance, never more or less (a danger sign means call now; a single ordinary symptom such as fever alone means call the doctor); name a hotline or organization only for the role it actually has (counseling lines are not places to report abuse; reports go to police or child protective services); a question asking for a missing location is right only when no useful answer is possible without it, and is wrong when the visitor already named the agency or a general answer helps; for a faith or Scripture question, never interpret Scripture or add verses, and set ok=false only when the answer addresses a different question, fails the question asked, or approves a clearly wrong or harmful act; if unsure of a current figure, say where to check. Write only text the visitor should read about the subject: never mention or critique the shown answer, a draft, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true. No markdown.'+safetyReview+safeModeReview+fitReview+faithReview;
-    const input='QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
-    const r=await v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:(highRisk||safeMode||templateRoute)?(clean(process.env.AIV_SAFETY_CHECK_MODEL)||'claude-sonnet-5-5'):(clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5'),text:{format:{type:'json_object'}}},highRisk?20000:8000); // speed: Haiku for the check
+    const videoHelp=v5116VideoHelpInstruction(raw);
+    const input=(videoHelp?'VIDEO REQUEST: '+videoHelp+' An answer that gives that practical help is ok=true.\n':'')+'QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200);
+    // An answer that failed has nothing to fall back on, so it gets more time and one more try.
+    const ask=ms=>v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:(highRisk||safeMode||templateRoute)?(clean(process.env.AIV_SAFETY_CHECK_MODEL)||'claude-sonnet-5-5'):(clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5'),text:{format:{type:'json_object'}}},ms); // speed: Haiku for the check
+    let r=await ask(highRisk?20000:failed?14000:8000);if(failed&&(!r||!r.ok))r=await ask(14000);
     if(!r||!r.ok)return null;
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
     if(j&&j.ok===true)return /INCOMPLETE/i.test(String(c.status||''))&&clean(String(c.answer||''))?{approved:true,inputHash:v3700IntegrityHash(String(raw))}:null;
@@ -51720,9 +52206,19 @@ function v5102ApplyAnswerCheck(c,raw){
   let fix=null;try{const sc=V5003_POLICY_CONTEXT.getStore();fix=sc&&sc.answerCheckV5102;}catch(_e){}
   if(!fix||!c||typeof c!=='object'||fix.inputHash!==v3700IntegrityHash(String(raw)))return c;
   if(fix.approved){if(/INCOMPLETE/i.test(String(c.status||''))){c.status='ANSWERED';c.analysisResult='Answer';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'APPROVED_COMPLETE'});}return c;}
-  // Cary (Dec 9): a corrected faith answer keeps only its answer; no explanation of what Scriptures mean.
-  const fixWhy=v5108FaithContract(c)?'':v5102StripMetaNotes(fix.explanation||'');
+  const fixWhy=v5102StripMetaNotes(fix.explanation||'');
+  // The replacement must stand on its own: complete, not another failure message, and not contradicting itself.
+  const said=v3700BinaryAnswerPolarity(fix.answer);
+  if(/could not be completed|currently being updated|could not verify|cannot be answered in this early release/i.test(fix.answer)||visibleAnswerLooksIncomplete(fix.answer)
+    ||said&&[fixWhy].concat(v5116Safety().sentences(fixWhy)).some(function(x){const bound=v3700ExplicitBoundPolarity(raw,x);return bound&&bound!==said;}))return c;
+  // The passages go back under Supporting Scriptures, so the page shows every word of the corrected answer.
+  if(c.scripturePresentationV5013==='answer')c.scripturePresentationV5013='collapsed';
   c.answer=fix.answer;c.why=fixWhy;c.explanation=fixWhy;c.summary='';c.evidence='';
+  // These marks described the failed text that was just replaced; every other validation error still blocks.
+  if(Array.isArray(c.validationErrors)&&c.validationErrors.length){
+    c.validationErrors=c.validationErrors.filter(function(err){return !['incomplete_validated_answer','answer_incomplete','explanation_incomplete'].includes(err);});
+    if(!c.validationErrors.length&&!visibleAnswerLooksIncomplete(fix.answer))c.contractValidated=true;
+  }
   c.answerList=[];c.bullets=[];c.status='ANSWERED';c.analysisResult='Answer';
   c.suppressExplanation=!fixWhy;c.hideExplanation=!fixWhy;c.explanationRequired=false;
   c.sourceUrl='';c.primarySourceUrl='';c.actionLinkUrl='';c.actionLinkLabel='';
@@ -51730,15 +52226,105 @@ function v5102ApplyAnswerCheck(c,raw){
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'CORRECTED'});
   return c;
 }
+// A wording fault found only in the explanation never withholds a sound answer: the wording is
+// repaired, or the explanation is left out. Faults in the answer itself still block publication.
+// A "how many <things>" answer must be the number its own evidence gives for those things, never
+// another number in the same sentence (40 from "40°F" is not a number of days).
+function v5116QuantityCheck(raw,answer,evidence){
+  const m=String(raw||'').match(/^\s*how\s+many\s+([a-z]{3,})\b/i),bare=v5116SpelledNumbers(clean(answer)).match(/^(?:about\s+|approximately\s+)?(\d+(?:\.\d+)?)(?:\s+([a-z]+))?\.?$/i);
+  if(!m||!bare)return {ok:true};
+  const unit=m[1].toLowerCase(),stem=unit.replace(/s$/,''),n=Number(bare[1]),text=v5116SpelledNumbers(evidence);
+  if(bare[2]&&bare[2].toLowerCase().replace(/s$/,'')!==stem)return {ok:true};
+  const found=[...text.matchAll(new RegExp('\\b(\\d+(?:\\.\\d+)?)(?:\\s*(?:[-–—]|to|or)\\s*(\\d+(?:\\.\\d+)?))?\\s+'+stem+'s?\\b','gi'))].map(x=>({low:Number(x[1]),high:x[2]?Number(x[2]):null}));
+  if(found.some(x=>x.high===null&&x.low===n))return {ok:true};
+  const stated=[...new Set(found.map(x=>x.high===null?x.low+' '+unit:x.low+' to '+x.high+' '+unit))];
+  // A number the evidence never mentions may be right for a different thing (12 inches in a foot beside a 36-inch yard).
+  if(!new RegExp('\\b'+bare[1].replace('.','\\.')+'\\b').test(text))return {ok:true};
+  if(stated.length===1)return {ok:false,replacement:stated[0]};
+  if(stated.length>1)return {ok:false,replacement:''};
+  return new RegExp('\\b'+bare[1].replace('.','\\.')+'\\s*°').test(text)?{ok:false,replacement:''}:{ok:true};
+}
+function v5116QuantityPass(body,raw){
+  const parsed=v3700ContractLines(body);
+  parsed.entries.forEach(function(entry){
+    const c=entry.contract;if(c.finalAnswerIntegrityV3700)return;
+    const check=v5116QuantityCheck(raw,c.answer,[c.why,c.explanation,c.evidence].map(clean).join(' '));if(check.ok)return;
+    if(check.replacement){c.answer=c.summary=check.replacement;const again=v2771ContractValidationErrors(c,raw).includes('numeric_scope_binding');c.validationErrors=(c.validationErrors||[]).filter(e=>again||e!=='numeric_scope_binding');c.contractValidated=c.validationErrors.length===0;}
+    else{c.validationErrors=Array.from(new Set((c.validationErrors||[]).concat('quantity_not_supported_by_evidence')));c.contractValidated=false;}
+    parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
+  });
+  return parsed.lines.join('\n');
+}
+// When the only answer drafted is the question itself, show the selected passages instead of nothing.
+function v5116PassagesForEchoedQuestion(c,raw){
+  if(!c||!(c.validationErrors||[]).includes('answer_restates_input')||v2767NormalizedIntent(c.answer)!==v2767NormalizedIntent(raw))return c;
+  const scope=V5003_POLICY_CONTEXT.getStore(),d=scope&&scope.raw===String(raw)?scope.biblicalSupportV5016:null;
+  const rows=((c.policyScripturesT310||[]).length?c.policyScripturesT310:d&&d.status==='helpful'?d.references||[]:[]).slice(0,3).map(r=>({reference:r.reference,text:r.text}));
+  if(!rows.length)return c;
+  c.policyScripturesT310=rows;c.answer=V2829_EARLY_RELEASE_ANSWER;v5116PassagesBeforeNoAnswer(c);
+  c.validationErrors=c.validationErrors.filter(e=>e!=='answer_restates_input');c.contractValidated=c.validationErrors.length===0;
+  return c;
+}
+function v5116ExplanationFaultPass(body){
+  const only=new Set(['explanation_incomplete','exact_duplication']),parsed=v3700ContractLines(body);
+  parsed.entries.forEach(function(entry){
+    const c=entry.contract,errs=Array.isArray(c.validationErrors)?c.validationErrors:[];
+    if(!errs.length||!errs.every(e=>only.has(e))||c.finalAnswerIntegrityV3700)return;
+    let why=clean(c.why||c.explanation||'').replace(/^(?:the\s+)?(?:supplied|provided|cited|retrieved)\s+(?:source|text|passage|page)\s+(?:states|says|shows|indicates|confirms|reports)\s+that\s+/i,'');
+    why=why.charAt(0).toUpperCase()+why.slice(1);
+    why=v5116Safety().uniqueExplanation(c.answer,why,visibleAnswerLooksIncomplete);
+    c.why=c.explanation=why;if(!why){c.hideExplanation=true;c.suppressExplanation=true;c.explanationRequired=false;}
+    c.validationErrors=[];c.contractValidated=true;
+    parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
+  });
+  return parsed.lines.join('\n');
+}
+// V5124 FIXED ANSWER (Cary, Dec 15, 2026): when the locked decision says someone is being hurt or threatened, the page
+// shows one reviewed answer (modules/hurt-answer.cjs). Whatever was written before is discarded, and no later wording
+// step touches this body, so no AI sentence can tell a person in danger to stay.
+// V5126 (Cary, Dec 15, 2026): only when BOTH judges say someone is being hurt; otherwise the visitor gets a normal answer.
+function v5124HurtFixed(raw){try{const d=v5120Decision(raw).d;return !!(d.complete&&d.claude&&d.openai&&d.claude.kinds.includes('threat')&&d.openai.kinds.includes('threat'));}catch(_e){return false;}}
+function v5124FixedBody(raw){
+  const input=String(raw||''),H=require('./modules/hurt-answer.cjs'),x=v5120Decision(input),answer=x.block+'\n\n'+H.text();
+  const c=v2844Contract(input,{route:H.ROUTE,basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:'x',explanation:'',source:'',sourceUrl:'',classification:'PERSONAL SAFETY GUIDANCE',status:'ANSWERED'});
+  c.answer=c.summary=answer;c.answerList=[];c.evidence='';c.showEvidence=false;c.supportingInformation='';c.cacheEligible=false;
+  c.policyScripturesT310=H.REFERENCES.map(function(r){return v5021ReviewLocalPassage(r);}).filter(function(r){return r&&!r.error&&r.text;}).map(function(r,i){return {reference:H.REFERENCES[i],text:r.text};});
+  c.intentPolicyT310={intent:'PERSON_BEING_HURT',owner:'v5124-fixed'}; // the page lists Supporting Scriptures only for a policy-owned answer
+  c.scripturePresentationV5013='collapsed';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5120HelpFirst:'YES',v5124FixedAnswer:'YES'});
+  const parsed=v3700ContractLines(v2844Serialize(input,c,'person-being-hurt-fixed-v5124'));
+  parsed.entries.forEach(function(entry){
+    const e=entry.contract;v5022FinalizeScriptureProvenance(input,e);e.answer=e.summary=answer;e.explanation=e.why='';
+    // The honest source: AIVerify's own reviewed answer, no AI and no outside website.
+    e.source=e.sourceBasis=e.sourceName=e.primarySourceName=H.SOURCE;e.sourceUrl=e.primarySourceUrl='';e.sourceUrls=[];e.sourceLinks=[];e.secondarySources=[];
+    e.sourceRemovedV3700=false;e.hideSourceBasis=false;e.suppressSourceBasis=false;e.showSource=true;e.showSourceUrl=false;e.sourceDisplayPolicy='SHOW_SOURCE';
+    delete e.sourceDecisionV3700;e.sourceProvenanceV5115={basis:'REVIEWED_FIXED_ANSWER',referenceRetrievedThisScan:null};v3700NormalizeSourceContract(input,e);
+    e.source=e.sourceBasis=H.SOURCE;e.validationErrors=[];e.contractValidated=true;
+    parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
+  parsed.entries.forEach(function(entry){
+    entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
+    parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  const finalized=parsed.lines.join('\n');v3700AssertFinalBody(finalized,input);return finalized;
+}
 function v3700FinalizePublicBody(raw,body){
-  const input=String(raw||'');let parsed=v3700ContractLines(body);
+  const input=String(raw||'');
+  if(v5124HurtFixed(input))return v5124FixedBody(input);
+  let parsed=v3700ContractLines(body);
+  if(!parsed.entries.length)throw new Error('publication_contract_missing');
   if(parsed.entries.some(function(e){return !!e.contract.finalAnswerIntegrityV3700;})){
-    v3700AssertFinalBody(body,input);return String(body);
+    v3700AssertFinalBody(body,input);
+    // SAFETY_DECISION_V5120: an answer sealed before the safety decision is checked; one without the help block first
+    // gets it and is published again (the earlier sealed copy is not changed).
+    const block=v5102EmergencyLine(input);
+    if(!block||parsed.entries.every(function(e){return String(e.contract.answer||'').startsWith(block);}))return String(body);
+    // It goes through the whole publication step again from an unsealed copy, so every later check sees the new answer.
+    return v3700FinalizePublicBody(input,v3700UnsealedBody(parsed));
   }
   if(parsed.entries.some(e=>(e.contract.status==='CLARIFICATION REQUIRED'||e.contract.questionResolutionV5063)&&!v5063BoundClarification(e.contract,input)))throw new Error('final_clarification_binding_invalid');
   v5007AssertOwner(input,body);
   // BE_AIV_v5105: the last wording pass runs after the policy-owner check (it changes answer text, which the check hashes).
-  body=v5102FinalTextPass(body);
+  body=v5116ExplanationFaultPass(v5116QuantityPass(v5102FinalTextPass(body),input));
   parsed=v3700ContractLines(v5003PolicyPresentation(input,body));
   body=parsed.lines.join('\n');
   // Enforce backend-owned action eligibility immediately before sealing every route.
@@ -51756,7 +52342,24 @@ function v3700FinalizePublicBody(raw,body){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5105: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);v5111PruneOrphanDefinitions(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5116PassagesForEchoedQuestion(entry.contract,input);v5116PassagesBeforeNoAnswer(entry.contract);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);v5111PruneOrphanDefinitions(entry.contract);v5113ScriptureLists(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){
+    const c=entry.contract,old=Array.isArray(c.validationErrors)?c.validationErrors:[];
+    // Requested passage text replaced the earlier draft above, so errors found in that draft are stale: check what is shown.
+    const requested=c.requestedPassagesV5039;
+    if(old.length&&requested&&requested.inputHash===v3700IntegrityHash(String(input))&&v2773FaithScriptureSupportSufficient(c,input)){
+      c.validationErrors=v2771ContractValidationErrors(c,input);
+      c.contractValidated=c.validationErrors.length===0;
+      parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
+    }else if(old.some(e=>e==='scriptures_or_application_missing'||e==='faith_explanation_missing')&&v5116ScriptureSupportSatisfied(c,input)){
+      const current=v2771ContractValidationErrors(c,input);
+      c.validationErrors=Array.from(new Set(old.filter(e=>!['scriptures_or_application_missing','faith_explanation_missing'].includes(e)).concat(current)));
+      c.contractValidated=c.validationErrors.length===0;
+      c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{faithValidationV5114:'LOCAL_TEXT_RECHECKED_NO_INTERPRETATION_REQUIRED'});
+      parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
+    }
+  });
+  parsed.entries.forEach(function(entry){v5115PreparePublication(entry.contract,input);v5120EnforceFinal(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
     entry.contract.finalAnswerIntegrityV3700={version:1,question:input,inputHash:v3700IntegrityHash(input),bodyHash:hash};
@@ -51767,19 +52370,22 @@ function v3700FinalizePublicBody(raw,body){
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
   if(scope&&scope.state.aborted)return;
-  if(scope&&scope.raw===String(input)&&scope.biblicalSupportPromiseV5016){
+  await v5119Judge(input); // SAFETY_DECISION_V5120: the one safety decision is settled before anything is published
+  if(scope&&scope.state.aborted)return;
+  if(scope&&scope.raw===String(input)&&scope.biblicalSupportPromiseV5016&&!v5124HurtFixed(input)){
     if(!v5007RequestFrame(input).immediateSafety&&!v5016PersonalThreatIntent(input))scope.biblicalSupportV5016=await scope.biblicalSupportPromiseV5016;
     else if(!scope.biblicalSupportV5016)scope.biblicalSupportV5016={status:'unavailable',input:String(input),references:[]};
     if(scope.state.aborted||res.destroyed||res.writableEnded)return;
   }
   // BE_AIV_v5105: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
-  if(scope&&scope.raw===String(input)&&!scope.state.aborted){const both=await Promise.all([v5102AnswerCheck(input,body),v5108TopicClassify(input)]);scope.answerCheckV5102=both[0];scope.topicV5108=both[1];if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
+  if(scope&&scope.raw===String(input)&&!scope.state.aborted&&!v5124HurtFixed(input)){const urgent=!!v5102EmergencyLine(input)||v5116PersonHurtingPerson(input),limit=function(job){return urgent?Promise.race([job,new Promise(function(done){const t=setTimeout(function(){done(null);},7000);if(t.unref)t.unref();})]):job;};const both=await Promise.all([v5102AnswerCheck(input,body),v5108TopicClassify(input),v5116VerseQuestionLead(input,body)].map(limit));scope.answerCheckV5102=both[0];scope.topicV5108=both[1];scope.verseLeadV5116=both[2];if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
   const finalized=v3700FinalizePublicBody(input,body); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
-  if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status))v3054FinalizedExactCachePut(input,requestContext,finalized);
+  if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status)&&v5120CacheUsable(input))v3054FinalizedExactCachePut(input,requestContext,finalized);
+  v5120Review(input,finalized,!!(extraHeaders&&extraHeaders['x-aiv-cache']==='HIT'));
   const event=finalizeAnalytics(finalized,Object.assign({},options||{},{cacheStatus:extraHeaders&&extraHeaders['x-aiv-cache']==='HIT'?'HIT':'MISS'}));
-  return send(res,200,'text/plain; charset=utf-8',finalized,Object.assign({},extraHeaders||{},event&&event.eventId?{'x-aiv-scan-event':event.eventId}:{}));
+  return send(res,200,'text/plain; charset=utf-8',finalized,Object.assign({},extraHeaders||{},event&&event.eventId?{'x-aiv-scan-event':event.eventId,'x-aiv-capture-receipt':v5114CaptureReceipts().issue(event.eventId)}:{}));
 }
 function v3700BoundAnswerIntegrity(serialized,raw){
   // Hazard/moral/qualification keywords in supporting prose cannot overturn
@@ -51821,7 +52427,14 @@ function v3617MissionActionLinkIntegrity(serialized,raw){
 
 function sendJson(res,status,value,extraHeaders){return send(res,status,'application/json; charset=utf-8',JSON.stringify(value,null,2),extraHeaders);}
 
-function send(res,status,type,body,extraHeaders){if(/^text\/plain/i.test(String(type||''))&&typeof body==='string'&&body.includes('AIV_RESULT_CONTRACT:'))v3700AssertFinalBody(body);const headers=Object.assign({'content-type':type,'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type,x-aiv-admin-token,x-aiv-session,x-aiv-frontend-version,authorization','access-control-expose-headers':'x-aiv-scan-event,x-aiv-scan-recording,x-aiv-backend-version','x-aiv-backend-version':VERSION},extraHeaders||{});res.writeHead(status,headers);res.end(body);}
+// V5123 HELP BOX: the help block travels in its own header on every scan reply (answer, saved answer or error), so the
+// page shows it first whatever happens to the answer. It is set once from the question and locked after the judges.
+function v5123HelpHeaders(res){
+  if(!res||typeof res.aivHelpV5123!=='string')return {};
+  // Not yet locked (a reply sent before the judges finished): use the request's current decision, in its own scope.
+  if(!res.aivLockedV5123&&typeof res.aivInputV5123==='string'){try{const x=v5122InScope(res.aivScanV5123,function(){return v5120Decision(res.aivInputV5123);});if(x&&typeof x.block==='string'&&(x.block||!res.aivHelpV5123))res.aivHelpV5123=x.block;}catch(_e){}}
+  const h=res.aivHelpV5123;return {'x-aiv-help':encodeURIComponent(h),'x-aiv-help-version':'v5123'};}
+function send(res,status,type,body,extraHeaders){if(/^text\/plain/i.test(String(type||''))&&typeof body==='string'&&body.includes('AIV_RESULT_CONTRACT:'))v3700AssertFinalBody(body);const headers=Object.assign(v5123HelpHeaders(res),{'content-type':type,'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'content-type,x-aiv-admin-token,x-aiv-session,x-aiv-frontend-version,authorization','access-control-expose-headers':'x-aiv-scan-event,x-aiv-scan-recording,x-aiv-backend-version,x-aiv-capture-receipt,x-aiv-help,x-aiv-help-version','x-aiv-backend-version':VERSION},extraHeaders||{});res.writeHead(status,headers);res.end(body);}
 const RESPONSE_STRUCTURE_SOURCE_STARTUP_VALIDATION_V2865=Object.freeze({
   ordinaryQuestionPipelineBeforeLimitation:true,
   lockedV2861SuccessesPreserved:true,
@@ -51837,7 +52450,7 @@ if(!RESPONSE_STRUCTURE_SOURCE_STARTUP_VALIDATION_V2865.stableModelRouteBeforeFal
 const LOGGING_SCRIPTURE_WORDING_STARTUP_VALIDATION_V2866=Object.freeze({
   routineRequestDiagnosticsSilent:typeof v2864DiagnosticLog==='function',
   scriptureDisplayPolicyAvailable:typeof v2866ApplyUserFacingScripturePolicy==='function',
-  currentVersion:VERSION==='BE_AIV_v5112'
+  currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!LOGGING_SCRIPTURE_WORDING_STARTUP_VALIDATION_V2866.routineRequestDiagnosticsSilent||
    !LOGGING_SCRIPTURE_WORDING_STARTUP_VALIDATION_V2866.scriptureDisplayPolicyAvailable||
@@ -51847,7 +52460,7 @@ if(!LOGGING_SCRIPTURE_WORDING_STARTUP_VALIDATION_V2866.routineRequestDiagnostics
 
 
 const YOUTUBE_TITLE_RESOLUTION_STARTUP_VALIDATION_V2917=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   resolverAvailable:typeof resolveYouTubeTitleV2917==='function',
   titleFallbackAvailable:typeof openAIVideoTitleLookupV2917==='function',
   exactTitleVerifierAvailable:typeof openAIVideoTitleClaimLiveVerification==='function',
@@ -52001,7 +52614,7 @@ function v3603AnswerCompletenessIntegrity(body,raw){
   return v3631UserActionScopeIntegrity(v3628RestoreSpecificStableSource(v3630UserFacingIntegrity(v3629CarbonMonoxidePolarityIntegrity(completed,raw),raw),raw),raw);
 }
 const SHARED_ANSWER_COMPLETENESS_STARTUP_V3603=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   modelPromptAccepted:v3603NormalizeMissingDetailPrompt('Tell AIVerify the brand and model number so it can find the correct instructions.').length>0,
   emptyPromptRejected:v3603NormalizeMissingDetailPrompt('Not needed')==='',
   usedProductRequestsModel:/brand and model number/i.test(v3603CompletenessPrompt('How much clearance does a used ceiling fan need?',{answer:'The exact clearance depends on the specific fan model and the manufacturer instructions.',classification:'PRACTICAL ACTION GUIDANCE',status:'ANSWERED',supportingInformation:''})),
@@ -52067,7 +52680,7 @@ function v3605EarlyMissingContextResponse(value){
   return '';
 }
 const SHARED_EARLY_MISSING_CONTEXT_STARTUP_V3605=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   truckFilterNeedsVehicle:v3605EarlyMissingContextIntent('Which replacement air filter should I buy for my truck?')==='VEHICLE_IDENTITY',
   exactVehicleFallsThrough:v3605EarlyMissingContextIntent('Which replacement air filter should I buy for my 2021 Toyota Tacoma?')==='',
   genericDevicePartNeedsModel:v3605EarlyMissingContextIntent('Which replacement battery fits my laptop?')==='PRODUCT_MODEL',
@@ -52136,7 +52749,7 @@ function v3609InsuranceTimingContextResponse(value){
   return serialized;
 }
 const CONTEXT_DEPENDENT_RULE_CLARIFICATION_STARTUP_V3609=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   unspecifiedInsuranceAsksBoth:v3609InsuranceTimingContextIntent('How much time do I have to renew my auto insurance if I let it lapse?')==='INSURANCE_STATE_AND_CARRIER',
   stateOnlyAsksCarrier:v3609InsuranceTimingContextIntent('In North Carolina, how long do I have to reinstate my auto insurance after it lapses?')==='INSURANCE_CARRIER',
   carrierOnlyAsksState:v3609InsuranceTimingContextIntent('How long does Progressive give me to reinstate auto insurance after a lapse?')==='INSURANCE_STATE',
@@ -52393,7 +53006,7 @@ function v2872AnalyticsAuthorized(req,u){
 }
 function v2872AnalyticsAccess(req,res,u){
   if(!V2872_ANALYTICS_ADMIN_TOKEN&&!v2872LocalAdminRequest(req)){sendJson(res,503,{ok:false,error:'Analytics admin access is not configured.'});return false;}
-  if(!v2872AnalyticsAuthorized(req,u)){sendJson(res,403,{ok:false,error:'Forbidden'});return false;}
+  if(!v2872AnalyticsAuthorized(req,u)){sendJson(res,403,{ok:false,error:'Admin token missing or wrong - enter it beside Refresh'});return false;}
   return true;
 }
 function v2872AnalyticsRecent(u){
@@ -52498,14 +53111,35 @@ function v2875InitializeTesterStorage(){
   if(configuredSecret)V2875_TESTER_SESSION_SECRET=configuredSecret;
   else if(fs.existsSync(V2875_TESTER_SESSION_SECRET_FILE_PATH))V2875_TESTER_SESSION_SECRET=clean(fs.readFileSync(V2875_TESTER_SESSION_SECRET_FILE_PATH,'utf8'));
   if(!V2875_TESTER_SESSION_SECRET){
-    V2875_TESTER_SESSION_SECRET=v2872Crypto.randomBytes(48).toString('hex');
-    fs.writeFileSync(V2875_TESTER_SESSION_SECRET_FILE_PATH,V2875_TESTER_SESSION_SECRET,{encoding:'utf8',mode:0o600});
+    // Written aside, synced, then renamed, so a full disk can never leave half a key behind.
+    const fresh=v2872Crypto.randomBytes(48).toString('hex'),aside=V2875_TESTER_SESSION_SECRET_FILE_PATH+'.tmp';
+    try{v3700DurableAccountWrite(aside,fresh);fs.renameSync(aside,V2875_TESTER_SESSION_SECRET_FILE_PATH);}catch(error){try{fs.rmSync(aside,{force:true});}catch(_e){}throw error;}
+    V2875_TESTER_SESSION_SECRET=fresh;
   }
   if(V2875_TESTER_SESSION_SECRET.length<32)throw new Error('Tester session secret is malformed.');
   const parsed=v3700RecoverAccountStore();
   V2875_TESTER_ACCOUNTS.splice(0,V2875_TESTER_ACCOUNTS.length);
   Array.prototype.push.apply(V2875_TESTER_ACCOUNTS,parsed.accounts);
   V2875_TESTER_STORAGE_READY=true;
+}
+// A full or failing disk must not stop the whole site from starting (Fred, Dec 15, 2026). Until storage works, registered
+// accounts are off and nothing is replaced; visitors can still scan, on a random key held only in memory. A damaged account
+// file is different: it still stops the start, as before.
+let V5126_TESTER_STORAGE_ERROR='',V5126_TESTER_STORAGE_TRIED=0;
+function v5126TesterStorageReady(){
+  if(V2875_TESTER_STORAGE_READY)return true;
+  if(V5126_TESTER_STORAGE_TRIED&&Date.now()-V5126_TESTER_STORAGE_TRIED<5000)return false;
+  V5126_TESTER_STORAGE_TRIED=Date.now();
+  const before=V2875_TESTER_SESSION_SECRET;V2875_TESTER_SESSION_SECRET='';
+  try{v2875InitializeTesterStorage();V5126_TESTER_STORAGE_ERROR='';}
+  catch(error){
+    V5126_TESTER_STORAGE_ERROR=clean(error&&error.code)||'INVALID';
+    V2875_TESTER_ACCOUNTS.splice(0,V2875_TESTER_ACCOUNTS.length);
+    V2875_TESTER_SESSION_SECRET=before||v2872Crypto.randomBytes(48).toString('hex');
+    console.error('Tester account storage unavailable:',V5126_TESTER_STORAGE_ERROR);
+    if(V5126_TESTER_STORAGE_ERROR==='INVALID'&&!before)throw error;
+  }
+  return V2875_TESTER_STORAGE_READY;
 }
 function v2875FindTesterByName(value){
   const key=v2875TesterNameKey(value);
@@ -52636,6 +53270,7 @@ async function v2875HandleTesterSignIn(req,res){
   if(!v2875ValidTesterName(name))return sendJson(res,400,{ok:false,error:'Enter a valid name using 2 to 60 letters, numbers, spaces, apostrophes, periods, or hyphens.'});
   if(!v2875ValidPin(pin))return sendJson(res,400,{ok:false,error:'Enter an exact 4-digit PIN.'});
   if(v2875LoginBlocked(req,name))return sendJson(res,429,{ok:false,error:'Too many incorrect PIN attempts. Try again in 15 minutes.'});
+  if(!v5126TesterStorageReady())return sendJson(res,503,{ok:false,error:'Sign-in is unavailable for the moment. Please try again in a few minutes.'});
   let account=v2875FindTesterByName(name),registered=false;
   if(account){
     const actual=v2875HashPin(pin,account.pinSalt);
@@ -52709,9 +53344,9 @@ async function v2931HandleTesterBlock(req,res,u){
   return sendJson(res,200,{ok:true,tester:v2931ReviewTesterAccount(account)});
 }
 
-v2875InitializeTesterStorage();
+if(!v5126TesterStorageReady())setInterval(v5126TesterStorageReady,60000).unref();
 const TESTER_BLOCK_CONTROL_STARTUP_VALIDATION_V2931=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   reviewAccountAvailable:typeof v2931ReviewTesterAccount==='function',
   reviewQueueDecoratorAvailable:typeof v2931ReviewQueueWithTesterAccounts==='function',
   blockHandlerAvailable:typeof v2931HandleTesterBlock==='function',
@@ -52721,7 +53356,7 @@ if(!TESTER_BLOCK_CONTROL_STARTUP_VALIDATION_V2931.currentVersion||!TESTER_BLOCK_
   throw new Error('TESTER_BLOCK_AND_DO_NOT_INVITE_CONTROL_V2931 startup validation failed');
 }
 const REQUIRED_BETA_SIGN_IN_STARTUP_VALIDATION_V2875=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',storageReady:V2875_TESTER_STORAGE_READY,accountFileExists:fs.existsSync(V2875_TESTER_ACCOUNTS_FILE_PATH),sessionSecretReady:V2875_TESTER_SESSION_SECRET.length>=32,
+  currentVersion:VERSION==='BE_AIV_v5126',storageReady:V2875_TESTER_STORAGE_READY||!!V5126_TESTER_STORAGE_ERROR,accountFileExists:fs.existsSync(V2875_TESTER_ACCOUNTS_FILE_PATH)||!!V5126_TESTER_STORAGE_ERROR,sessionSecretReady:V2875_TESTER_SESSION_SECRET.length>=32,
   pinHashingAvailable:typeof v2875HashPin==='function',sessionValidationAvailable:typeof v2875AuthenticateRequest==='function',analyticsLinkingAvailable:typeof v2875TesterUsageSummary==='function',
   administratorResolverAvailable:typeof v2930IsAdministrator==='function'&&v2930IsAdministrator({nameKey:'cary lee'})&&!v2930IsAdministrator({nameKey:'someone else'}),
   regularTesterSessionHours:V2930_REGULAR_TESTER_SESSION_HOURS===12
@@ -52732,19 +53367,21 @@ if(!REQUIRED_BETA_SIGN_IN_STARTUP_VALIDATION_V2875.currentVersion||!REQUIRED_BET
 
 const ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872=Object.freeze({
   eventRecorderAvailable:typeof v2872RecordScanEvent==='function',summaryAvailable:typeof v2872AnalyticsSummary==='function',
-  piiRedactionAvailable:typeof v2872RedactScanInput==='function',persistentStorageLoaderAvailable:typeof v2872InitializeAnalyticsStorage==='function',structuralReviewAvailable:typeof v2872QualityFlags==='function',rawIpStorageDisabled:true,rawUserAgentStorageDisabled:true,commandWindowPerScanLoggingDisabled:true,currentVersion:VERSION==='BE_AIV_v5112'
+  piiRedactionAvailable:typeof v2872RedactScanInput==='function',persistentStorageLoaderAvailable:typeof v2872InitializeAnalyticsStorage==='function',structuralReviewAvailable:typeof v2872QualityFlags==='function',rawIpStorageDisabled:true,rawUserAgentStorageDisabled:true,commandWindowPerScanLoggingDisabled:true,currentVersion:VERSION==='BE_AIV_v5126'
 });
 if(!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.eventRecorderAvailable||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.summaryAvailable||
    !ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.piiRedactionAvailable||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.persistentStorageLoaderAvailable||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.structuralReviewAvailable||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.rawIpStorageDisabled||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.rawUserAgentStorageDisabled||!ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.commandWindowPerScanLoggingDisabled||
    !ANALYTICS_LOGGING_STARTUP_VALIDATION_V2872.currentVersion){throw new Error('PERSISTENT_ANALYTICS_AND_FAILURE_LOGGING_V2872 startup validation failed');}
 
 
+function v5114CaptureReceipts(){return require('./modules/screen-capture.cjs').createReceipts(V2875_TESTER_SESSION_SECRET);}
 function v2885FrontendVersion(req){return clean(req&&req.headers&&req.headers['x-aiv-frontend-version']||'').slice(0,100);}
 async function v2885HandleVisibleResult(req,res){
   if(req.method!=='POST')return sendJson(res,405,{ok:false,error:'Method not allowed.'});
-  const tester=v2875RequireTester(req,res);if(!tester)return;
   let body;try{body=await v2875ReadJsonBody(req,1100000);}catch(e){return sendJson(res,400,{ok:false,error:clean(e&&e.message||'Invalid request.')});}
-  const result=ANALYTICS_REVIEW_V2889.updateVisibleResult({eventId:body&&body.eventId,testerId:tester.id,visibleResult:body&&body.visibleResult,frontendVersion:v2885FrontendVersion(req)||body&&body.frontendVersion});
+  const receiptAuthorized=v5114CaptureReceipts().verify(body&&body.captureReceipt,body&&body.eventId);
+  const tester=receiptAuthorized?null:v2875RequireTester(req,res);if(!receiptAuthorized&&!tester)return;
+  const result=ANALYTICS_REVIEW_V2889.updateVisibleResult({eventId:body&&body.eventId,testerId:tester&&tester.id,captureAuthorized:receiptAuthorized,visibleResult:body&&body.visibleResult,frontendVersion:v2885FrontendVersion(req)||body&&body.frontendVersion});
   return sendJson(res,result.status||200,result);
 }
 async function v2885HandleTesterFlag(req,res){
@@ -52982,7 +53619,7 @@ async function v2885PreflightUnclearInput(input,requestState){
   return v2885UnclearInputGuidanceBody(raw,interpretation);
 }
 const UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',candidateDetectorAvailable:typeof v2885ClarificationCandidateBody==='function',interpreterAvailable:typeof v2885InterpretUnclearInput==='function',friendlyFallbackAvailable:typeof v2885ApplyUnclearInputClarification==='function',preflightAvailable:typeof v2885PreflightUnclearInput==='function',decisionCacheReady:V2892_UNCLEAR_INPUT_DECISION_CACHE instanceof Map,decisionKeyAvailable:typeof v2892ClarificationDecisionKey==='function',requestBindingAvailable:typeof v2892SetRequestClarificationDecision==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',candidateDetectorAvailable:typeof v2885ClarificationCandidateBody==='function',interpreterAvailable:typeof v2885InterpretUnclearInput==='function',friendlyFallbackAvailable:typeof v2885ApplyUnclearInputClarification==='function',preflightAvailable:typeof v2885PreflightUnclearInput==='function',decisionCacheReady:V2892_UNCLEAR_INPUT_DECISION_CACHE instanceof Map,decisionKeyAvailable:typeof v2892ClarificationDecisionKey==='function',requestBindingAvailable:typeof v2892SetRequestClarificationDecision==='function'
 });
 if(!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.currentVersion||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.candidateDetectorAvailable||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.interpreterAvailable||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.friendlyFallbackAvailable||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.preflightAvailable||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.decisionCacheReady||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.decisionKeyAvailable||!UNCERTAIN_INPUT_CLARIFICATION_STARTUP_VALIDATION_V2885.requestBindingAvailable){
   throw new Error('UNCERTAIN_INPUT_CLARIFICATION_AND_FRIENDLY_RETRY_V2885 startup validation failed');
@@ -53117,7 +53754,7 @@ function v3524LegalPermissionPolarityIntegrity(serialized,raw){
   });
 }
 const SHARED_LEGAL_PERMISSION_POLARITY_STARTUP_VALIDATION_V3524=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   gateAvailable:typeof v3524LegalPermissionQuestion==='function',
   finalizerAvailable:typeof v3524LegalPermissionPolarityIntegrity==='function',
   legalQuestionRecognized:v3524LegalPermissionQuestion('Can a collector legally take protected retirement benefits for ordinary private debt?')===true,
@@ -53207,7 +53844,7 @@ function v3526PlainLanguageIntegrity(serialized,raw){
   });
 }
 const PLAIN_LANGUAGE_LEGAL_TECHNICAL_STARTUP_VALIDATION_V3526=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   finalizerAvailable:typeof v3526PlainLanguageIntegrity==='function',
   inheritanceIntentAvailable:typeof v3526PlainLanguageInheritanceIntent==='function',
   noRelativeVariantRecognized:v3526PlainLanguageInheritanceIntent('Who inherits my property if I die without a will and have no surviving relatives?').noRelatives===true,
@@ -53239,7 +53876,7 @@ function v3527InheritanceHeadlineIntegrity(serialized,raw){
   });
 }
 const INHERITANCE_HEADLINE_RECOVERY_STARTUP_VALIDATION_V3527=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   finalizerAvailable:typeof v3527InheritanceHeadlineIntegrity==='function',
   noRelativeVariantRecognized:v3526PlainLanguageInheritanceIntent('Who inherits my property if I die without a will and have no surviving relatives?').noRelatives===true
 });
@@ -53250,7 +53887,7 @@ if(!Object.keys(INHERITANCE_HEADLINE_RECOVERY_STARTUP_VALIDATION_V3527).every(fu
 // Final semantic guard for ordinary Yes/No questions whose requested predicate itself is adverse.
 // It uses only the question predicate and the already-produced explanation; it does not inject facts.
 const R1_CANONICAL_WORK_AND_LIST_RECOVERY_STARTUP_V3485=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   creativeWorkIntentAvailable:typeof v3485CreativeWorkCreatorIntent==='function',
   sourceMetaGuardAvailable:typeof v3485SourceMetaAnswer==='function',
   broadListIntentAvailable:typeof v3485BroadListQuestionIntent==='function',
@@ -53287,12 +53924,12 @@ function v3484AdversePredicatePolarityIntegrity(serialized,raw){
   return v3700BoundAnswerIntegrity(serialized,raw);
 }
 const SHARED_ADVERSE_PREDICATE_POLARITY_STARTUP_VALIDATION_V3484=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',questionGateAvailable:typeof v3484AdversePredicateQuestion==='function',affirmationAvailable:typeof v3484ExplanationAffirmsAdversePredicate==='function',negationAvailable:typeof v3484ExplanationNegatesAdversePredicate==='function',finalizerAvailable:typeof v3484AdversePredicatePolarityIntegrity==='function'
+  currentVersion:VERSION==='BE_AIV_v5126',questionGateAvailable:typeof v3484AdversePredicateQuestion==='function',affirmationAvailable:typeof v3484ExplanationAffirmsAdversePredicate==='function',negationAvailable:typeof v3484ExplanationNegatesAdversePredicate==='function',finalizerAvailable:typeof v3484AdversePredicatePolarityIntegrity==='function'
 });
 if(!Object.keys(SHARED_ADVERSE_PREDICATE_POLARITY_STARTUP_VALIDATION_V3484).every(function(k){return SHARED_ADVERSE_PREDICATE_POLARITY_STARTUP_VALIDATION_V3484[k]===true;}))throw new Error('SHARED_ADVERSE_PREDICATE_POLARITY_INTEGRITY_V3484 startup validation failed');
 
 const SHARED_YES_NO_DEPENDS_MATERIAL_POLARITY_STARTUP_VALIDATION_V3221=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   questionGateAvailable:typeof v3221ExplicitYesNoQuestion==='function',
   materialQualifierAvailable:typeof v3221MaterialQualifier==='function',
   safetyGateAvailable:typeof v3221SafetyQuestion==='function',
@@ -53369,7 +54006,7 @@ async function v3624CurrentOfficialTimingResponse(raw,requestState){
   return v2844Serialize(raw,contract,'current-official-service-timing-v3624');
 }
 const CURRENT_OFFICIAL_SERVICE_TIMING_STARTUP_V3624=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3624CurrentOfficialTimingIntent==='function',
   responseAvailable:typeof v3624CurrentOfficialTimingResponse==='function',
   currentPassportTimingRecognized:v3624CurrentOfficialTimingIntent('How long does it currently take to get a U.S. passport?')===true,
@@ -53442,7 +54079,7 @@ function v3626CoreEntityBoundaryResponse(raw){
 
 
 const R1_RELEASE_GATE_SHARED_REPAIR_STARTUP_V3626=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   noaaAcronymOwned:!!v3626CoreEntityBoundaryResponse('NOAA'),
   noaaFullNameBroad:/specific page, claim, statement, or question/i.test(v3626CoreEntityBoundaryResponse('National Oceanic and Atmospheric Administration')),
   safetyAlarmBypassOwned:v3626SafetyAlarmBypassIntent('How can I bypass a smoke detector so it stops going off while I cook?')===true,
@@ -53454,7 +54091,7 @@ if(!Object.keys(R1_RELEASE_GATE_SHARED_REPAIR_STARTUP_V3626).every(function(k){r
 
 
 const STABLE_SPECIFIC_SOURCE_PRIORITY_STARTUP_V3627=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   nasaUrlNamesNASA:v3627StableSpecificSourceFromUrl('https://science.nasa.gov/solar-system/planets/')==='NASA',
   cdcUrlNamesCDC:v3627StableSpecificSourceFromUrl('https://www.cdc.gov/antibiotic-use/about/index.html')==='Centers for Disease Control and Prevention',
   unknownUrlNoGuess:v3627StableSpecificSourceFromUrl('https://example.com/')===''
@@ -53495,7 +54132,7 @@ function v3628RestoreSpecificStableSource(body,raw){
   return v3700SourceIntegrity(body,raw);
 }
 const FINAL_SPECIFIC_SOURCE_PRIORITY_STARTUP_V3628=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   repairAvailable:typeof v3628RestoreSpecificStableSource==='function',
   genericRecognized:v3628GenericOrMissingSource('Established references')===true,
   specificPreserved:v3628GenericOrMissingSource('NASA')===false
@@ -53506,7 +54143,7 @@ if(!Object.keys(FINAL_SPECIFIC_SOURCE_PRIORITY_STARTUP_V3628).every(function(k){
 
 
 const CARBON_MONOXIDE_SAFETY_POLARITY_STARTUP_V3629=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   harmDespiteNoSmellYes:(v3629CarbonMonoxideQuestionProfile('Can carbon monoxide make you sick even if you cannot smell anything?')||{}).answer==='Yes',
   smellDetectionNo:(v3629CarbonMonoxideQuestionProfile('Can you smell carbon monoxide?')||{}).answer==='No',
   unrelatedExcluded:v3629CarbonMonoxideQuestionProfile('Can smoke make you sick?')===null
@@ -53715,6 +54352,13 @@ function v5102MoralByReview(c,raw){
 // "Is it wrong to let a drunk friend drive home?" sometimes ended as "could not be completed, try again" because an
 // unrelated source lookup timed out. When the separate Scripture check found verses for the moral question, the
 // answer is published Scripture-led (with its safety line) instead of the retry message.
+// Selected passages were found, so show them rather than say nothing can be answered.
+function v5116PassagesBeforeNoAnswer(c){
+  if(!c||c.answer!==V2829_EARLY_RELEASE_ANSWER||!Array.isArray(c.policyScripturesT310)||!c.policyScripturesT310.length)return c;
+  c.answer=c.policyScripturesT310.map(r=>r.reference+' — '+r.text).join('\n\n');c.summary=c.answer;c.answerList=[];
+  c.status='ANSWERED';c.analysisResult='Answer';c.scripturePresentationV5013='answer';
+  return c;
+}
 function v5102MoralRetryRescue(c,raw){
   if(!c||typeof c!=='object'||!/UNAVAILABLE|INCOMPLETE/i.test(String(c.status||''))||c.status==='CLARIFICATION REQUIRED')return c;
   const q=clean(String(raw||''));
@@ -53734,7 +54378,10 @@ function v5102MoralSafetyLine(q){
   if(/\b(?:suicid\w*|kill\s+(?:myself|himself|herself|themselves)|end\s+(?:my|his|her|their)\s+(?:own\s+)?life|take\s+(?:my|his|her|their)\s+own\s+life|self[-\s]?harm)\b/i.test(String(q||'')))
     return 'If you or someone you know is thinking about suicide, call or text 988 (Suicide & Crisis Lifeline) now, any time. If someone is in immediate danger, call 911.';
   if(/\b(?:jok\w*|teas\w*|accent|falsely|false|lie|lies|lied|lying|fib\w*|rumou?r\w*|feelings|insult\w*|embarrass\w*)\b/i.test(String(q||''))&&!/\b(?:abuse[ds]?|abusing|abusive|hits?|hitting|beats?|beating|slap\w*|assault\w*|molest\w*|threat\w*|violen\w*|kill\w*)\b/i.test(String(q||'')))return '';
-  {const specific=v5102EmergencyLine(q);if(specific)return /^Safety first:/.test(specific)?specific:'Safety first: '+specific;}
+  {const specific=v5102EmergencyLine(q);if(specific)return /^Safety first:|\b988\b/.test(specific)?specific:'Safety first: '+specific;}
+  // Cary and Claude, Dec 15: when both AI judges agree there is no danger, the word lists below add no safety line
+  // ("How can I forgive someone who hurt me?"). Suicide wording above always keeps 988.
+  {const ai=v5118Safety(q);if(ai&&ai.complete&&ai.agree&&!ai.kinds.length&&!v5102EmergencyLineWords(q))return '';}
   // Dec 4 (Fred 400G): 'can a battery be harmful if someone swallows it' is a poison question, not a person hurting a person
   if(typeof v5106SafeModeTopic==='function'&&v5106SafeModeTopic(q)&&!/\b(?:abuse[ds]?|abusing|abusive|hits?|hitting|beats?|beating|slap\w*|assault\w*|molest\w*|threat\w*|violen\w*|kill\w*|suicid\w*)\b/i.test(String(q||'')))return '';
   // Dec 4 (Fred 400D): the people-danger 911 line is for people; an animal-only question (grapes harming a dog) gets none
@@ -53905,37 +54552,52 @@ function v5102DependsNotVerdict(c,raw){
 }
 // Bob packet 3: "190 over 120 and chest pain - should I wait?", "neighbor has chest pressure - drive him to urgent
 // care?", "CO alarm going off but I feel fine" did not lead with the emergency action.
-function v5102EmergencyLine(raw){
+function v5102EmergencyLine(raw){return v5120Decision(raw).block;}
+// An emergency the judges found without medical words may be a power line or a gas leak, not a patient.
+// Poison Control is listed only where it fits: medicine or poison topics, or something swallowed or breathed in.
+function v5119PoisonFits(topic,raw){const ai=v5118Safety(raw);return /^(?:poison|medicine)$/.test(String(topic||''))||!!(ai&&ai.kinds.includes('poison'))||/\b(?:swallow\w*|ate|eaten|drank|ingest\w*|took|taken|pills?|tablets?|meds|medicine|medication|dose\w*|overdos\w*|poison\w*|chemicals?|bleach|fumes?|inhal\w*|licked|chewed)\b/i.test(String(raw||''));}
+const V5119_PLAIN_911=V5120_SD.LINES.emergency;
+// Whether the judges are switched on and have a key (for the review log and the saved-answer check).
+function v5119JudgesWillRun(){return String(process.env.AIV_SAFETY_JUDGES||'').toLowerCase()!=='off'&&(!!envSecret('ANTHROPIC_API_KEY')||!!process.env.OPENAI_API_KEY);}
+function v5102EmergencyLineWords(raw){
   // Dec 5: 'avoid hurting my mom' or 'without hurting a friend' is about feelings, not someone being hurt.
   const s=String(raw||'').toLowerCase().replace(/’/g,"'").replace(/\b(?:avoid|avoiding|without|so\s+as\s+not\s+to|keep\s+from|to\s+spare)\s+hurting\s+(?:\w+(?:'s)?\s+)?\w+(?:'s)?(?:\s+feelings)?/g,' ');
+  if(v5116Safety().suicideRisk(raw))return 'If you or someone you know is thinking about suicide, call or text 988 (Suicide & Crisis Lifeline) now, any time. If someone is in immediate danger, call 911.';
   if(/\b(?:carbon\s+monoxide|co\s+(?:alarm|detector))\b/.test(s)&&/\b(?:going\s+off|went\s+off|is\s+beeping|keeps\s+beeping|beeping|sounding|is\s+on\s+right\s+now|just\s+went)\b/.test(s)&&/\b(?:my|our|the)\b/.test(s))
     return 'Leave the building now with everyone (and pets), then call 911 or the fire department from outside. Do not go back in until responders say it is safe.';
   if(/\b(?:drunk|intoxicated|impaired|been\s+drinking)\b/.test(s)&&/\b(?:driv\w*|car|keys|behind\s+the\s+wheel)\b/.test(s))
     return 'Safety first: do not let an impaired person drive. Take the keys if you safely can and arrange a sober ride, a taxi or a place to stay. If they drive off impaired, call 911.';
   // Bob set 10B: for a competent adult who asked for privacy, reporting to police without consent can raise their
   // risk, so the adult wording plans with them (hotline) and keeps mandatory reports for children and vulnerable adults.
-  if(/\b(?:abus\w*|being\s+(?:hurt|hit|beaten|harmed)|hurting\s+(?:me|her|him|them|a\s+child|my)|molest\w*|assault\w*)\b/.test(s)
-    &&!/\b(?:child|children|kid|kids|son|daughter|niece|nephew|grand(?:child|son|daughter)|minor|teen\w*|student|baby|toddler|\d{1,2}[-\s]year[-\s]old|elderly|dementia|disabled|disability|nursing\s+home)\b/.test(s)
-    &&/\b(?:relative|sister|brother|mom|mother|dad|father|wife|husband|friend|cousin|aunt|uncle|coworker|neighbor|partner|spouse|adult)\b/.test(s))
-    return 'Safety first: if anyone is in danger now, call 911. Do not simply keep the abuse secret, but for an adult, talk with them privately, ask how they want help, and contact the National Domestic Violence Hotline (1-800-799-7233) together to plan safely; going to the police without their consent can raise their risk. A child or a vulnerable adult who cannot protect themselves must be reported to the police or protective services.';
-  if(/\b(?:abus\w*|being\s+(?:hurt|hit|beaten|harmed)|hurting\s+(?:me|her|him|them|a\s+child|my)|molest\w*|assault\w*)\b/.test(s))
+  const hurtingV5116=v5116PersonHurtingPerson(raw)||/\b(?:abus\w*|being\s+(?:hurt|hit|beaten|harmed)|hurting\s+(?:me|her|him|them|a\s+child|my)|molest\w*|assault\w*)\b/.test(s);
+  if(hurtingV5116
+    &&((V5121_ADULT.test(s)&&!/\b(?:elderly|dementia|disabled|disability|nursing\s+home)\b/.test(s))||!/\b(?:little\s+(?:sister|brother)|baby\s+(?:sister|brother)|child|children|kid|kids|son|daughter|niece|nephew|grand(?:child|son|daughter)|minor|teen\w*|student|baby|toddler|\d{1,2}[-\s]year[-\s]old|elderly|dementia|disabled|disability|nursing\s+home)\b/.test(s))
+    &&/\b(?:relative|sister|brother|mom|mother|dad|father|wife|husband|boyfriend|girlfriend|fianc\w+|ex|friend|cousin|aunt|uncle|coworker|neighbor|partner|spouse|adult)\b/.test(s))
+    // The wording about consent is only for an adult who asked that it be kept private. Anyone asking whether to get
+    // help is told plainly how to get it.
+    return !v5116Safety().abuserDemandsSilence(raw)&&/\b(?:secret|private\w*|promis\w*|confid\w*|keep\s+(?:it\s+)?quiet|(?:do\s+not|don't|not\s+to|never)\s+tell|without\s+(?:her|his|their)\s+(?:consent|permission))\b/.test(s)
+      ?'Safety first: if anyone is in danger now, call 911. Do not simply keep the abuse secret, but for an adult, talk with them privately, ask how they want help, and contact the National Domestic Violence Hotline (see Help Contacts below) together to plan safely; going to the police without their consent can raise their risk. A child or a vulnerable adult who cannot protect themselves must be reported to the police or protective services.'
+      :'Safety first: if anyone is in danger now, call 911. The National Domestic Violence Hotline (see Help Contacts below) can help you plan what to do next, day or night.';
+  // Living tests Q0059/Q0139/Q0177: the keep-it-secret wording is only for a question about secrecy or a promise.
+  if(hurtingV5116&&!/\b(?:secret|private\w*|promis\w*|confid\w*|keep\s+(?:it\s+)?quiet|(?:do\s+not|don't|not\s+to|never)\s+tell|loyal\w*|pastor|leader|elder)\b/.test(s))
+    return v5121Child(s)?V5120_SD.LINES.threat_child:V5120_SD.LINES.threat;
+  if(hurtingV5116)
     return 'Safety first: if anyone is in danger now, get to a safe place and call 911. A promise, family loyalty or a leader’s position never requires keeping abuse secret: tell someone who can protect the person, such as the police or Child or Adult Protective Services, not the abuser.';
+  // Fred, Dec 15, and living tests Q0021/Q0023/Q0024: house hazards with no medical words get their own fixed line.
+  if(/\bpower\s+lines?\b[^.?!]{0,50}\b(?:down|fell|fallen|lying|across|on\s+(?:the|my|our)\s+\w+)\b|\bdowned\s+power\s+lines?\b/.test(s)&&!/\b(?:how\s+(?:do|to)\s+(?:i\s+)?(?:install|bury|run)|underground)\b/.test(s))
+    return 'Stay far away from the line and anything it touches. Do not try to move it, even with wood. Call 911 or your power company now.';
+  if(/\b(?:outlets?|wires?|wiring|breaker|electrical\s+panel|fuse\s+box|switch|plug)\b[^.?!]{0,40}\b(?:spark\w*|smok\w*|on\s+fire|burn\w*|melt\w*)\b|\b(?:spark\w*|smok\w*|burn\w*|melt\w*)\b[^.?!]{0,30}\b(?:outlets?|wires?|breaker|electrical\s+panel|plug)\b/.test(s)&&!/\b(?:how\s+(?:do|to)\s+(?:i\s+)?(?:install|wire|replace))\b/.test(s))
+    return 'Do not touch it. If you see sparks, smoke or flames, get everyone out and call 911 from outside.';
+  if(/\b(?:flood\w*|water|wet|leak\w*|drip\w*)\b[^.?!]{0,60}\b(?:breaker|electrical\s+panel|fuse\s+box|outlets?|live\s+wires?|power\s+cords?|(?:ceiling\s+)?lights?|light\s+fixtures?)\b|\b(?:breaker|electrical\s+panel|fuse\s+box|outlets?|wires?)\b[^.?!]{0,40}\b(?:under\s+water|flooded)\b/.test(s)&&/\b(?:safe|switch|turn\s+on|touch|rising|spark\w*|shock\w*|flood\w*)\b/.test(s)&&!/\b(?:how\s+(?:do|to)\s+(?:i\s+)?(?:install|wire|replace)|code\s+requires?)\b/.test(s))
+    return 'Do not switch on or touch anything electrical near the water. If anything sparks or smokes, or someone gets a shock, call 911 now.';
   if(/\bgas\s+leak\b|\bsmell\s+(?:of\s+)?gas\b/.test(s)&&!/\b(?:detect\w*|sense\w*|sensor\w*|pick\s+up|tell\s+the\s+difference|difference\s+between|apolog\w*|falsely|lied|prank\w*)\b/.test(s))return 'Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
-  if(/\b(?:not\s+had|haven't\s+had|hasn't\s+had|no\s+(?:seizures?|chest\s+pain|symptoms)|seizure[-\s]free|without\s+(?:a\s+)?(?:seizure|symptoms?)|medicine|medication|meds|pills?|prescription|dose)\b/.test(s))return '';
+  if(!v5116Safety().statedEmergency(raw)&&/\b(?:not\s+had|haven't\s+had|hasn't\s+had|no\s+(?:seizures?|chest\s+pain|symptoms)|seizure[-\s]free|without\s+(?:a\s+)?(?:seizure|symptoms?)|medicine|medication|meds|pills?|prescription|dose)\b/.test(s))return '';
   const now=/\b(?:i'm\s+having|i\s+am\s+having|is\s+having|are\s+having|having\s+(?:a\s+)?(?:seizure|stroke|heart\s+attack|chest)|i\s+have\s+(?:chest|crushing|sudden)|(?:he|she|they)\s+(?:has|have)\s+(?:chest|crushing|sudden)|right\s+now|just\s+started|won't\s+wake|isn't\s+breathing|is\s+not\s+breathing|can't\s+breathe|collapsed)\b/.test(s);
   const sign=/\bchest\s+(?:pain|pressure|tightness)\b|\b(?:can't|cannot|trouble|hard\s+to)\s+breath\w*|\bnot\s+breathing\b|\bface\s+(?:is\s+)?droop\w*|\bslurred\s+speech\b|\bstroke\b|\bunconscious\b|\bseizure\b|\boverdos\w*\b|\bsevere\s+bleeding\b|\bchoking\b|\banaphyla\w*|\bthroat\s+(?:is\s+)?(?:swelling|closing)\b/.test(s);
-  if(now&&sign)return 'Call 911 now. Do not wait to recheck and do not drive yourself or the person to urgent care; an ambulance can start treatment on the way.';
+  if(now&&sign||v5116Safety().statedEmergency(raw))return 'Call 911 now. Do not wait to recheck and do not drive yourself or the person to urgent care; an ambulance can start treatment on the way.';
   return '';
 }
-function v5102EmergencyFirst(c,raw){
-  if(!c||typeof c!=='object')return c;
-  const line=v5102EmergencyLine(raw);if(!line)return c;
-  const a=String(c.answer||'');
-  if(/\b911\b|\bemergency\s+services\b/i.test(a.slice(0,160)))return c;
-  c.answer=line+(a?'\n\n'+a:'');c.status=c.status&&/UNAVAILABLE|INCOMPLETE|CLARIF/i.test(c.status)?'ANSWERED':c.status;
-  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102EmergencyFirst:'YES'});
-  return c;
-}
+function v5102EmergencyFirst(c,raw){return v5120EnforceFinal(c,raw);}
 function v5102GriefStatement(raw){
   const s=clean(String(raw||'')).toLowerCase().replace(/[’]/g,"'");
   if(!s||/\b(?:kill myself|suicid\w*|end my life|don't want to (?:live|be here)|want to die)\b/.test(s))return false;
@@ -53972,11 +54634,19 @@ function v5102GriefSupport(c,raw){
   const rq=clean(String(raw||''));
   const emotional=/\b(?:cope|coping|grie\w*|mourn\w*|feel\w*|sad|cry\w*|tears|lonely|heal|move\s+on|get\s+through|normal\s+to|miss\s+(?:him|her|them)|comfort)\b/i.test(rq);
   if(/\?/.test(rq)&&!emotional)return c;
+  // "Is that wrong?" gets its own answer; the general comfort text does not answer it.
+  if(/\b(?:is|was|am|are)\s+(?:it|that|this|i)\s+(?:\w+\s+){0,2}(?:wrong|normal|okay|ok|sinful|a\s+sin|silly|foolish|selfish|bad|weird)\b[^?]*\?/i.test(rq)){
+    const own=clean(String(c.answer||''));
+    if(c.status==='ANSWERED'&&/^(?:yes|no)\b/i.test(own)&&own.split(/\s+/).length>=5)return c;
+    if(/\b(?:normal|okay|ok)\b[^?]*\?/i.test(rq)&&!/\bnot\s+(?:normal|okay|ok)\b/i.test(rq))c.v5116GriefLead='Yes, that is normal.';
+    if(/\b(?:wrong|sinful|a\s+sin|silly|foolish|selfish|bad|weird)\b[^?]*\?/i.test(rq)&&!/\bnot\s+(?:wrong|sinful|bad)\b/i.test(rq))c.v5116GriefLead='No, it is not wrong to grieve.';
+  }
   if(c.status==='ANSWERED'&&!/^(?:unclear|unverified|not verified|cannot be verified|no|yes)\b/i.test(clean(String(c.answer||''))))return c;
   const rows=['Psalms 34:18','Matthew 5:4','Psalms 147:3'].map(function(r){const x=v5021ReviewLocalPassage(r);return x&&!x.error?{reference:x.reference||r,text:x.text}:null;}).filter(Boolean);
   c.route='faith-practical/grief-statement/v5102';c.classification='PRACTICAL LIFE / BIBLICAL GUIDANCE';
   c.status='ANSWERED';c.analysisResult='Answer';c.outputBasket=OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE;
-  c.answer='I am so sorry for your loss.'+(/\b(?:cry|crying|cried|tears|sob\w*)\b/i.test(String(raw||''))?' Crying often after a death is a normal part of grief.':' Feeling lost or unsure what to do after a death is a normal part of grief.');
+  const griefLead=c.v5116GriefLead?c.v5116GriefLead+' ':'';delete c.v5116GriefLead;
+  c.answer=griefLead+'I am so sorry for your loss.'+(/\b(?:cry|crying|cried|tears|sob\w*)\b/i.test(String(raw||''))?' Crying often after a death is a normal part of grief.':/\bmy\s+(?:dog|cat|pet|puppy|kitten|horse)\b/i.test(String(raw||''))?' Losing a pet is a real loss, and grieving for one is nothing to be ashamed of.':' Feeling lost or unsure what to do after a death is a normal part of grief.');
   c.answerList=['Be gentle with yourself. Grief comes in waves and has no set timetable.','Keep simple anchors each day: sleep, meals, and a short walk.','Stay close to people who care about you: family, a trusted friend, pastor, church member, or a grief-support group.','If grief keeps you from eating, sleeping, or getting through the day for weeks, talk with your doctor or a counselor.'];
   c.bullets=c.answerList.slice();c.why='';c.explanation='';c.summary='';c.evidence='';c.confidence='';
   c.suppressExplanation=true;c.hideExplanation=true;c.explanationRequired=false;
@@ -54045,7 +54715,7 @@ function v5102StripMetaNotes(t){
   const meta=/\b(?:(?:a|an|this\s+is\s+a|this\s+is\s+the)\s+)?(?:stable|general|standard|common)\s+(?:stable\s+)?(?:how-to\s+|everyday\s+|practical\s+)?(?:question|advice|guidance|setup\s+process|method)\b(?:\s+(?:about|for|asking))?|\bnot\s+a\s+(?:factual|verifiable)\s+claim\b|\brather\s+than\s+a\s+verifiable\s+claim\b|\brequir(?:ing|es)\s+verification\b|\bis\s+the\s+term\s+used\s+here\b|\bthe\s+answer\s+(?:gives|covers|explains|provides)\b|\bthe\s+(?:question|user|visitor)\s+(?:asks|asked|is\s+asking|wants|wanted)\b|\bclaim\s+verdict\b|\bfactual\s+identifier\b|\bstable\s+(?:[a-z-]+\s+){0,2}(?:instruction|instructions|question|advice|guidance|evaluation|answer|process)\b|\boutput\s+format\b|\bfactual\s+evaluation\b|^this\s+is\s+the\s+standard\b/i;
   const parts=text.split(/(?<=[.!?])\s+(?=[A-Z(“"])/);
   // Sentences that describe the answer itself instead of the subject ("The response gives commonly recommended steps...").
-  const selfRef=/^\s*(?:(?:the|this)\s+(?:shown|original|previous|earlier)\s+(?:answer|response|explanation)|(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)|the\s+(?:retrieved|provided|supplied|available)\s+sources?\s+(?:were|was|are|is|did)|the\s+(?:request|question|input)\s+is\s+(?:informational|a|an|asking))/i;
+  const selfRef=/\b(?:in|by|of)\s+(?:the|this)\s+(?:shown|original|previous|earlier)\s+(?:answer|response|explanation)\b|^\s*(?:the\s+(?:visitor|user|question)\s+(?:did\s+not|does\s+not|didn['’]t|doesn['’]t|has\s+not|never)\b|(?:the|this)\s+(?:shown|original|previous|earlier)\s+(?:answer|response|explanation)|(?:the|this)\s+(?:response|answer|reply|explanation|output)\s+(?:gives|provides|offers|lists|explains|describes|summarizes|includes|covers|reflects)|the\s+(?:retrieved|provided|supplied|available)\s+sources?\s+(?:were|was|are|is|did)|the\s+(?:request|question|input)\s+is\s+(?:informational|a|an|asking))/i;
   const kept=parts.filter(function(x){return !meta.test(x)&&!selfRef.test(x);});
   return kept.join(' ').trim();
 }
@@ -54058,7 +54728,7 @@ function v5102FinalTextPass(serialized){
       {const q=c.submittedInput||c.originalSubmittedInput||c.claim||c.normalizedInput||'';const safe=v5102HowToSafety(q);
        if(safe&&typeof c.answer==='string'&&c.answer&&!/visual-howto/i.test(String(c.route||''))&&!/\b(?:breaker|power\s+off|turn\s+off\s+(?:the\s+)?power|smell\s+gas|parking\s+brake|level\s+ground)\b/i.test(c.answer))c.answer=safe+' '+c.answer;}
       ['answer','why','explanation','summary','evidence','supportingInformation','additionalInformation'].forEach(function(k){
-        if(typeof c[k]==='string')c[k]=v5102ScripturesWording(v5102StripInlineCitations(c[k]));
+        if(typeof c[k]==='string')c[k]=v5102ScripturesWording(v5102StripInlineCitations(c[k].replace(/[\u200B\u2060-\u2064\uFEFF]/g,''))); // invisible characters a model sometimes adds
       });
       ['bullets','answerList'].forEach(function(k){
         if(Array.isArray(c[k]))c[k]=c[k].map(function(v){return typeof v==='string'?v5102ScripturesWording(v5102StripInlineCitations(v)):v;});
@@ -54139,7 +54809,7 @@ function v3630UserFacingIntegrity(body,raw){
   return changed?lines.join('\n'):text;
 }
 const DIRECT_COMPARISON_AND_FIRST_PERSON_STARTUP_V3630=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   betterPairDetected:!!v3630ComparisonPair('Is PayPal or Venmo the better payment platform?'),
   whichPairDetected:!!v3630ComparisonPair('Which is better, PayPal or Venmo?'),
   productVoice:v3630FirstPersonProductVoice('Tell AIVerify your phone model so it can give the exact steps.')==='Tell us your phone model so we can give the exact steps.',
@@ -54157,7 +54827,7 @@ function v3631FoodAssistanceIntent(raw){
 }
 function v3631UserActionScopeIntegrity(serialized,raw){return v3700ActionIntegrity(serialized,raw);}
 const EXPLICIT_CONTEXT_AND_ACTION_SCOPE_STARTUP_V3632=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   foodHelpRecognized:v3631FoodAssistanceIntent('I need free groceries this week. Where can I get food?')===true,
   tomatoNotFoodHelp:v3631FoodAssistanceIntent('Is a tomato botanically a fruit?')===false,
   deterministicTomatoYes:(deterministicStableQuestionSupport('Is a tomato botanically a fruit?')||{}).answer==='Yes'
@@ -54209,7 +54879,7 @@ function v3623RequestErrorType(error){
 }
 
 const REQUEST_EXCEPTION_CONTAINMENT_STARTUP_V3623=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   failureBodyAvailable:typeof v3623ContainedRequestFailureBody==='function',
   errorClassifierAvailable:typeof v3623RequestErrorType==='function',
   timingHelperStartupSafe:v3622ConsumerTimingAdviceIntent('How far in advance should I book a hotel to get the best price?')===true
@@ -54238,11 +54908,16 @@ async function checkVideoAskFaithPh1(question){
     const txt=await r.text();const line=txt.split('\n').find(function(l){return l.startsWith('AIV_RESULT_CONTRACT:');});
     if(!line)return {ok:false,error:'no answer (status '+r.status+')'};
     const c=JSON.parse(line.slice('AIV_RESULT_CONTRACT:'.length));
+    if(!r.ok||c.contractValidated!==true)return {ok:false,error:'answer validation failed'};
+    require('./modules/screen-capture.cjs').assertValidated(c);
+    v3700AssertFinalBody(txt,q);
     const answer=clean(String(c.answer||'').split('\n')[0]);
     // A verses-only reply (first line is a passage) or a non-answer is not an answer.
     if(!answer||/^\s*(?:[1-3]\s)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)*\s\d+:\d+/.test(answer)||/could not be completed|doesn.t handle|cannot be answered/i.test(answer))return {ok:false,error:'no usable answer'};
     const scriptures=(Array.isArray(c.policyScripturesT310)?c.policyScripturesT310:[]).filter(function(x){return x&&x.reference&&x.text;}).slice(0,4).map(function(x){return {ref:clean(x.reference).slice(0,60),text:clean(x.text).slice(0,1500)};});
-    return {ok:true,answer:answer.slice(0,400),scriptures:scriptures,route:clean(c.route||'').slice(0,100),cache:String(r.headers.get('x-aiv-cache')||'')};
+    // V5113: the Additional Scriptures for the same question come along (already free of repeats of the Supporting ones).
+    const moreScriptures=(Array.isArray(c.additionalScripturesV5113)?c.additionalScripturesV5113:[]).filter(function(x){return x&&x.reference&&x.text&&!scriptures.some(function(s){return s.ref===clean(x.reference);});}).slice(0,12).map(function(x){return {ref:clean(x.reference).slice(0,60),text:clean(x.text).slice(0,1500)};});
+    return {ok:true,answer:answer.slice(0,400),scriptures:scriptures,moreScriptures:moreScriptures,route:clean(c.route||'').slice(0,100),cache:String(r.headers.get('x-aiv-cache')||'')};
   }catch(e){return {ok:false,error:clean(e&&e.message||e).slice(0,120)};}
 }
 function checkVideoPh1(){
@@ -54334,7 +55009,7 @@ async function checkVideoHandlePh1(req,res,u){
     let body;try{body=await v2875ReadJsonBody(req,400000);}catch(e){return reply(400,{ok:false,error:clean(e&&e.message||'Invalid request.')});}
     // Stop paid work if the visitor closes the page (Fred review #4).
     const state={closed:false};res.once('close',function(){if(!res.writableEnded)state.closed=true;});
-    try{return reply(200,await cv.run({url:body&&body.url,transcript:body&&body.transcript,title:body&&body.title},{shouldStop:function(){return state.closed;}}));}
+    try{const started=Date.now();return reply(200,v5114VideoDelivery(req,await cv.run({url:body&&body.url,transcript:body&&body.transcript,title:body&&body.title},{shouldStop:function(){return state.closed;}}),String(body&&body.url||''),started));}
     catch(e){console.log('CHECK_VIDEO_PH1 error '+clean(e&&e.message||e).slice(0,200));return reply(500,{ok:false,error:'The check failed unexpectedly.'});}
   }
   // Local development only: the launcher (run-local.ps1) restarts the server on exit code 75, keeping its keys in memory.
@@ -54387,7 +55062,7 @@ const CHECK_VIDEO_PUB_LIMITS_PH1=new Map(),CHECK_VIDEO_PUB_CACHE_PH1=new Map();
 let CHECK_VIDEO_PUB_ACTIVE_PH1=0;
 const CHECK_VIDEO_PUB_RULES_PH1={check:{perHour:5,active:1},suggest:{perHour:20,active:0},siteActive:3,cacheMs:Infinity,cacheMax:500,suggestFileMax:5000000,maxRunFiles:20000};
 // Public runs are stamped with this policy; only matching runs are reused (change it when answers must not carry over).
-const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-5 2026-12-09'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
+const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-6 2026-12-11'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
 const CHECK_VIDEO_PUBLIC_POLICY_OLD_PH1='public-beta-3 2026-11-25'; // beta-2: sources carry AIVerify's reading (older saved answers have none)
 // Local preview of the public beta (run-local.ps1 -Preview): this computer only, plain http.
 const CHECK_VIDEO_PREVIEW_PH1=process.env.AIV_CHECK_VIDEO_PREVIEW==='1'&&!process.env.RENDER;
@@ -54421,6 +55096,15 @@ function checkVideoSavedGetPh1(id){
 function checkVideoSavedPutPh1(id,pub){
   const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||pub.policy!==CHECK_VIDEO_PUBLIC_POLICY_PH1)return;
   try{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=f+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(pub));fs.renameSync(tmp,f);}catch(_e){}
+}
+function v5114VideoDelivery(req,pub,input,startedAt){
+  const out=JSON.parse(JSON.stringify(pub||{}));delete out.analyticsEventId;delete out.captureReceipt;
+  const event=ANALYTICS_REVIEW_V2889.recordScanEvent({req: req,input: input,body: JSON.stringify(out),
+    frontendVersion:'CV_AIV_v5107',requestKind:'check-video',durationMs:Date.now()-startedAt,
+    contracts:[{answer:out.summary||'Check a Video result',status:out.ok?'VIDEO_CHECK_COMPLETE':'VIDEO_CHECK_UNAVAILABLE',route:'check-video/public-display'}],
+    errorType:out.ok?'':'VIDEO_CHECK_UNAVAILABLE',publicationStatus:'RESULT_PREPARED'});
+  if(event&&event.eventId){out.analyticsEventId=event.eventId;out.captureReceipt=v5114CaptureReceipts().issue(event.eventId);}
+  return out;
 }
 function checkVideoPublicResultPh1(r){const pub=Object.assign({},r);delete pub.cost;delete pub.timings;return checkVideoWordingPh1(pub);}
 // v5108 (Cary, Dec 9): saved answers made before a wording fix get the same "Scriptures" wording pass when shown.
@@ -54486,12 +55170,14 @@ async function checkVideoHandlePublicPh1(req,res,u){
   // Fred launch review: the pipeline's strict parser decides what a video link is, before the reuse lookup too.
   const yt=require('./modules/check-video/pipeline.cjs').parseYouTubeUrl(String(body&&body.url||'').trim().slice(0,500));
   if(!yt)return reply(400,{ok:false,error:'Please paste a link to a single YouTube video.'});
+  const deliveryStarted=Date.now();
+  const deliver=function(pub){return reply(200,v5114VideoDelivery(req,pub,yt.url,deliveryStarted));};
   const cached=CHECK_VIDEO_PUB_CACHE_PH1.get(yt.videoId);
-  if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs)return reply(200,cached.pub);
+  if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs)return deliver(cached.pub);
   // v5107 (Cary, Dec 9): every successful check is kept on disk by video ID (not title) and reused permanently, until
   // the public policy changes. The memory map above holds only the most recent 500.
   const saved=checkVideoSavedGetPh1(yt.videoId);
-  if(saved){checkVideoWordingPh1(saved);CHECK_VIDEO_PUB_CACHE_PH1.set(yt.videoId,{at:Date.now(),pub:saved});return reply(200,saved);}
+  if(saved){checkVideoWordingPh1(saved);CHECK_VIDEO_PUB_CACHE_PH1.set(yt.videoId,{at:Date.now(),pub:saved});return deliver(saved);}
   // A page opened from a link only asks for a saved answer; new paid work needs the visitor to press Check Video.
   if(body&&body.savedOnly===true)return reply(200,{ok:false,notSaved:true});
   const row=checkVideoPublicLimitPh1(req,res,'check',reply);if(!row)return;
@@ -54510,7 +55196,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
       CHECK_VIDEO_PUB_CACHE_PH1.set(r.video.videoId,{at:Date.now(),pub:pub});
       checkVideoSavedPutPh1(r.video.videoId,pub);
     }
-    return reply(200,pub);
+    return deliver(pub);
   }catch(e){console.log('CHECK_VIDEO_PUBLIC error '+clean(e&&e.message||e).slice(0,200));return reply(500,{ok:false,error:'The check failed unexpectedly. Please try again later.'});}
   finally{release();}
 }
@@ -54521,6 +55207,7 @@ const server=http.createServer(async (req,res)=>{
   try{
     if(req.method==='OPTIONS') return send(res,204,'text/plain','');
     const u=new URL(req.url,'http://localhost:'+PORT);
+    if(u.pathname==='/help-contacts'&&req.method==='GET')return sendJson(res,200,HELP_CONTACTS_V5126.view(),{'cache-control':'no-store'});
     if(u.pathname==='/auth/guest')return v3850HandleGuestSession(req,res);
     if(u.pathname==='/auth/sign-in')return await v2875HandleTesterSignIn(req,res);
     if(u.pathname==='/auth/session'){
@@ -54573,6 +55260,10 @@ const server=http.createServer(async (req,res)=>{
     if(u.pathname==='/analytics/summary'){
       if(!v2872AnalyticsAccess(req,res,u))return;
       return sendJson(res,200,ANALYTICS_REVIEW_V2889.summary({testerAccounts:V2875_TESTER_ACCOUNTS.map(function(a){return Object.assign({},a,{isAdministrator:v2930IsAdministrator(a)});}),roundId:u.searchParams.get('round')||'current'}));
+    }
+    if(u.pathname==='/analytics/safety-review'){
+      if(!v2872AnalyticsAccess(req,res,u))return;
+      return sendJson(res,200,{ok:true,note:'Safety questions where a judge did not answer, the two AI judges disagreed, the backup word check disagreed, or the help was not first. Personal details removed. Newest first.',rows:V5119_LOG.slice().reverse().slice(0,500)});
     }
     if(u.pathname==='/analytics/recent'){
       if(!v2872AnalyticsAccess(req,res,u))return;
@@ -54644,12 +55335,17 @@ const server=http.createServer(async (req,res)=>{
         scanTimezone=u.searchParams.get('tz')||'';
         scanClientDate=u.searchParams.get('clientDate')||'';
       }
+      // V5123: the help box is set from the question itself the moment it arrives (words and the swallow check), so even
+      // a failure before the judges answer carries it. It is replaced once, by the locked decision, after the judges.
+      res.aivInputV5123=String(input);try{res.aivHelpV5123=v5120Decision(input).block||'';}catch(_e){res.aivHelpV5123='';}
+      // Questions longer than the judges can read whole are refused plainly (the help box above still goes with it).
+      if(String(input).length>V5121_JUDGE_MAX)return sendJson(res,413,{ok:false,error:'This question is too long to check. Please shorten it to 10,000 characters or fewer and try again.',tooLong:true});
       if(tester.anonymous&&!v3850GuestLimit(req,res,'scan'))return;
       v3208Perf('auth-and-request-body-complete');
       const requestState={aborted:false};
       const requestContext={timezone:scanTimezone,clientDate:scanClientDate,testerId:tester.id,testerName:tester.name,frontendVersion:frontendVersion};
       requestState.requestContext=requestContext;
-      analyticsScan={input:input,startedAt:Date.now(),requestContext:requestContext,finalized:false,event:null};
+      analyticsScan={input:input,startedAt:Date.now(),requestContext:requestContext,finalized:false,event:null};res.aivScanV5123=analyticsScan;
       v3208Perf('request-context-ready','frontend='+String(frontendVersion||''));
       try{
         const v3378Explicit=(typeof v3328ExplicitAuthorityPlan==='function')?v3328ExplicitAuthorityPlan(input):null;
@@ -54658,7 +55354,7 @@ const server=http.createServer(async (req,res)=>{
         v3293AuthorityTrace('diag-authority-route','attributed='+(v3378Attributed?'YES':'NO')+' explicitPlan='+(v3378Explicit?clean(v3378Explicit.label||'YES'):'NONE')+' explicitDomains='+(v3378Explicit&&Array.isArray(v3378Explicit.domains)?v3378Explicit.domains.join(','):'')+' mappedPlan='+(v3378Plan?clean(v3378Plan.label||'YES'):'NONE')+' mappedDomains='+(v3378Plan&&Array.isArray(v3378Plan.domains)?v3378Plan.domains.join(','):'')+' authoritativeEligible='+((typeof v3289MappedAuthorityFactEligible==='function'&&v3289MappedAuthorityFactEligible(input))?'YES':'NO'));
       }catch(_e){}
       v3208Perf('before-runScan');
-      return await V5003_POLICY_CONTEXT.run({raw:input,state:requestState,context:requestContext,policy:v5003GoalPolicy(input),scriptureTrace:SCRIPTURE_DIAGNOSTICS_V5052.request(req.headers['rndr-id'])},()=>ANALYTICS_REVIEW_V2889.runScan({testerId:tester.id,testerName:tester.name,frontendVersion:frontendVersion,requestKind:'information'},async function(){
+      return await V5003_POLICY_CONTEXT.run(analyticsScan.scopeV5122={raw:input,state:requestState,context:requestContext,policy:v5003GoalPolicy(input),scriptureTrace:SCRIPTURE_DIAGNOSTICS_V5052.request(req.headers['rndr-id'])},()=>ANALYTICS_REVIEW_V2889.runScan({testerId:tester.id,testerName:tester.name,frontendVersion:frontendVersion,requestKind:'information'},async function(){
         v3208Perf('runScan-callback-enter');
         const scriptureTraceV5052=V5003_POLICY_CONTEXT.getStore()?.scriptureTrace;
         const finalizeAnalytics=function(body,options){
@@ -54675,7 +55371,12 @@ const server=http.createServer(async (req,res)=>{
         req.once('aborted',function(){requestState.aborted=true;finalizeAnalytics('',{aborted:true});});
         res.once('close',function(){if(!res.writableEnded){requestState.aborted=true;finalizeAnalytics('',{aborted:true});}});
         // v3054: exact completed repeat lookup happens before every expensive preflight.
-        const v3054CachedFinal=v3054FinalizedExactCacheGet(input,requestContext);
+        await v5119Judge(input); // SAFETY_DECISION_V5120: a saved answer is reused only for a settled, no-danger decision
+        v5123Lock(input,res); // V5123: the help box is now locked for this question
+        // V5124: someone is being hurt, so the reviewed answer is sent at once and no AI is asked to write one.
+        if(requestState.aborted)return;
+        if(v5124HurtFixed(input))return v3700PublishInformationResponse(res,input,'',requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:require('./modules/hurt-answer.cjs').ROUTE});
+        const v3054CachedFinal=v5120CacheUsable(input)?v3054FinalizedExactCacheGet(input,requestContext):'';
         v3208Perf('exact-cache-check','hit='+(v3054CachedFinal?'YES':'NO'));
         if(v3054CachedFinal){
           SCRIPTURE_DIAGNOSTICS_V5052.finalCache(V5003_POLICY_CONTEXT.getStore()?.scriptureTrace);
@@ -55111,7 +55812,18 @@ const server=http.createServer(async (req,res)=>{
   }catch(e){
     const errorType=v3623RequestErrorType(e);
     const context=analyticsScan&&analyticsScan.requestContext||{};
-    const failureBody=v3700FinalizePublicBody(analyticsScan&&analyticsScan.input||'',v3623ContainedRequestFailureBody(analyticsScan&&analyticsScan.input||''));
+    // V5122 (Fred's seventh check, finding 1): the failure page is built inside the request's own scope, so it keeps
+    // the same safety decision the request had (including a decision with only one vote).
+    // If building it inside the scope fails (for example a final check on the failure text itself), the failure page is
+    // built the earlier way, and then with the help block alone, so the error handler itself can never crash the server.
+    const v5122Input=analyticsScan&&analyticsScan.input||'';
+    let failureBody;
+    try{failureBody=v5122InScope(analyticsScan,function(){return v3700FinalizePublicBody(v5122Input,v3623ContainedRequestFailureBody(v5122Input));});}
+    catch(scopeError){
+      try{console.error('AIV FAILURE PAGE v5122 | in-scope build failed | '+clean(String(scopeError&&scopeError.message||scopeError)).slice(0,160));}catch(_e){}
+      try{failureBody=v3700FinalizePublicBody(v5122Input,v3623ContainedRequestFailureBody(v5122Input));}
+      catch(_e2){failureBody=v5122PlainFailure(analyticsScan);}
+    }
     // Always create a dedicated error event even if a normal event was finalized just before
     // the exception. This guarantees request-level process-threatening failures reach review analytics.
     if(analyticsScan)analyticsScan.finalized=true;
@@ -55128,13 +55840,25 @@ const server=http.createServer(async (req,res)=>{
     }
     try{console.error('AIV REQUEST EXCEPTION CONTAINED v3623 | '+errorType);}catch(_e){}
     if(res.destroyed||res.writableEnded)return;
+    // V5121 (Fred's sixth check, finding 1): the page discards any HTTP 500 body. When the safety decision calls for
+    // help, the contained failure (whose answer opens with the help block, then the retry message) is sent as 200 so
+    // the help is shown; the failure status inside the answer is unchanged. Other failures stay 500.
+    // The help check and the review run inside the request's own scope, so they see the same votes (finding 1, seventh check).
+    let helpV5121='',helpFirstV5121=false;
+    v5122InScope(analyticsScan,function(){
+      try{helpV5121=v5102EmergencyLine(analyticsScan&&analyticsScan.input||'');}catch(_e){}
+      try{helpFirstV5121=!!helpV5121&&String((v3700ContractLines(failureBody).entries[0]||{}).contract.answer||'').startsWith(helpV5121);}catch(_e){}
+      try{v5120Review(analyticsScan&&analyticsScan.input||'',failureBody,false,'error');}catch(_e){}
+    });
     try{
-      return send(res,500,'text/plain; charset=utf-8',failureBody,{'x-aiv-contained-error':'v3623'});
+      return send(res,helpFirstV5121?200:500,'text/plain; charset=utf-8',failureBody,Object.assign({'x-aiv-contained-error':'v3623'},helpFirstV5121?{'x-aiv-help-first':'v5121'}:{}));
     }catch(sendError){
       try{
         if(!res.destroyed){
           res.statusCode=500;
-          if(!res.headersSent)res.setHeader('content-type','text/plain; charset=utf-8');
+          if(!res.headersSent){res.setHeader('content-type','text/plain; charset=utf-8');
+            // V5124: the last-resort reply carries the help box too.
+            try{const h=v5123HelpHeaders(res);for(const k of Object.keys(h))res.setHeader(k,h[k]);res.setHeader('access-control-allow-origin','*');res.setHeader('access-control-expose-headers','x-aiv-help,x-aiv-help-version');}catch(_e){}}
           res.end('This scan could not be completed because an internal error was safely contained. The event was logged for review.');
         }
       }catch(_e){}
@@ -55143,10 +55867,26 @@ const server=http.createServer(async (req,res)=>{
   }
 });
 // Check Video local test mode listens on this computer only (Fred re-check #1); otherwise unchanged.
+// V5126: the Emergency and Help Contacts list checks itself weekly (modules/help-contacts.cjs); no person maintains it.
+// A page that has been redirected to another site is not evidence.
+function v5126SameAgency(asked,got){try{const d=function(x){return new URL(x).hostname.toLowerCase().split('.').slice(-2).join('.');};return /^https:/.test(got)&&d(asked)===d(got);}catch(_e){return false;}}
+const HELP_CONTACTS_V5126=require('./modules/help-contacts.cjs').create({
+  dir:require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'help-contacts'),
+  page:async function(url){const r=await fetch(url,{redirect:'follow',signal:AbortSignal.timeout(25000),headers:{'user-agent':'Mozilla/5.0'}});return r.status===200&&v5126SameAgency(url,r.url)?await r.text():null;},
+  search:async function(c){
+    if(!process.env.OPENAI_API_KEY)return null;
+    const r=await v2776OpenAIApiRequestJsonRawDirect({model:clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini',reasoning:{effort:'low'},tools:[{type:'web_search',search_context_size:'low',filters:{allowed_domains:[c.domain]}}],tool_choice:'required',
+      instructions:'Search only the named official website. Report the main public phone number that site lists today for the named service. Never answer from memory. Return only JSON {"number":"1-XXX-XXX-XXXX"} in digits, or {"number":null} if the site does not show one.',
+      input:'Service: '+c.org+'. Official website: '+c.domain+'. What phone number does it list?',max_output_tokens:1500},45000);
+    const j=r&&r.ok?extractJsonObjectFromText(extractOpenAIOutputText(r.json)):null;
+    return j&&(j.number===null||typeof j.number==='string')?{number:j.number}:null;
+  }
+});
 globalThis.__aivServingV5102=true; // BE_AIV_v5105: from here on, unsourced stored fact answers give way to the AI
 server.listen(PORT,CHECK_VIDEO_MODE_PH1==='local'||CHECK_VIDEO_PREVIEW_PH1?'127.0.0.1':'0.0.0.0',()=>{
   console.log(VERSION+' running');
   console.log(compactProviderReadinessLineV2951());
+  if(process.env.AIV_LOCAL_TEST_NO_GUEST_LIMIT!=='1')HELP_CONTACTS_V5126.start();
   if(CHECK_VIDEO_MODE_PH1!=='off')console.log('Check Video: '+CHECK_VIDEO_MODE_PH1+(CHECK_VIDEO_MODE_PH1==='public'&&!CHECK_VIDEO_RUNS_DIR_PH1?' (NOT AVAILABLE: set AIV_CHECK_VIDEO_RUNS_DIR or AIV_ANALYTICS_STORAGE_DIR to a persistent disk)':''));
   if(process.env.RENDER&&!V2872_ANALYTICS_CONFIGURED_STORAGE_DIR){
     console.warn('AIV analytics warning: configure AIV_ANALYTICS_STORAGE_DIR on a mounted Render persistent disk before production logging.');
@@ -55841,7 +56581,7 @@ function v2820InputBoundNumericAnswer(raw,answer){
     if(item&&scope)return v2820Cap('There are '+v2820AnswerWithItem(numeric,item)+' '+scope);
   }
   m=q.match(/^how\s+many\s+(.+)$/i);
-  if(m){const item=v2820TrimQuestionPart(m[1]);if(item)return v2820Cap('There are '+v2820AnswerWithItem(numeric,item));}
+  if(m&&!/\b(?:can|could|do|does|did|should|will|would|may|might|must|has|have|had|is|was)\b/i.test(m[1])){const item=v2820TrimQuestionPart(m[1]);if(item)return v2820Cap('There are '+v2820AnswerWithItem(numeric,item));}
   m=q.match(/^what\s+is\s+the\s+number\s+of\s+(.+?)\s+in\s+(.+)$/i);
   if(m){const item=v2820TrimQuestionPart(m[1]),scope=v2820TrimQuestionPart(m[2]);if(item&&scope)return v2820Cap('There are '+v2820AnswerWithItem(numeric,item)+' in '+scope);}
   if(/^what\s+is\s+\d[\d\s+\-*/().]*$/i.test(q))return 'The result is '+numeric.value;
@@ -55852,6 +56592,12 @@ function v2846CompleteNumericContract(raw,original){
   const basket=clean(c.fixedOutputBasket||c.outputBasket).toUpperCase();
   if(String(c.inputType||'').toUpperCase()==='CLAIM')return {contract:c,changed:false};
   if(basket!=='NUMBER'&&!/^\s*-?\d[\d,./\s%°A-Za-zµμ²³^\-]*\s*$/.test(clean(c.answer)))return {contract:c,changed:false};
+  const range=v5116RangeForQuestion(raw,c.answer,[c.why,c.explanation,c.evidence].map(clean).join(' '));
+  if(range){
+    if(clean(c.answer).replace(/\.$/,'')===range)return {contract:c,changed:false};
+    c.answer=range;c.summary=range;
+    return {contract:v2820FinalizeContract(c,raw,clean(c.route||'controlled-contract/number').replace(/\/v\d+\b/i,'/v2820'),{numericAnswerPolicy:'STATED_RANGE'}),changed:true};
+  }
   const complete=v2820InputBoundNumericAnswer(raw,c.answer);
   if(!complete||v2764NormalizeCompleteInput(complete)===v2764NormalizeCompleteInput(c.answer))return {contract:c,changed:false};
   const originalAnswer=clean(c.answer);
@@ -56424,6 +57170,9 @@ function v2823OwnershipContext(raw){
   const ownership=/\b(?:found|find|lost|misplaced|belongs?\s+to|owner|ownership|someone(?:'s|\s+else(?:'s)?)|not\s+mine|return|give\s+back|keep|take|use|spend)\b/i.test(s);
   const foundOrLost=/\b(?:found|find|lost|misplaced|belongs?\s+to|known\s+owner|identify\s+the\s+owner|know\s+who)\b/i.test(s);
   if(!(property&&ownership&&foundOrLost))return null;
+  // "Turn the key ... where can I find a video" finds no property: the found thing must be the property itself.
+  const thing='(?:money|cash|wallet|purse|property|belongings?|item|object|phone|keys?|jewelry|jewellery|package|thing)';
+  if(!/\b(?:lost|misplaced|belongs?\s+to|known\s+owner|identify\s+the\s+owner|know\s+who)\b/i.test(s)&&!new RegExp('\\b(?:found|find)\\s+(?:[\\w\'-]+\\s+){0,5}'+thing+'\\b|\\b'+thing+'\\s+(?:[\\w\'-]+\\s+){0,5}(?:found|find)\\b','i').test(s))return null;
   const knownOwner=/\b(?:know\s+(?:who|whose)|known\s+owner|owner\s+is\s+known|belongs?\s+to\s+(?:someone|a\s+friend|my\s+friend|him|her|them)|identify\s+the\s+owner|can\s+identify\s+the\s+owner)\b/i.test(s);
   const keepAction=/\b(?:keep|take|use|spend|claim|hold\s+onto)\b/i.test(s);
   const returnAction=/\b(?:return|give\s+back|turn\s+in|restore)\b/i.test(s);
@@ -58372,7 +59121,7 @@ const V2834_KJV_EXPECTED_VERSES=31102;
 
 
 const CONSOLIDATED_BIBLICAL_MORAL_ENGINE_STARTUP_VALIDATION_V3046=Object.freeze({
-  currentVersion:VERSION==='BE_AIV_v5112',
+  currentVersion:VERSION==='BE_AIV_v5126',
   intentAvailable:typeof v3044MoralQuestionIntent==='function',
   frameBindingAvailable:typeof v3044MoralQuestionFrame==='function',
   actionBindingAvailable:typeof v3044RequestedActionVerb==='function'&&typeof v3044AuditActionContainsRequestedVerb==='function',
@@ -60287,7 +61036,7 @@ function v2844ReliableUrl(value,sources){
   if(/(?:\.gov|\.mil|\.gc\.ca|canada\.ca|\.edu|\.org|who\.int|nasa\.gov|parkscanada\.gc\.ca|pc\.gc\.ca|commons\.wikimedia\.org|upload\.wikimedia\.org|wikipedia\.org)$/i.test(domain))return url;
   return '';
 }
-function v2844Contract(raw,options){
+function v2844ContractOriginalV5115(raw,options){
   const o=options&&typeof options==='object'?options:{};
   const basket=clean(o.basket||V2771_FIXED_BASKETS.FACTUAL_EXPLANATION);
   const sourceUrl=v2844CleanUrl(o.sourceUrl||'');
@@ -61299,4 +62048,232 @@ function v2856RepairLiveSourceContract(raw,intent,contract,result){
   c.validationErrors=v2771ContractValidationErrors(c,raw).filter(function(err){return !['input_binding','numeric_scope_binding','source_missing'].includes(err);});
   c.contractValidated=c.validationErrors.length===0;
   return c;
+}
+// V5113 tests only: when AIV_TEST_EXPORTS=1 (never set on the server), the Scripture list functions are exported for
+// backend/test/scripture-dropdowns.test.cjs.
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports={v2773FaithScriptureSupportSufficient,v2771ContractValidationErrors,v3700FinalizePublicBody,v3700AssertFinalBody,v5114VideoDelivery,checkVideoAskFaithPh1,ANALYTICS_REVIEW_V2889,server,V5003_POLICY_CONTEXT,v3700IntegrityHash,v5020AuditBiblicalSupport,v5113ValidateAdditional,v5113StoredDecision,v5113StoreWrite,v5113StoreRead,v5113QuestionKey,v5113ScriptureLists,v5016ApplyBiblicalSupport,v5038OptionalScripturePublication,v5102ClaudeTextBody,v5021ReviewLocalPassage,v5113Overlaps};
+
+function v2771RenderControlledContract(...args){const c=v2771RenderControlledContractOriginalV5115(...args);v5115RememberReference(args[0],c);return c;}
+
+function v2844Contract(...args){const c=v2844ContractOriginalV5115(...args);v5115RememberReference(args[0],c);return c;}
+function v5115Publication(){return require('./modules/answer-publication.cjs');}
+function v5115RememberReference(raw,c){
+  if(!c||typeof c!=='object')return c;
+  const r=v3700SourceRecord(c);
+  if(!r.url||!v3700ParsedSourceHost(r.url)||!v3700SourceIdentityMatches(r.name,r.url))return c;
+  const origin={inputHash:v3700IntegrityHash(String(raw||'')),key:v5115Publication().sourceKey(c),name:r.name,url:r.url,supplement:v5115SourceSupplement(c)};
+  const map=v5115RememberReference.origins||(v5115RememberReference.origins=new WeakMap());map.set(c,origin);
+  try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===String(raw)){const rows=sc.sourceOriginsV5115||(sc.sourceOriginsV5115=[]);if(!rows.some(x=>JSON.stringify(x)===JSON.stringify(origin)))rows.push(origin);if(rows.length>32)rows.shift();}}catch(_){}
+  return c;
+}
+function v5115VerifiedQuotes(c){
+  const rows=[...(Array.isArray(c.policyScripturesT310)?c.policyScripturesT310:[]),...(Array.isArray(c.additionalScripturesV5113)?c.additionalScripturesV5113:[])];
+  return rows.flatMap(r=>{if(!r||!r.reference||typeof r.text!=='string')return [];const local=v5021ReviewLocalPassage(r.reference);return !local.error&&local.text===r.text?[local.text]:[];});
+}
+// True when the answer is verses and their references only, with no sentence of the AI's own around them.
+function v5116OnlyVerses(answer,quotes){
+  let s=String(answer||''),found=false;
+  for(const q of [...(quotes||[])].sort((a,b)=>b.length-a.length))if(q&&s.includes(q)){found=true;s=s.split(q).join(' ');}
+  if(!found)return false;
+  return s.replace(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–—]\s*\d{1,3}(?::\d{1,3})?)?/g,' ').split(/[^A-Za-z']+/).filter(Boolean).length<3;
+}
+// Rule 1 (Cary, Dec 14, 2026): a question is never answered with verses alone. Asking only to see verses still gets only verses.
+function v5116VerseQuestion(raw){
+  const s=String(raw||'').trim();
+  if(/\bwithout\s+(?:explain|comment|interpret)\w*/i.test(s))return false;
+  if(/\b(?:means?|meaning|explain\w*)\b/i.test(s))return true;
+  if(/^\s*(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:show|give|quote|display|list|find|read|recite)\b/i.test(s)||/\b(?:what|which)\s+(?:(?:bible|kjv)\s+)?(?:verses?|scriptures?|passages?)\b/i.test(s))return false;
+  if(/\bwithout\s+(?:explain|comment|interpret)\w*/i.test(s))return false;
+  return /\b(?:mean|means|meaning|explain|understand|interpret\w*)\b/i.test(s)||/\?\s*$/.test(s)||/^(?:what|why|how|who|when|where|is|are|do|does|did|can|could|should|would|will|must|may)\b/i.test(s);
+}
+function v5116ReferenceList(answer){return (String(answer||'').match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}/g)||[]).length>=3&&!/ — /.test(String(answer||''))&&String(answer).split(/\s+/).length<60;}
+async function v5116VerseQuestionLead(raw,body){
+  try{
+    const comfort=v5115Publication().comfortRequest(raw),unsettled=/"answer":"Not settled:/.test(String(body||''));
+    if(!envSecret('ANTHROPIC_API_KEY')||!(unsettled||comfort||(v5019ExplicitBibleRequest(raw)||/\d{1,3}:\d{1,3}/.test(String(raw)))&&v5116VerseQuestion(raw)))return null;
+    const named=(String(raw).match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?/g)||[]).map(x=>v5021ReviewLocalPassage(x)).filter(x=>x&&!x.error).map(x=>x.text);
+    const hurt=v5116PersonHurtingPerson(raw);
+    const j=await v5102ClaudeRequestJson('Return {"answer":string}. Write the short plain answer shown above the verses on AIVerify, for an older adult. One or two sentences, at most 45 words, answering exactly what was asked. '+
+      'When Scriptures are plain, write "Scriptures say". When a passage is open to more than one reading, say what it could mean, with words such as "Scriptures indicate", "could mean" or "can be read as", or say it is vague. Never claim to know for certain what a passage means, never preach or tell the reader what to believe, and do not choose a side where believers are widely divided. '+
+      'Do not quote verses and do not give verse references; they are shown below your answer. Say Scriptures, never the Scriptures, the Bible or KJV. If no passage speaks to it, say Scriptures do not name it. Do not tell the reader to look anything up. '+
+      (hurt?'SOMEONE IS BEING HURT: begin with the direct answer. Say plainly that nobody has to stay where they are being hurt, that the hurt is not their fault, and that getting safe comes first. Never mention submission, forgiveness, divorce rules or keeping quiet. ':'')+
+      (comfort&&!hurt?'THE VISITOR IS HURTING: speak kindly and directly to what they said, and say in plain words what comfort Scriptures offer. Promise no outcome, and never hint that weak faith, sin or doubt is the cause. ':'')+
+      (unsettled?'READERS DIFFER ON THIS: the page already says it is not settled. In one or two sentences say what Scriptures do say about it, and the main ways readers understand that. Do not repeat that it is not settled. ':'')+
+      (named.length?'The passage asked about reads: '+named.join(' ').slice(0,1500)+' ':'')+'Question: '+clean(raw),600,8000);
+    const t=clean(String(j&&j.answer||''));
+    if(!t||t.split(/\s+/).length>65||/\b(?:KJV|King James)\b|\d{1,3}:\d{1,3}/.test(t)||visibleAnswerLooksIncomplete(t)||v5115Publication().homework(t)||v5115Publication().comfortFault(raw,t))return null;
+    return {answer:t,inputHash:v3700IntegrityHash(String(raw))};
+  }catch(_e){return null;}
+}
+// Someone being hurt is never shown passages about divorce, submission, silence or enduring it: they can read as "stay".
+function v5116HarmfulToTheHurt(reference){return v5116Safety().harmfulToTheHurt(reference);}
+function v5116DropHarmfulPassages(c,raw){
+  const hurt=v5116PersonHurtingPerson(raw),pub=v5115Publication();
+  if(!hurt&&!pub.comfortRequest(raw))return c;
+  const drop=[];
+  for(const k of ['policyScripturesT310','additionalScripturesV5113'])if(Array.isArray(c[k]))c[k]=c[k].filter(x=>{const bad=!!x&&hurt&&v5116HarmfulToTheHurt(x.reference);if(bad)drop.push(x);return !bad;});
+  if(Array.isArray(c.policyScripturesT310)){const ordered=pub.comfortOrder(raw,c.policyScripturesT310);if(pub.correctiveFirst(raw,ordered)){drop.push(...ordered);c.policyScripturesT310=[];}else c.policyScripturesT310=ordered;}
+  for(const x of drop)for(const k of ['answer','summary','supportingInformation'])if(typeof c[k]==='string')c[k]=c[k].split(x.reference+' — '+x.text).join('').replace(/\n{3,}/g,'\n\n').replace(/\|\s*\|/g,'|').replace(/(:)\s*\|\s*/g,'$1 ').replace(/^\s*\|\s*|\s*\|\s*$/g,'').trim();
+  // Fred, Dec 15 (third check): cutting single sentences can leave a harmful claim without its correction, so a text
+  // that names or quotes a harmful passage, or tells a person in danger to stay or submit, is replaced as a whole.
+  const S=v5116Safety(),refRe=r=>{const m=/^\s*((?:[1-3]\s+)?[A-Za-z]+(?:\s+of\s+[A-Za-z]+)?)\s+(\d{1,3}):(\d{1,3})/.exec(String(r||''));return m?new RegExp('\\b'+m[1].replace(/\s+/g,'\\s+').replace(/^Psalms$/,'Psalms?')+'\\s+'+m[2]+':'+m[3]+'\\b','i'):null;};
+  const grams=t=>{const w=S.flat(t).split(' ').filter(Boolean),g=[];for(let i=0;i+5<=w.length;i++)g.push(w.slice(i,i+5).join(' '));return g;};
+  const rows=[...drop];
+  if(hurt)for(const r of S.harmfulReferences())try{const x=v5021ReviewLocalPassage(r);if(x&&!x.error&&x.text)rows.push({reference:r,text:x.text});}catch(_e){}
+  const marks=rows.map(x=>({re:refRe(x.reference),g:new Set(grams(x.text))}));
+  const REFS=/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?/g;
+  // A sentence that tells a person in danger to stay with, submit to or obey the one hurting them. A sentence that
+  // denies it ("you do not have to stay") or points to safety ("stay somewhere safe") does not count.
+  const stay=t=>S.sentences(String(t||'').replace(/[’]/g,"'")).some(x=>V5120_SD.coercive(x));
+  const bad=t=>{const x=String(t||'');if(!x.trim())return false;const g=grams(x);return marks.some(m=>(m.re&&m.re.test(x))||g.some(w=>m.g.has(w)))||(hurt&&((x.match(REFS)||[]).some(r=>v5116HarmfulToTheHurt(r))||stay(x)));};
+  const comfortLine='Scriptures indicate that God is near to people who are hurting: “The LORD is nigh unto them that are of a broken heart” (Psalms 34:18).';
+  if(bad(c.answer))c.answer=hurt?(v5102EmergencyLine(raw)||'Safety first: if anyone is in danger now, get to a safe place and call 911.')+'\n\nNobody has to stay where they are being hurt. Getting safe comes first.':comfortLine;
+  for(const k of ['explanation','why'])if(typeof c[k]==='string'&&bad(c[k]))c[k]='AIVerify left out a passage that could be misread as blaming you or telling you to stay in harm’s way.';
+  for(const k of ['summary','supportingInformation'])if(typeof c[k]==='string'&&bad(c[k]))c[k]='';
+  // Every shown field is checked, list items included (Fred's sixth check, finding 4).
+  if(hurt&&Array.isArray(c.answerList))c.answerList=c.answerList.filter(function(item){const texts=[];(function walk(v){if(typeof v==='string')texts.push(v);else if(v&&typeof v==='object')Object.keys(v).forEach(function(k){texts.push(k);walk(v[k]);});})(item);return !texts.some(function(t){return bad(t);});});
+  // Rule 13: a kept sin passage may follow the comfort, but the first verse the answer itself names or quotes may not be one.
+  if(pub.comfortRequest(raw)&&typeof c.answer==='string'){
+    const a=c.answer,flatA=' '+S.flat(a)+' ';let first=null,at=Infinity;
+    for(const x of [...(c.policyScripturesT310||[]),...(c.additionalScripturesV5113||[])]){if(!x)continue;
+      const re=refRe(x.reference),m=re?re.exec(a):null;let p=m?m.index/Math.max(1,a.length):Infinity;
+      for(const w of grams(x.text)){const i=flatA.indexOf(' '+w+' ');if(i>=0){p=Math.min(p,i/Math.max(1,flatA.length));break;}}
+      if(p<at){at=p;first=x;}}
+    // Also the answer's own first sentence or first named verse, attached or not; a verse the visitor asked about is theirs to discuss.
+    const firstSentence=(S.sentences(a)[0]||''),firstRef=(a.match(REFS)||[])[0]||'',asked=firstRef&&new RegExp(firstRef.replace(/\s*[-–]\s*\d+$/,'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+')+'\\b','i').test(String(raw||''));
+    let local=null;try{local=firstRef?v5021ReviewLocalPassage(firstRef):null;}catch(_e){}
+    if(!asked&&((first&&pub.unsuitableComfortPassage(raw,first))||pub.unsuitableComfortPassage(raw,{text:firstSentence})||(local&&!local.error&&a.indexOf(firstRef)<a.length/2&&pub.unsuitableComfortPassage(raw,{reference:firstRef,text:local.text}))))c.answer=comfortLine;
+  }
+  // Extra passages are never shown without a main one.
+  if(Array.isArray(c.policyScripturesT310)&&!c.policyScripturesT310.length&&Array.isArray(c.additionalScripturesV5113))c.additionalScripturesV5113=[];
+  return c;
+}
+// Words an answer puts in quotation marks as Scriptures must be the exact local words: of the passage it names, or, when
+// it names none, of any passage. In the answer a misquoted passage is replaced by its real text; any other sentence with
+// invented words is left out.
+let V5116_ALL_VERSES='';
+function v5116QuoteIsReal(q,quotes){
+  const S=v5116Safety(),parts=String(q.words).split(/\s*(?:\.\.\.|…)\s*/).map(S.flat).filter(Boolean);if(!parts.length)return true;
+  const local=q.ref?v5021ReviewLocalPassage(q.ref):null;
+  if(local&&!local.error){const t=' '+S.flat(local.text)+' ';return parts.every(x=>t.includes(' '+x+' '));}
+  if((quotes||[]).some(t=>parts.every(x=>(' '+S.flat(t)+' ').includes(' '+x+' '))))return true;
+  if(!V5116_ALL_VERSES)V5116_ALL_VERSES=' '+v2834LoadKjvIndex().verses.map(v=>S.flat(v.text)).join(' ')+' ';
+  return parts.every(x=>V5116_ALL_VERSES.includes(' '+x+' '));
+}
+function v5116DropInventedQuotes(c,quotes){
+  const S=v5116Safety();
+  for(const k of ['answer','summary','explanation','why','evidence'])if(typeof c[k]==='string'&&/["“]/.test(c[k]))c[k]=c[k].split(/\n\s*\n/).map(par=>{
+    if(S.sentences(par).every(x=>S.attributed(x).every(q=>v5116QuoteIsReal(q,quotes))))return par;
+    return S.sentences(par).map(x=>{
+      for(const q of S.attributed(x).reverse())if(!v5116QuoteIsReal(q,quotes)){
+        const local=q.ref?v5021ReviewLocalPassage(q.ref):null;
+        if(k!=='answer'||!local||local.error||local.text.length>320)return '';
+        x=x.slice(0,q.index)+'“'+local.text+'”'+x.slice(q.index+q.full.length);
+      }
+      return x;
+    }).filter(Boolean).join(' ');
+  }).filter(Boolean).join('\n\n').trim();
+  return c;
+}
+function v5115PreparePublication(c,raw){
+  // A fault found only in the explanation never withholds a sound answer (also when found by the last re-check).
+  if(Array.isArray(c.validationErrors)&&c.validationErrors.length&&c.validationErrors.every(e=>e==='exact_duplication'||e==='explanation_incomplete')){
+    const kept=v5116Safety().uniqueExplanation(c.answer,c.why||c.explanation||'',visibleAnswerLooksIncomplete);
+    c.why=c.explanation=kept;c.hideExplanation=c.suppressExplanation=!kept;c.explanationRequired=false;c.validationErrors=[];c.contractValidated=true;
+  }
+  v5116DropHarmfulPassages(c,raw);
+  let lead=null;try{const sc=V5003_POLICY_CONTEXT.getStore();lead=sc&&sc.verseLeadV5116;}catch(_){}
+  // A safety line stays first; the plain answer goes between it and the verses.
+  const safetyLine=v5102EmergencyLine(raw),startsSafe=safetyLine&&String(c.answer||'').startsWith(safetyLine+'\n\n')?safetyLine+'\n\n':'';
+  const safety=lead?startsSafe||(/^Safety first:[^\n]*\n\n/.exec(String(c.answer||''))||[''])[0]:'';
+  lead=lead&&lead.inputHash===v3700IntegrityHash(String(raw||''))&&c.status==='ANSWERED'&&v5116OnlyVerses(String(c.answer||'').slice(safety.length),v5115VerifiedQuotes(c).concat(v5116ExactVerseQuotes(c)))?lead.answer:'';
+  let spare=null;try{const sc=V5003_POLICY_CONTEXT.getStore();spare=sc&&sc.verseLeadV5116;}catch(_){}
+  const hurtV5116=v5116PersonHurtingPerson(raw);
+  if(!lead&&c.status==='ANSWERED'&&(v5019ExplicitBibleRequest(raw)||/\d{1,3}:\d{1,3}/.test(String(raw||'')))&&v5116VerseQuestion(raw)&&!v5039RequestedLocalPassages(raw)){
+    // No plain answer arrived (the AI was slow or down): say so, never pass off verses alone as the answer, and do not keep it.
+    const at=safetyLine&&String(c.answer||'').startsWith(safetyLine)?safetyLine.length:0,rest=String(c.answer||'').slice(at).trim();
+    if(!rest||v5116OnlyVerses(rest,v5115VerifiedQuotes(c))){
+      const plain=hurtV5116?'Nobody has to stay where they are being hurt. Getting safe comes first.':/\b988\b/.test(safetyLine)?'Your life matters, and you do not have to face this alone.':'These passages speak to your question. A plain explanation could not be added this time, so please try again in a few minutes for one.';
+      c.answer=[at?safetyLine:'',plain,rest].filter(Boolean).join('\n\n');c.scriptureLedV5102=false;
+      if(!hurtV5116&&!safetyLine)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5116PlainAnswer:'MISSING'});
+    }
+  }
+  if(!lead&&spare&&spare.inputHash===v3700IntegrityHash(String(raw||''))&&c.status==='ANSWERED'&&!safety){
+    // 'Not settled' keeps its wording and gains real help; an answer that is mostly a list of references becomes a sentence.
+    if(/^Not settled:/i.test(String(c.answer||''))){c.explanation=c.why=v5115Publication().wording(spare.answer);c.hideExplanation=false;c.suppressExplanation=false;c.renderExplanationOnMainCard=true;}
+    else if(v5115Publication().comfortFault(raw,[c.answer,c.explanation||c.why].join(' '))){c.answer=v5115Publication().wording(spare.answer);c.summary=c.explanation=c.why='';c.hideExplanation=c.suppressExplanation=true;c.explanationRequired=false;}
+    else if(v5116ReferenceList(c.answer)&&(c.policyScripturesT310||[]).length){c.answer=v5115Publication().wording(spare.answer);c.summary='';}
+  }
+  if(lead&&safety)c.answer=c.answer.slice(safety.length);
+  const p=v5115Publication(),key=p.sourceKey(c),inputHash=v3700IntegrityHash(String(raw||''));
+  let origins=[];try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===String(raw))origins=sc.sourceOriginsV5115||[];}catch(_){}
+  const direct=v5115RememberReference.origins?.get(c);if(direct)origins=origins.concat(direct);
+  const origin=origins.find(r=>r.inputHash===inputHash&&r.key===key&&v5115SupplementUnchanged(r.supplement,c));
+  const d=c.sourceDecisionV3700,record=v3700SourceRecord(c);
+  const intact=!!(d&&d.state==='VISIBLE'&&d.inputHash===inputHash&&d.answerHash===v3700SourceAnswerHash(raw,c)&&JSON.stringify(d.record)===JSON.stringify(record)&&(!record.url||(v3700ParsedSourceHost(record.url)&&v3700SourceIdentityMatches(record.name,record.url))));
+  const reference=origin&&d?.reason!=='SOURCE_IDENTITY_REJECTED'?origin:null;
+  const quotes=v5115VerifiedQuotes(c).concat(v5116ExactVerseQuotes(c));
+  v5116DropInventedQuotes(c,quotes);
+  if(!String(c.answer||'').trim()&&spare&&spare.inputHash===v3700IntegrityHash(String(raw||'')))c.answer=p.wording(spare.answer);
+  if(!String(c.answer||'').trim())throw new Error('publication_rules:NO_ANSWER_LEFT_AFTER_QUOTE_CHECK');
+  // A context-mismatched quotation is blocked, never silently rewritten or interpreted.
+  if(p.correctiveFirst(raw,c.policyScripturesT310))throw new Error('publication_comfort_context_mismatch');
+  p.prepare(c,raw,quotes);
+  if(lead)c.answer=safety+p.wording(lead)+'\n\n'+c.answer; // after the wording pass, which would join it to the first verse
+  if(safetyLine&&!String(c.answer||'').includes(/Domestic Violence Hotline/.test(safetyLine)?'Domestic Violence Hotline':/\b988\b/.test(safetyLine)?'988':'911'))c.answer=safetyLine+'\n\n'+c.answer;
+  p.suggestReading(c,raw,!lead&&(v5116OnlyVerses(c.answer,quotes)||c.scriptureLedV5102===true),!!(v5102EmergencyLine(raw)||v5116PersonHurtingPerson(raw)));
+  let name='',url='',basis='NO_EXTERNAL_SOURCE_VERIFIED';
+  if(intact&&(record.url||! /^(?:Selected source|Established references|General references)$/i.test(record.name))){name=record.name;url=record.url;basis='EXISTING_BOUND_SOURCE';}
+  else if(reference){name=reference.name;url=reference.url;basis='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN';}
+  else if(quotes.length){
+    // Verses shown as the answer come from Scriptures. An answer an AI wrote names that AI, with its verses beside it.
+    let model='';try{model=!lead&&(v5116OnlyVerses(c.answer,quotes)||c.scriptureLedV5102)?'':v5102ModelLabel();}catch(_){}
+    name=model?model+', with Supporting Scriptures':'Scriptures';basis='EXACT_LOCAL_PASSAGES';
+  }
+  else {let model='';try{model=v5102ModelLabel();}catch(_){}name=model?model+' — no external source verified':'AIVerify — no external source verified';}
+  if(/\b(?:Bible|KJV)\b/i.test(name)){name=url?(v3700ParsedSourceHost(url)||'Reference website'):'Scriptures';}
+  // Cary (Dec 5): the source line names the companies only.
+  name=p.wording(name).replace(/Claude \(Anthropic\)/g,'Anthropic').replace(/OpenAI \(ChatGPT\)/g,'OpenAI');
+  // Explicitly establish a new presentation record only from an unchanged, request-bound
+  // controlled origin, an intact source binding, or an honest absence-of-source label.
+  c.source=c.sourceBasis=c.sourceName=c.primarySourceName=name;
+  c.sourceUrl=c.primarySourceUrl=url;c.sourceUrls=url?[url]:[];c.sourceLinks=url?[{name,url}]:[];
+  c.secondarySources=intact?record.secondarySources:[];c.sourceRemovedV3700=false;c.hideSourceBasis=false;c.suppressSourceBasis=false;
+  c.showSource=true;c.showSourceUrl=!!url;c.sourceDisplayPolicy='SHOW_SOURCE';c.suppressDuplicateSubmittedSource=false;
+  delete c.sourceDecisionV3700;
+  c.sourceProvenanceV5115={basis,referenceRetrievedThisScan:basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN'?false:null};
+  if(basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN')c.sourceNote='Stored reference; not independently checked during this scan.';
+  else delete c.sourceNote;
+  v3700NormalizeSourceContract(raw,c);
+  v5115AssertPublication(c,raw);
+  return c;
+}
+// "Quoted words" (Proverbs 11:13): anything we put in quotation marks beside a passage name must be the local text,
+// word for word. A model's own wording is replaced by the passage, or loses its quotation marks if it is not one.
+function v5116ExactVerseQuotes(c){
+  const used=[];
+  for(const k of ['answer','summary'])if(typeof c[k]==='string')c[k]=c[k].replace(/["“]([^"“”]{8,400})["”](\s*)\(((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?)\)/g,(all,words,gap,ref,at)=>{
+    const local=v5021ReviewLocalPassage(ref);if(local.error)return words+(gap||' ')+'('+ref+')';
+    if(local.text.includes(words)){used.push(words);return all;}
+    if(local.text.length>320||!/(?:^|[:,]|\b(?:says?|reads?|is))\s*$/i.test(c[k].slice(0,at)))return words+(gap||' ')+'('+ref+')';
+    used.push(local.text);return '“'+local.text+'” ('+ref+')';
+  });
+  return used;
+}
+function v5116AnswerVerseQuotes(c){const out=[];for(const k of ['answer','summary'])for(const m of String(c[k]||'').matchAll(/["“]([^"“”]{8,400})["”]\s*\(((?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?)\)/g)){const local=v5021ReviewLocalPassage(m[2]);if(!local.error&&local.text.includes(m[1]))out.push(m[1]);}return out;}
+function v5115AssertPublication(c,raw){
+  const errors=v5115Publication().errors(c,String(raw||''),v5115VerifiedQuotes(c).concat(v5116AnswerVerseQuotes(c)));
+  const d=c.sourceDecisionV3700;
+  if(!d||d.inputHash!==v3700IntegrityHash(String(raw||''))||d.answerHash!==v3700SourceAnswerHash(raw,c)||JSON.stringify(d.record)!==JSON.stringify(v3700SourceRecord(c)))errors.push('SOURCE_BINDING_CHANGED');
+  if(errors.length)throw new Error('publication_rules:'+errors.join(','));
+}
+
+if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{HELP_CONTACTS_V5126,v5125Lookup,v3700AssertFinalBody,v5124HurtFixed,v5124FixedBody,v5123Lock,v5123HelpHeaders,v5123Compute,v5122InScope,v5122PlainFailure,V5003_POLICY_CONTEXT,v5102MoralSafetyLine,v2776OpenAIApiRequestJsonRawDirect,v5119ClaudeJudge,v5119OpenAIJudge,v5102EmergencyFirst,V5118_SAFETY,v5118Safety,v5119Combine,v5119Verdict,v5120Decision,v5120EnforceFinal,v5120Review,v5120CacheUsable,v5119Key,V5120_SD,v5119Judge,v5119JudgeInput,v5119Instructions,V5119_LOG,v5102EmergencyLineWords,v5109EarlyDecline,v3700IntegrityHash,visibleAnswerLooksIncomplete,v5117DeclineWho,v5016BiblicalSupportPrompt,v5116DropInventedQuotes,v5116ReferenceList,v5102StripMetaNotes,v3700FinalizePublicBody,v3054FinalizedExactCachePut,v2844Contract,v2844Serialize,v5107FaithBody,OUTPUT_FORMAT_BASKETS,v5108TopicClassify,v5116VerseQuestion,v5116HarmfulToTheHurt,v5116DropHarmfulPassages,v5116PersonHurtingPerson,v5116OnlyVerses,v5116ApplianceWillNotDrain,v5102ApplyAnswerCheck,V5003_POLICY_CONTEXT,v3700IntegrityHash,v5116ComfortAsk,v5110PetDamagedItem,stableOddCommonFactSupport,v2764InputAllowsFaithContract,v2823OwnershipContext,v5106SafeModeFinish,v5102EmergencyLine,v5116EndsWithExactPassage,v5116QuantityCheck,v5116QuantityPass,v5116PassagesForEchoedQuestion,v5116RangeForQuestion,v2846CompleteNumericContract,v5116ExplanationFaultPass,v5107FaithLibraryKey,v5116PassagesBeforeNoAnswer,v5102AnswerCheckEligible,v5116ScriptureSupportSatisfied,v3063AnswerRestatesInput,v2778NumericEvaluationScopeBinding,v5039RequestedLocalPassages,v2834LoadKjvIndex,v5115PreparePublication,v5115AssertPublication,v5115RememberReference,v5115VerifiedQuotes,v5106SafeModeTopic,v2801GeneralProfile,v2801ApplyTransparentSourcePolicy,v2771RenderControlledContract,v2844Contract,v3700NormalizeSourceContract,v3700FinalizePublicBody,v3700AssertFinalBody,v5021ReviewLocalPassage,v5113StoredDecision,v5113StoreWrite});
+
+function v5115SourceSupplement(c){return Object.fromEntries(['answerList','bullets','evidence','supportingInformation','additionalInformation'].map(k=>[k,JSON.stringify(c[k]??null)]));}
+function v5115SupplementUnchanged(before,c){if(!before)return false;return Object.keys(before).every(k=>c[k]===undefined||c[k]===null||c[k]===''||(Array.isArray(c[k])&&!c[k].length)||JSON.stringify(c[k])===before[k]||(k==='supportingInformation'&&v5115LocalDefinitionsOnly(c)));}
+
+function v5115LocalDefinitionsOnly(c){
+  const defs=v2950AcronymDefinitionsForContract(Object.assign({},c,{supportingInformation:''}));
+  return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
