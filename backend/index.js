@@ -55244,7 +55244,7 @@ function checkVideoSavedPutPh1(id,pub){
 function v5114VideoDelivery(req,pub,input,startedAt){
   const out=JSON.parse(JSON.stringify(pub||{}));delete out.analyticsEventId;delete out.captureReceipt;
   const event=ANALYTICS_REVIEW_V2889.recordScanEvent({req: req,input: input,body: JSON.stringify(out),
-    frontendVersion:'CV_AIV_v5107',requestKind:'check-video',durationMs:Date.now()-startedAt,
+    frontendVersion:'CV_AIV_v5108',requestKind:'check-video',durationMs:Date.now()-startedAt,
     contracts:[{answer:out.summary||'Check a Video result',status:out.ok?'VIDEO_CHECK_COMPLETE':'VIDEO_CHECK_UNAVAILABLE',route:'check-video/public-display'}],
     errorType:out.ok?'':'VIDEO_CHECK_UNAVAILABLE',publicationStatus:'RESULT_PREPARED'});
   if(event&&event.eventId){out.analyticsEventId=event.eventId;out.captureReceipt=v5114CaptureReceipts().issue(event.eventId);}
