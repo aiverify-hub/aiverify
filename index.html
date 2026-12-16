@@ -785,6 +785,11 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .betaReviewToken{min-width:230px;padding:9px 10px;border:1px solid #9eacb7;border-radius:7px;font-size:14px}
 .betaReviewButton{margin:0!important;padding:9px 12px!important;background:#2b6f9f;color:#fff;box-shadow:none!important}
 .betaReviewMessage{font-size:13px;font-weight:800;color:#8a2d24;margin:4px 0 10px}
+.aivReviewLoading{display:flex;align-items:center;gap:14px;margin:14px 0;padding:16px;border:2px solid #2f6fa3;border-radius:12px;background:#eef6fc;color:#0c3555;font-size:20px;font-weight:800}
+.aivReviewLoading[hidden]{display:none}
+.aivReviewSpinner{flex:none;width:34px;height:34px;border:5px solid #bcd6ea;border-top-color:#2f6fa3;border-radius:50%;animation:aivReviewTurn 1s linear infinite}
+@keyframes aivReviewTurn{to{transform:rotate(360deg)}}
+.aivReviewUpdated{font-size:15px;color:#31536d;margin:0 0 10px}
 .betaReviewProgress{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 13px}
 .betaReviewProgressItem{appearance:none;margin:0!important;background:#fff!important;border:1px solid #d3dde4!important;border-radius:9px!important;padding:8px 11px!important;font-size:13px!important;color:#344755!important;box-shadow:none!important;cursor:pointer}
 .betaReviewProgressItem:hover{border-color:#6f94ad!important}
@@ -948,7 +953,10 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
  function time(x){return typeof x==='number'&&Number.isFinite(x)&&x>=0?(x<1000?x+' ms':(x/1000).toFixed(2)+' seconds'):'Unknown';}
  function visible(e){
    if(typeof e.frontendVisibleResultExact==='string'&&e.frontendVisibleResultExact.length)return {label:'Recorded user-visible text',text:e.frontendVisibleResultExact,exact:true};
-   return {label:'Original screen text was not recorded',text:'The exact user-visible result is unavailable. Saved backend wording is available below; it is not a verified screen capture.',exact:false};
+   // V5127 (Cary, Dec 15): the answer is saved with every scan, so show it here. Never call it what the visitor saw.
+   const saved=str(e.userVisibleResultExact).trim();
+   if(saved&&!/^AIV_RESULT_CONTRACT:|^Backend:/m.test(saved))return {label:/^WITHHELD/.test(e.publicationStatus)?'Saved answer (held back, so the visitor was not shown it)':e.publicationStatus==='INTERNAL_RESULT_ONLY'?'Saved answer (internal check, not shown to a visitor)':'Saved answer (the visitor\'s screen was not recorded)',text:saved,exact:false};
+   return {label:'Original screen text was not recorded',text:'No readable answer was saved for this scan. The technical details below show what was kept.',exact:false};
  }
  function costs(e){
    const ops=arr(e.providerUsage),known=ops.filter(o=>typeof o.estimatedCostUsd==='number'&&Number.isFinite(o.estimatedCostUsd)&&o.estimatedCostUsd>=0);
@@ -1133,7 +1141,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
 </div>
 <section id="betaReviewDashboard" class="betaReviewDashboard" hidden aria-labelledby="betaReviewTitle">
   <div class="betaReviewHeader"><div><div id="betaReviewTitle" class="betaReviewTitle">Beta Scan Review</div><div class="betaReviewSubtitle">Every recorded run, newest first. Screen text and backend diagnostics are kept distinct.</div></div><div class="betaReviewControls"><a id="t494Navigation" class="betaReviewButton" href="?beta-review=1&view=testers">Manage Testers</a><a id="betaReviewReturn" class="betaReviewButton betaReviewReturn" href="./">Open AIVerify</a><input id="betaReviewToken" class="betaReviewToken" type="password" autocomplete="off" placeholder="Analytics admin token"><button type="button" id="betaReviewLoad" class="betaReviewButton">Refresh</button></div></div>
-  <div id="t494TesterContent" hidden></div><div id="betaReviewMessage" class="betaReviewMessage"></div>
+  <div id="t494TesterContent" hidden></div><div id="aivReviewLoading" class="aivReviewLoading" hidden><span class="aivReviewSpinner" aria-hidden="true"></span><span><span role="status">Loading the list…</span> <span id="aivReviewSeconds" aria-hidden="true">0 seconds</span></span></div><div id="betaReviewMessage" class="betaReviewMessage" role="status"></div><div id="aivReviewUpdated" class="aivReviewUpdated"></div>
   <div class="betaReviewRoundControls" hidden><button type="button" id="betaReviewStartRound" class="betaReviewRoundButton">Start New Test Round</button><label class="betaReviewArchiveToggle" for="betaReviewRoundSelect">View test round:</label><select id="betaReviewRoundSelect" class="betaReviewRoundSelect"><option value="">Current test round</option></select><span id="betaReviewRoundLabel" class="betaReviewRoundLabel">Current test round</span></div>
   <div class="betaReviewBulkControls aivNewOnly"><input id="betaReviewBulkCutoff" type="hidden"><button type="button" id="betaReviewBulkReviewed" class="betaReviewBulkButton">Mark All New Scans Reviewed</button><span id="betaReviewBulkStatus" class="betaReviewBulkStatus"></span></div>
 <div id="t508Filters" class="t508Filters"><div><button type="button" id="t508UnreviewedHistory">New Scans</button><button type="button" id="t508ReviewedHistory">Reviewed</button><button type="button" id="t508AllHistory">All History</button></div><label>Find wording<input id="t508Search" type="search" placeholder="Search question wording"></label><label class="aivDateOnly">From date/time<input id="t508From" type="datetime-local"></label><label class="aivDateOnly">Through date/time<input id="t508To" type="datetime-local"></label><button type="button" id="t508ResetFilters" hidden>Reset Filters</button></div>
@@ -1161,7 +1169,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5126";
+  const FRONTEND_VERSION="FE_AIV_v5127";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   const HEALTH_URL=BACKEND_BASE_URL+"/health";
   window.setTimeout(aivPreloadScanCartoons,0);
@@ -2051,17 +2059,28 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   function t494SyncLinks(){el('t494Navigation').href=t494Url(T494_VIEW==='testers'?'scans':'testers');}
   function t494Render(){if(!T494_EXPORT)return;T494_QUEUE=t494Projection();aivRenderRoundSelector(T494_QUEUE);aivApplyReviewFilterLabels();t494SyncLinks();if(T494_VIEW==='scans'){aivRenderReviewSummary(T494_QUEUE);aivRenderOverallFeedback(T494_QUEUE);aivRenderReviewQueue(T494_QUEUE);}const label=el('betaReviewRoundLabel');if(label)label.textContent=T494_QUEUE.selectedRound?.label||'Selected round';}
   function aivReviewResultHtml(_visible,event){const v=AIVReviewT494.visible(event);return '<b>'+esc(v.label)+'</b><div>'+esc(v.text)+'</div>';}
+  // V5127 (Cary, Dec 15): a turning circle with a seconds count, and a load that never finishes is stopped.
+  const AIV_REVIEW_LIMIT_SECONDS=90;
+  let AIV_REVIEW_WAIT=null;
+  function aivReviewStopWaiting(){if(!AIV_REVIEW_WAIT)return;clearInterval(AIV_REVIEW_WAIT.tick);clearTimeout(AIV_REVIEW_WAIT.limit);AIV_REVIEW_WAIT=null;el('aivReviewLoading').hidden=true;}
+  function aivReviewStartWaiting(){
+    if(AIV_REVIEW_WAIT)AIV_REVIEW_WAIT.stop.abort();aivReviewStopWaiting();
+    const began=Date.now(),stop=new AbortController(),show=()=>{const s=Math.floor((Date.now()-began)/1000);el('aivReviewSeconds').textContent=s+(s===1?' second':' seconds');};
+    const wait=AIV_REVIEW_WAIT={stop,timedOut:false,tick:setInterval(show,250),limit:setTimeout(()=>{wait.timedOut=true;stop.abort();},AIV_REVIEW_LIMIT_SECONDS*1000)};
+    show();el('aivReviewLoading').hidden=false;return wait;
+  }
   async function aivLoadBetaReview(){
-    const serial=++T494_LOAD;aivReviewSetMessage('Loading protected review data…',true);
+    const serial=++T494_LOAD,wait=aivReviewStartWaiting();aivReviewSetMessage('',true);
     try{
       const paths=T494_VIEW==='testers'?['/analytics/review-queue?limit=1','/analytics/summary?round='+encodeURIComponent(AIV_BETA_SELECTED_ROUND||'current')]:['/analytics/export'];
-      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders()});const d=await r.json();if(!r.ok||!d.ok)throw Error(r.status===401||r.status===403?'Admin token missing or wrong - enter it beside Refresh':d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
+      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders(),signal:wait.stop.signal});const d=await r.json();if(!r.ok||!d.ok)throw Error(r.status===401||r.status===403?'Admin token missing or wrong - enter it beside Refresh':d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
       if(T494_VIEW==='testers'){aivRenderTesterAccess(loaded[0]);AIV_RETURNED_ANALYTICS=loaded[1];aivRenderReturnedTesterResults(loaded[1]);const panel=el('t494TesterContent');panel.hidden=false;
         el('betaTesterAccess').querySelectorAll('[data-tester-block]').forEach(box=>{const b=document.createElement('button');b.type='button';b.textContent='Show Their Scans';b.onclick=()=>{sessionStorage.setItem('aiv_review_selected_testers',JSON.stringify([box.dataset.testerBlock]));location.href=t494Url('scans','selected-testers');};box.closest('label').insertAdjacentElement('afterend',b);});
       }else{T494_EXPORT=loaded[0];T494_PAGE=0;t494Render();}
+      aivReviewStopWaiting();el('aivReviewUpdated').textContent='List last updated: '+aivReviewDate(new Date());
       try{sessionStorage.setItem('aiv_beta_review_token',aivReviewAdminToken());}catch(_){}
       aivReviewSetMessage(T494_VIEW==='testers'?'Administrator-only tester management. Existing records are preserved.':'',true);
-    }catch(e){if(serial!==T494_LOAD)return;T494_EXPORT=null;T494_QUEUE=null;el('betaReviewQueue').innerHTML='';el('betaReviewSummary').innerHTML='';el('betaOverallFeedbackList').innerHTML='';el('betaTesterAccess').innerHTML='';el('betaReturnedResults').innerHTML='';el('t494TesterContent').hidden=true;aivReviewSetMessage(e.message,false);}
+    }catch(e){if(serial!==T494_LOAD)return;aivReviewStopWaiting();el('aivReviewUpdated').textContent='';T494_EXPORT=null;T494_QUEUE=null;el('betaReviewQueue').innerHTML='';el('betaReviewSummary').innerHTML='';el('betaOverallFeedbackList').innerHTML='';el('betaTesterAccess').innerHTML='';el('betaReturnedResults').innerHTML='';el('t494TesterContent').hidden=true;aivReviewSetMessage(wait.timedOut?'The list did not load in '+AIV_REVIEW_LIMIT_SECONDS+' seconds, so it was stopped. Click Refresh to try again.':/^(?:TypeError|SyntaxError|AbortError)$/.test(e.name)?'The list could not be loaded. Click Refresh to try again.':e.message,false);}
   }
   function aivShowReturnedTesterScans(){const ids=aivReturnedExtractIds(el('betaReturnedIds').value);aivReturnedSaveIds(ids);if(!ids.length){el('betaReturnedStatus').textContent='Paste Returned participant IDs first.';return;}location.href=t494Url('scans','returned-testers');}
   function aivCheckReturnedTesters(){const field=el('betaReturnedIds');aivReturnedSaveIds(aivReturnedExtractIds(field.value));field.value=AIV_RETURNED_TESTER_IDS.join('\n');aivRenderReturnedTesterResults(AIV_RETURNED_ANALYTICS);}

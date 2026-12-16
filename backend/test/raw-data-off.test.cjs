@@ -6,7 +6,7 @@ const good={schema:'AIV_RESULT_CONTRACT_V1',status:'ANSWERED',route:'r/test',sou
 const c={schema:'AIV_RESULT_CONTRACT_V1',status:'ANSWERED',route:'r/test',source:'Anthropic',answer:'Four.',contractValidated:false,validationErrors:['source_missing'],pad:'x'.repeat(9000)};
 function scan(env,k,extra){const body='Backend: t\nAIV_RESULT_CONTRACT: '+JSON.stringify(k||good);const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rd-')),m=M.createAnalyticsReviewFoundation({backendVersion:'t',backendDir:dir,env:Object.assign({AIV_ANALYTICS_STORAGE_DIR:dir},env)});
   const e=m.recordScanEvent(Object.assign({input:'What is 2+2?',body,durationMs:5},extra));a.ok(e);const u=m.updateVisibleResult({eventId:e.eventId,captureAuthorized:true,visibleResult:'Answer: Four.'});a.ok(u.ok);
-  return {m,e,raw:fs.readFileSync(path.join(dir,'scan-events.jsonl'),'utf8')};}
+  return {m,e,raw:fs.readFileSync(path.join(dir,'scan-days',e.timestamp.slice(0,10)+'.jsonl'),'utf8')};}
 test('off: the question, the answer shown, the outcome and the reason are saved; the raw data is not',()=>{const x=scan({}),r=JSON.parse(x.raw);
   a.ok(!x.raw.includes('xxxxxxxxxx'));a.ok(x.raw.length<6000,String(x.raw.length));a.equal(r.inputExact,'What is 2+2?');a.equal(r.frontendVisibleResultExact,'Answer: Four.');a.match(r.userVisibleResultExact,/Four/);
   a.equal(r.outcome,'ANSWERED');a.equal(r.resultSummary[0].route,'r/test');a.equal(r.rawDataSaved,false);});

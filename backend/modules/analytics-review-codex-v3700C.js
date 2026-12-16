@@ -7,11 +7,14 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks');
+const LOCKS_HELD = new Set(); // history locks this process holds right now
+const { createHistoryDays, shaFile, statOf, writeAll, writeFileSafely } = require('./history-days.cjs');
 
-const MODULE_VERSION = 'ANALYTICS_REVIEW_FOUNDATION_V26';
+const MODULE_VERSION = 'ANALYTICS_REVIEW_FOUNDATION_V27';
 const REVIEW_REASONS = Object.freeze([
   'Seems incorrect',
   'Missing important information',
@@ -113,67 +116,37 @@ function normalizeDuplicateText(value) {
     .trim();
 }
 
-function tokenSet(value) {
-  return new Set(normalizeDuplicateText(value).split(/\s+/).filter(Boolean));
+// The comparable form of a text, worked out once. Comparing every pair from scratch took 4 seconds at 345 scans (v5127).
+// Same numbers as before: words and letter pairs come from the twice-cleaned text, exactly as the old code compared them.
+function textShape(value) {
+  const first = normalizeDuplicateText(value);
+  const again = normalizeDuplicateText(first);
+  const pairs = new Float64Array(Math.max(0, again.length - 1));
+  for (let index = 0; index < pairs.length; index += 1) pairs[index] = again.charCodeAt(index) * 65536 + again.charCodeAt(index + 1);
+  return { text: first, words: new Set(again.split(/\s+/).filter(Boolean)), pairs: pairs.sort() };
 }
 
-function jaccard(a, b) {
-  const left = tokenSet(a);
-  const right = tokenSet(b);
-  if (!left.size || !right.size) return 0;
-  let intersection = 0;
-  left.forEach(function (token) { if (right.has(token)) intersection += 1; });
-  return intersection / (left.size + right.size - intersection);
-}
-
-function bigrams(value) {
-  const normalized = normalizeDuplicateText(value).replace(/\s+/g, ' ');
-  const result = [];
-  for (let index = 0; index < normalized.length - 1; index += 1) result.push(normalized.slice(index, index + 2));
-  return result;
-}
-
-function dice(a, b) {
-  const left = bigrams(a);
-  const right = bigrams(b);
-  if (!left.length || !right.length) return 0;
-  const counts = new Map();
-  left.forEach(function (item) { counts.set(item, (counts.get(item) || 0) + 1); });
-  let matches = 0;
-  right.forEach(function (item) {
-    const count = counts.get(item) || 0;
-    if (count > 0) {
-      matches += 1;
-      counts.set(item, count - 1);
+function shapeScore(left, right) {
+  if (!left.text || !right.text) return 0;
+  if (left.text === right.text) return 1;
+  const small = Math.min(left.words.size, right.words.size);
+  let shared = 0;
+  if (small) left.words.forEach(function (word) { if (right.words.has(word)) shared += 1; });
+  const tokenScore = small ? shared / (left.words.size + right.words.size - shared) : 0;
+  const containmentScore = small >= 4 ? shared / small * 0.94 : 0;
+  const a = left.pairs, b = right.pairs;
+  let i = 0, j = 0, matches = 0;
+  // Letter pairs can only matter when the lengths are close enough to reach 0.82; below that the score is under the limit anyway.
+  if (a.length && b.length && 2 * Math.min(a.length, b.length) / (a.length + b.length) * 0.96 >= 0.82) {
+    const needed = 0.82 / 0.96 * (a.length + b.length) / 2;
+    while (i < a.length && j < b.length) {
+      if (matches + Math.min(a.length - i, b.length - j) < needed - 1) { matches = 0; break; }
+      if (a[i] === b[j]) { matches += 1; i += 1; j += 1; } else if (a[i] < b[j]) i += 1; else j += 1;
     }
-  });
-  return (2 * matches) / (left.length + right.length);
-}
-
-function overlapCoefficient(a, b) {
-  const left = tokenSet(a);
-  const right = tokenSet(b);
-  if (!left.size || !right.size) return 0;
-  let intersection = 0;
-  left.forEach(function (token) { if (right.has(token)) intersection += 1; });
-  return intersection / Math.min(left.size, right.size);
-}
-
-function nearDuplicateScore(a, b) {
-  const left = normalizeDuplicateText(a);
-  const right = normalizeDuplicateText(b);
-  if (!left || !right) return 0;
-  if (left === right) return 1;
-  const leftTokens = tokenSet(left);
-  const rightTokens = tokenSet(right);
-  const tokenScore = jaccard(left, right);
-  const characterScore = dice(left, right);
-  const containmentScore = Math.min(leftTokens.size, rightTokens.size) >= 4
-    ? overlapCoefficient(left, right) * 0.94
-    : 0;
+  }
+  const characterScore = a.length && b.length ? 2 * matches / (a.length + b.length) : 0;
   return Math.max(tokenScore, characterScore * 0.96, containmentScore);
 }
-
 
 function isNonQualifyingOutcome(event) {
   const outcomeValue = clean(event && event.outcome || '').toUpperCase();
@@ -245,7 +218,8 @@ function latestByTimestamp(values) {
   }, null);
 }
 
-function groupReviewEvents(sourceEvents) {
+// countsOnly: the totals need each group's ids and flags, not copies of every scan in it.
+function groupReviewEvents(sourceEvents, countsOnly) {
   const sorted = (Array.isArray(sourceEvents) ? sourceEvents : []).slice().sort(function (a, b) {
     return String(a.timestamp || '').localeCompare(String(b.timestamp || ''));
   });
@@ -261,6 +235,7 @@ function groupReviewEvents(sourceEvents) {
     const mediaEvent = isMediaReviewEvent(event);
     const mediaShaKey = mediaShaGroupKey(event);
     const legacyMediaKey = legacyMediaFilenameGroupKey(event);
+    let shape = null;
     let group = mediaShaKey ? exactMediaShaGroups.get(mediaShaKey) : null;
     if (!group && legacyMediaKey) group = legacyMediaFilenameGroups.get(legacyMediaKey) || null;
     if (!group && inputHash && (!mediaEvent || legacyMediaKey)) group = exactInputGroups.get(inputHash) || null;
@@ -269,8 +244,8 @@ function groupReviewEvents(sourceEvents) {
       for (let index = groups.length - 1, checked = 0; index >= 0 && checked < 400; index -= 1, checked += 1) {
         const candidate = groups[index];
         if (candidate.mediaOnly) continue;
-        const score = nearDuplicateScore(normalized, candidate.matchInput);
-        if (score >= 0.82) {
+        if (!shape) shape = textShape(normalized);
+        if (shapeScore(shape, candidate.shape || (candidate.shape = textShape(candidate.matchInput))) >= 0.82) {
           group = candidate;
           break;
         }
@@ -281,6 +256,7 @@ function groupReviewEvents(sourceEvents) {
       group = {
         groupId: clean(event.eventId) || eventId(),
         matchInput: normalized,
+        shape: shape,
         mediaOnly: mediaEvent,
         attempts: []
       };
@@ -353,11 +329,11 @@ function groupReviewEvents(sourceEvents) {
         fromFeedback: event.userFlag && event.userFlag.fromFeedback === true
       };
     });
-    const copy = clone(representative) || {};
+    const copy = countsOnly ? { review: representative.review } : clone(representative) || {};
     copy.reviewGroupId = group.groupId;
     copy.reviewEventIds = attempts.map(function (event) { return event.eventId; }).filter(Boolean);
     copy.attemptCount = attempts.length;
-    copy.attempts = attempts.map(function (attempt) { return clone(attempt); });
+    if (!countsOnly) copy.attempts = attempts.map(function (attempt) { return clone(attempt); });
     copy.unreviewedAttemptCount = unreviewedAttempts.length;
     copy.firstSeenAt = firstSeenAt;
     copy.lastSeenAt = lastSeenAt;
@@ -788,11 +764,13 @@ function normalizeEvent(event, backendVersion) {
   });
 }
 
+const zoneFormats = new Map(); // one formatter per time zone: making one for every scan used hundreds of MB at 9,000 scans
 function datePartsInZone(date, timezone) {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  if (!zoneFormats.has(timezone)) zoneFormats.set(timezone, new Intl.DateTimeFormat('en-US', {
     timeZone: timezone,
     year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(date);
+  }));
+  const parts = zoneFormats.get(timezone).formatToParts(date);
   const map = {};
   parts.forEach(function (part) { if (part.type !== 'literal') map[part.type] = Number(part.value); });
   return { year: map.year, month: map.month, day: map.day };
@@ -849,7 +827,7 @@ function providerTemplate(name) {
   };
 }
 
-function periodTotals(events, allEvents) {
+function periodTotals(events, allEvents, allGroups) {
   const providers = {
     openai: providerTemplate('openai'),
     supadata: providerTemplate('supadata'),
@@ -910,11 +888,11 @@ function periodTotals(events, allEvents) {
 
   const qualifyingEvents = events.filter(function (event) { return !isNonQualifyingOutcome(event); });
   const periodEventIds = new Set(qualifyingEvents.map(function (event) { return event.eventId; }));
-  const globalGroups = groupReviewEvents((Array.isArray(allEvents) ? allEvents : events).filter(function (event) { return !isNonQualifyingOutcome(event); }));
+  const globalGroups = allGroups || groupReviewEvents((Array.isArray(allEvents) ? allEvents : events).filter(function (event) { return !isNonQualifyingOutcome(event); }), true);
   const qualifyingScans = globalGroups.filter(function (group) {
     return Array.isArray(group.reviewEventIds) && group.reviewEventIds.length && periodEventIds.has(group.reviewEventIds[0]);
   }).length;
-  const periodGroups = groupReviewEvents(qualifyingEvents);
+  const periodGroups = allGroups && events === allEvents ? allGroups : groupReviewEvents(qualifyingEvents, true);
   const failuresReviewRequiredScans = periodGroups.filter(function (event) {
     return event.reviewRequired || event.userFlag && event.userFlag.flagged;
   }).length;
@@ -959,16 +937,16 @@ function createAnalyticsReviewFoundation(options) {
   const memoryLimit = Math.max(100, Math.min(25000, Math.round(finiteNumber(env.AIV_ANALYTICS_MEMORY_LIMIT, 5000))));
   const retentionDays = Math.max(30, Math.min(3650, Math.round(finiteNumber(env.AIV_ANALYTICS_RETENTION_DAYS, 730))));
   let events = [];
+  let recentScans = []; // the few fields a duplicate check needs, newest last
   let persistenceError = null;
   let persistenceFailures = 0;
-  let durableRecordCount = 0;
   const overallFeedbacks = [];
   const FEEDBACK_ARCHIVE_CUTOFF = '2026-12-01';
   let reviewRounds = [];
   let currentReviewRound = { id: 'all', number: 0, label: 'All stored scans', startedAt: '' };
   const contextStorage = new AsyncLocalStorage();
   let hashSecret = '';
-  let storageReady = false, storageLoaded = false;
+  let storageReady = false, storageLoaded = false, notesLoaded = false; // notes: overall feedback and test rounds
   let warningEmitted = false;
   const startedAt = new Date().toISOString();
 
@@ -1063,13 +1041,7 @@ function createAnalyticsReviewFoundation(options) {
 
   // All storage mutations are synchronous on this process's event loop. No pending
   // append can land on a replaced file or reintroduce an old event after a rewrite.
-  function replaceStorageFile(file,contents) {
-    const temporary=file+'.tmp',fd=fs.openSync(temporary,'w',0o600);
-    try{
-      try{fs.writeFileSync(fd,contents,'utf8');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-      fs.renameSync(temporary,file);
-    }catch(error){try{fs.rmSync(temporary,{force:true});}catch(_e){}throw error;}
-  }
+  function replaceStorageFile(file,contents) { writeFileSafely(file,function(put){put(contents);}); }
   function writeOverallFeedbacks() {
     if (!storageReady) return false;
     try {
@@ -1096,31 +1068,45 @@ function createAnalyticsReviewFoundation(options) {
     }
   }
 
-  // T429: one synchronous owner. Disk is authoritative; resident cache is bounded.
+  // T429: one synchronous owner. Disk is authoritative: one file per day (history-days.cjs, v5127).
   // The configured retention window filters reports only. Purging is separate maintenance.
   function storageFailure(operation,error,rollback) {
     storageReady=false; persistenceFailures+=1;
     persistenceError={operation,code:clean(error&&error.code)||'STORAGE_ERROR',at:new Date().toISOString(),rollback:rollback||'not_applicable'};
     warn(error);
   }
-  function readHistory() {
-    if(!fs.existsSync(eventFile))return [];
-    return fs.readFileSync(eventFile,'utf8').split(/\r?\n/).filter(line=>line.trim()).map(line=>{
-      const row=JSON.parse(line);
-      if(!row||typeof row!=='object'||!row.eventId||!Number.isFinite(Date.parse(row.timestamp)))throw new Error('Invalid history record; refusing rewrite');
-      return row;
-    });
-  }
   function retained(rows) {
     const cutoff=Date.now()-retentionDays*86400000;
     return rows.filter(row=>Date.parse(row.timestamp)>=cutoff).map(row=>normalizeEvent(row,backendVersion));
   }
-  // Every rating or review mark saves a full copy of the history first. Copies were never removed and filled the live disk
-  // (found Dec 15, 2026), after which nothing could be saved. Only the newest copies are kept: at most BACKUPS_KEPT, and
-  // fewer when they pass BACKUP_BYTES, but always the newest one. The history file itself is never touched here.
+  // Reports need every scan, but not the raw backend text, which is most of an old record. 'full' keeps it. 'counts' also
+  // swaps each answer for its fingerprint: the totals only ask whether two answers are the same.
+  function loadAll(load) {
+    const rows=[];
+    for(const day of history.days())for(const row of retained(history.readDay(day))){
+      if(load==='counts'){row.userVisibleResultExact=resultFingerprint(row);row.frontendVisibleResultExact='';}
+      if(load!=='full'){row.resultTextExact='';row.resultContracts=[];}
+      rows.push(row);
+    }
+    return rows;
+  }
+  // Puts the raw text back on the few scans that are being returned.
+  function withRaw(rows) {
+    const wanted=new Map();
+    rows.forEach(row=>[row].concat(row.attempts||[]).forEach(e=>{if(!wanted.has(e.eventId))wanted.set(e.eventId,[]);wanted.get(e.eventId).push(e);}));
+    for(const day of new Set([...wanted.keys()].map(id=>history.dayFor(id)).filter(Boolean)))for(const row of retained(history.readDay(day)))
+      (wanted.get(row.eventId)||[]).forEach(e=>{e.resultTextExact=row.resultTextExact;e.resultContracts=row.resultContracts;});
+    return rows;
+  }
+  function remember(event) {
+    recentScans.push({eventId:event.eventId,testerId:event.testerId,inputExact:event.inputExact,inputHash:event.inputHash,mediaSha256:event.mediaSha256,mediaFilename:event.mediaFilename});
+    if(recentScans.length>memoryLimit*1.2)recentScans=recentScans.slice(-memoryLimit);
+  }
+  // Once a day the full copy of the history is kept as a backup before it is refreshed. Old backups were never removed and
+  // filled the live disk (found Dec 15, 2026), after which nothing could be saved. Only the newest copies are kept: at most BACKUPS_KEPT, and
+  // fewer when they pass BACKUP_BYTES, but always the newest one. The daily files are never touched here.
   const RAW_DATA=clean(env.AIV_SCAN_RAW_DATA)==='1';
   const BACKUPS_KEPT=5, BACKUP_BYTES=150*1024*1024, BACKUP_DIR=path.join(storageDir,'verified-history-backups');
-  const sha=function(x){return crypto.createHash('sha256').update(x).digest('hex');};
   // Only names this file itself writes: <history file>.<64 hex digits>.bak, newest first.
   function backupCopies(file) {
     if(!fs.existsSync(BACKUP_DIR))return [];
@@ -1129,11 +1115,11 @@ function createAnalyticsReviewFoundation(options) {
   }
   // A copy cut short by a full disk is not a backup: its content must match the digest in its name. A copy that cannot be
   // read right now is not proven bad, so a read error stops the cleanup instead of deleting anything.
-  const complete=function(x){return sha(fs.readFileSync(x.full))===x.digest;};
-  function pruneBackups(file,room) {
+  const complete=function(x){return shaFile(x.full)===x.digest;};
+  function pruneBackups(file,room,onlyNewest) {
     let removed=0;
     try {
-      const keep=BACKUPS_KEPT-(room?1:0);let kept=0,total=0;
+      const keep=onlyNewest?1:BACKUPS_KEPT-(room?1:0);let kept=0,total=0;
       for(const x of backupCopies(file)){
         if(kept<keep&&(kept===0||total+x.size<=BACKUP_BYTES)&&complete(x)){kept++;total+=x.size;continue;}
         fs.unlinkSync(x.full);removed++;
@@ -1147,113 +1133,178 @@ function createAnalyticsReviewFoundation(options) {
     const newest=backupCopies(file).find(x=>{try{return complete(x);}catch(_e){return false;}});
     if(newest&&Date.now()-newest.at<86400000)return;
     pruneBackups(file,true);
-    const bytes=fs.readFileSync(file),digest=sha(bytes);
+    const digest=shaFile(file);
     fs.mkdirSync(BACKUP_DIR,{recursive:true});
     const backup=path.join(BACKUP_DIR,path.basename(file)+'.'+digest+'.bak'),temporary=backup+'.tmp';
     try{
-      const fd=fs.openSync(temporary,'w',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-      if(sha(fs.readFileSync(temporary))!==digest)throw new Error('History backup verification failed');
-      fs.renameSync(temporary,backup);
+      fs.copyFileSync(file,temporary);const fd=fs.openSync(temporary,'r+');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      if(shaFile(temporary)!==digest)throw new Error('History backup verification failed');
+      fs.renameSync(temporary,backup);const now=new Date();fs.utimesSync(backup,now,now);
     }catch(error){try{fs.rmSync(temporary,{force:true});}catch(_e){}throw error;}
   }
-  // One failed save used to stop all recording until a restart (Fred, Dec 15, 2026). The caller holds the lock and has just
-  // read the whole history, so it is sound; recording resumes once a real write to the disk succeeds.
+  const history=createHistoryDays({storageDir:storageDir,historyFile:eventFile,backup:verifiedBackup,warn:warn});
+  let saveError='',retryTimer=null;
+  // Runs one save. No room: the older spare copies go first, then it is tried once more. A day that is not what was saved, or a save that
+  // was cut off while its files were put in place: the days are made again from the history; only the first is then tried once more.
+  function saving(work) {
+    for(let tries=0;;tries+=1){
+      try{work();saveError='';return;}
+      catch(error){
+        const full=!!error&&error.code==='ENOSPC'&&!error.undo;
+        if(full&&!tries){pruneBackups(eventFile,false,true);continue;}
+        if(!full)try{history.match();if(error&&error.stale&&!tries)continue;}catch(problem){storageLoaded=false;warn(problem);}
+        saveError=clean(error&&error.code||error&&error.message);
+        throw error;
+      }
+    }
+  }
+  // How many scans wait; null when that cannot be seen right now. Such a list never stops the server or ordinary saving.
+  function waitingNow(){try{return history.waiting();}catch(error){warn(error);return null;}}
+  // Scans that had to wait go into the history as soon as it can be saved again.
+  function catchUp() {
+    if(!storageReady)return;
+    try{
+      if(waitingNow())saving(function(){history.bringWaiting();});
+      if(history.isBehind())saving(function(){history.save(new Map());});
+    }catch(error){storageFailure('catch-up',error);}
+  }
+  const complete5126=function(waiting){return storageLoaded&&!history.isBehind()&&waiting===0&&history.trusted();}; // version 5126 would see everything
+  function scheduleRetry() {
+    if(retryTimer||waitingNow()===0&&!history.isBehind())return;
+    retryTimer=setTimeout(function(){retryTimer=null;try{underLock(function(){recoverStorage();catchUp();});}catch(error){if(!error||!error.busy)warn(error);}scheduleRetry();},10000);
+    if(retryTimer.unref)retryTimer.unref();
+  }
+  // One failed save used to stop all recording until a restart (Fred, Dec 15, 2026). The caller holds the lock;
+  // recording resumes once a real write to the disk succeeds.
   function recoverStorage() {
+    if(storageReady&&!history.trusted())try{history.match();}catch(error){storageLoaded=false;storageFailure('match',error);}
     if(storageReady)return;
     try{
-      if(!storageLoaded){hashSecret='';overallFeedbacks.length=0;initialize();return;}
+      if(!storageLoaded){hashSecret='';initialize();return;}
+      if(!history.trusted())history.match();
       fs.rmSync(eventFile+'.tmp',{force:true});pruneBackups(eventFile,false);
       const probe=path.join(storageDir,'.write-check'),bytes=Buffer.alloc(262144,97);
-      try{const fd=fs.openSync(probe,'w',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      try{const fd=fs.openSync(probe,'w',0o600);try{writeAll(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
         if(fs.readFileSync(probe).length!==bytes.length)throw new Error('Write check failed');}finally{try{fs.rmSync(probe,{force:true});}catch(_e){}}
       storageReady=true;persistenceError=null;
     }catch(error){warn(error);}
   }
-  // Every operation here is synchronous and short, so a lock two minutes old was left by a server that was stopped.
+  // Every operation here is synchronous and takes about a second at most. A lock two minutes old was left by a server that was stopped; one
+  // that a running program on this machine still holds is given ten, in case the machine itself was paused.
   function clearStaleLock() {
     const file=path.join(storageDir,'.scan-history.lock');
-    try{if(Date.now()-fs.statSync(file).mtimeMs>120000)fs.unlinkSync(file);}catch(_e){}
-  }
-  function historyOperation(fn,name,mutating) {
-    return function(...args) {
-      let lock; const failureCount=persistenceFailures;
-      try {
-        // Lock protects read/merge/write across accidentally overlapping processes too.
-        clearStaleLock();
-        lock=fs.openSync(path.join(storageDir,'.scan-history.lock'),'wx',0o600);
-        const rows=readHistory(); durableRecordCount=rows.length;
-        recoverStorage();
-        events=retained(rows);
-        const result=fn(...args);
-        if(mutating&&persistenceFailures!==failureCount)return name==='recordScanEvent'?null:{ok:false,status:503,error:'Scan history could not be saved.',persisted:false};
-        return result;
-      } catch(error) {
-        storageFailure(name,error);
-        if(name==='health')return health();
-        if(name==='recordScanEvent')return null;
-        return {ok:false,status:503,error:'Scan history unavailable.',persisted:false};
-      } finally {
-        events=events.slice(-memoryLimit);
-        if(lock!==undefined){try{fs.closeSync(lock);}finally{try{fs.unlinkSync(path.join(storageDir,'.scan-history.lock'));}catch(error){storageFailure('unlock',error);}}}
+    try{
+      const age=Date.now()-fs.statSync(file).mtimeMs,[pid,host]=fs.readFileSync(file,'utf8').split(' ');
+      let limit=120000;
+      if(Number(pid)>0&&host===os.hostname()){
+        // Left on this machine by a server that is no longer running, or by an earlier one that had this process's number: free at once.
+        let gone=Number(pid)===process.pid&&!LOCKS_HELD.has(file);if(!gone)try{process.kill(Number(pid),0);}catch(error){gone=error.code==='ESRCH';}
+        limit=gone?-Infinity:600000;
       }
+      if(age>limit)fs.unlinkSync(file);
+    }catch(_e){}
+  }
+  const LOCK_FILE=path.join(storageDir,'.scan-history.lock');
+  function underLock(work) {
+    // Lock protects read/merge/write across accidentally overlapping processes too.
+    clearStaleLock();
+    let lock;
+    try{lock=fs.openSync(LOCK_FILE,'wx',0o600);}catch(error){if(error&&error.code==='EEXIST')error.busy=true;throw error;}
+    LOCKS_HELD.add(LOCK_FILE);
+    try{try{fs.writeSync(lock,process.pid+' '+os.hostname());}catch(_e){}
+      // Dated so that both this version and 5126 (which waits until a lock is two minutes old) are free 15 seconds after a sudden stop.
+      try{const t=new Date(Date.now()-105000);fs.futimesSync(lock,t,t);}catch(_e){}
+      return work();
+    }finally{LOCKS_HELD.delete(LOCK_FILE);try{try{fs.closeSync(lock);}catch(_e){}}finally{try{fs.unlinkSync(LOCK_FILE);}catch(error){storageFailure('unlock',error);}}}
+  }
+  let setAside=false;
+  // load: what this operation needs in memory. 'none' for a new scan, 'days' for a change to known scans, 'counts', 'all' or 'full' for reports.
+  function historyOperation(fn,name,load) {
+    const mutating=load==='none'||load==='days';
+    return function(...args) {
+      const failureCount=persistenceFailures;
+      try {
+        return underLock(function(){
+          recoverStorage();
+          catchUp();
+          if(load==='all'||load==='full'||load==='counts')events=loadAll(load);
+          const result=fn(...args);
+          if(mutating&&name!=='recordScanEvent'&&persistenceFailures!==failureCount)return {ok:false,status:503,error:'Scan history could not be saved.',persisted:false};
+          return result;
+        });
+      } catch(error) {
+        // Another server holds the history, or left its lock behind: nothing is broken. A new scan waits on the disk until it is free.
+        const busy=!!(error&&error.busy);if(!busy)storageFailure(name,error);
+        if(name==='recordScanEvent'){setAside=true;try{return fn(...args);}finally{setAside=false;}}
+        return {ok:false,status:503,error:busy?'Scan history is busy. Please try again in a minute.':'Scan history unavailable.',persisted:false};
+      } finally { events=[]; scheduleRetry(); }
     };
   }
 
-  function rewriteEvents() {
-    if (!storageReady) { storageFailure('rewrite', new Error('Storage unavailable')); return false; }
-    try {
-      const stored=readHistory(), updates=new Map(events.map(e=>[e.eventId,e]));
-      const merged=stored.map(e=>updates.has(e.eventId)?Object.assign({},e,updates.get(e.eventId)):e);
-      verifiedBackup(eventFile);
-      replaceStorageFile(eventFile,merged.map(e=>JSON.stringify(e)).join('\n')+(merged.length?'\n':''));
-      durableRecordCount=merged.length;
-      return true;
-    } catch(error) { storageFailure('rewrite',error); return false; }
+  // Changes scans one day at a time: only the days that hold them are read and written.
+  function changeScans(identifiers,change) {
+    const changed=[];
+    // Runs again from the start when a day first had to be made again.
+    const work=function(){
+      const byDay=new Map(),changes=new Map();changed.length=0;changed.refused=undefined;
+      identifiers.forEach(function(id){const day=history.dayFor(id);if(day){if(!byDay.has(day))byDay.set(day,new Set());byDay.get(day).add(id);}});
+      for(const [day,ids] of byDay){
+        let touched=false;
+        const rows=history.readDay(day).map(function(row){
+          if(!ids.has(row.eventId)||!retained([row]).length)return row;
+          const event=normalizeEvent(row,backendVersion),refused=change(event);
+          if(refused){changed.refused=refused;return row;}
+          touched=true;changed.push(event);return Object.assign({},row,event);
+        });
+        if(touched)changes.set(day,rows);
+      }
+      if(!changes.size)return;
+      if(!storageReady)throw new Error('Storage unavailable');
+      history.save(changes); // all chosen scans are changed in one save, or none
+    };
+    try{saving(work);}catch(error){storageFailure('rewrite',error);}
+    return changed;
   }
 
   function appendEvent(event) {
-    if (!storageReady) { storageFailure('append',new Error('Storage unavailable')); return false; }
-    let fd, before;
-    try {
-      before=fs.existsSync(eventFile)?fs.statSync(eventFile).size:0;
-      fd=fs.openSync(eventFile,'a',0o600);
-      fs.appendFileSync(fd,JSON.stringify(event)+'\n','utf8');
-      fs.fsyncSync(fd);
-      durableRecordCount+=1;
-      return true;
-    } catch(error) {
-      let rollback='not_started';
-      if(fd!==undefined&&before!==undefined){let recovery;try{fs.closeSync(fd);fd=undefined;recovery=fs.openSync(eventFile,'r+');fs.ftruncateSync(recovery,before);fs.fsyncSync(recovery);rollback='truncated_to_previous_length';}catch(_e){rollback='uncertain';}finally{if(recovery!==undefined)try{fs.closeSync(recovery);}catch(_e){}}}
-      storageFailure('append',error,rollback);
-      return false;
-    } finally { if(fd!==undefined)try{fs.closeSync(fd);}catch(error){storageFailure('close',error);} }
+    if (storageReady && !setAside) {
+      try { saving(function(){history.add([event]);}); remember(event); return true; } catch(error) { storageFailure('append',error); }
+    }
+    // It cannot be saved right now, for whatever reason: it waits on the disk and is brought in later.
+    try { history.wait(event); remember(event); return true; } catch(error) { storageFailure('wait',error); return false; }
   }
 
+  function readSecret(onlyExisting) {
+    const configuredSecret = clean(env.AIV_ANALYTICS_HASH_SECRET || '');
+    if (configuredSecret) hashSecret = configuredSecret;
+    else if (statOf(secretFile)) hashSecret = clean(fs.readFileSync(secretFile, 'utf8'));
+    if (!hashSecret && !onlyExisting) {
+      hashSecret = crypto.randomBytes(32).toString('hex');
+      fs.writeFileSync(secretFile, hashSecret, { encoding: 'utf8', mode: 0o600 });
+    }
+  }
+
+  // The caller holds the lock.
   function initialize() {
     try {
       fs.mkdirSync(storageDir, { recursive: true });
-      // The history is read first; old copies are removed only when it is sound, and before anything new is written.
-      const history=readHistory();
+      // The old single file is checked and brought into daily files first. Old copies are removed only when it is sound.
+      // When there is no room for the daily files, the spare copies go first and it is tried once more.
+      recentScans=[];
+      try{history.open(remember);}catch(error){if(!error||error.code!=='ENOSPC')throw error;pruneBackups(eventFile,false,true);recentScans=[];history.open(remember);}
       pruneBackups(eventFile,false);
-      const configuredSecret = clean(env.AIV_ANALYTICS_HASH_SECRET || '');
-      if (configuredSecret) hashSecret = configuredSecret;
-      else if (fs.existsSync(secretFile)) hashSecret = clean(fs.readFileSync(secretFile, 'utf8'));
-      if (!hashSecret) {
-        hashSecret = crypto.randomBytes(32).toString('hex');
-        fs.writeFileSync(secretFile, hashSecret, { encoding: 'utf8', mode: 0o600 });
-      }
-      // Never migrate, truncate, normalize or expire history during startup.
-      durableRecordCount=history.length;
-      events=retained(history).slice(-memoryLimit);
-      if (fs.existsSync(overallFeedbackFile)) {
-        String(fs.readFileSync(overallFeedbackFile, 'utf8') || '').split(/\r?\n/).forEach(function (line) {
-          if (!line.trim()) return;
-          try { overallFeedbacks.push(normalizeOverallFeedback(JSON.parse(line))); } catch (_error) {}
-        });
-      }
-      if (fs.existsSync(reviewRoundFile)) {
+      readSecret();
+      // Both files are read before anything in memory is replaced. A file that cannot be read stops here, so it is never written over.
+      const feedbackText = statOf(overallFeedbackFile) ? String(fs.readFileSync(overallFeedbackFile, 'utf8')) : '';
+      const roundText = statOf(reviewRoundFile) ? String(fs.readFileSync(reviewRoundFile, 'utf8')) : '';
+      overallFeedbacks.length = 0;
+      feedbackText.split(/\r?\n/).forEach(function (line) {
+        if (!line.trim()) return;
+        try { overallFeedbacks.push(normalizeOverallFeedback(JSON.parse(line))); } catch (_error) {}
+      });
+      if (roundText) {
         try {
-          const storedRoundState = JSON.parse(fs.readFileSync(reviewRoundFile, 'utf8'));
+          const storedRoundState = JSON.parse(roundText);
           if (storedRoundState && typeof storedRoundState === 'object' && Array.isArray(storedRoundState.rounds)) {
             reviewRounds = storedRoundState.rounds.map(function (item, index) { return normalizeReviewRound(item, index + 1); });
             const currentRoundId = clean(storedRoundState.currentRoundId);
@@ -1264,12 +1315,13 @@ function createAnalyticsReviewFoundation(options) {
           }
         } catch (_error) {}
       }
+      notesLoaded = true;
       ensureReviewRoundHistory();
       dedupeOverallFeedbacks();
-      while (events.length > memoryLimit) events.shift();
-      storageReady = true; storageLoaded = true;
-      // Existing history and feedback files remain untouched at startup.
+      storageReady = true; storageLoaded = true; persistenceError = null;
+      catchUp();
     } catch (error) {
+      try { readSecret(true); } catch (_e) {}
       hashSecret = hashSecret || crypto.randomBytes(32).toString('hex');
       storageFailure('initialize',error);
     }
@@ -1378,7 +1430,7 @@ function createAnalyticsReviewFoundation(options) {
     const mediaEvent = /^AI media detection scan:/i.test(clean(inputExact || '')) || !!clean(mediaSha256 || mediaFilename || '');
     const mediaShaKey = clean(mediaSha256 || '').toLocaleLowerCase('en-US');
     const legacyMediaKey = legacyMediaFilenameGroupKey({ mediaFilename: mediaFilename, inputExact: inputExact });
-    const candidates = events.slice().reverse().filter(function (event) {
+    const candidates = recentScans.slice().reverse().filter(function (event) {
       return !testerId || event.testerId === testerId;
     }).slice(0, 400);
     for (let index = 0; index < candidates.length; index += 1) {
@@ -1395,9 +1447,10 @@ function createAnalyticsReviewFoundation(options) {
     }
     if (mediaEvent || normalized.length < 12) return null;
     let best = null;
+    const shape = textShape(normalized);
     candidates.forEach(function (candidate) {
       if (!candidate.inputExact || isMediaReviewEvent(candidate)) return;
-      const score = nearDuplicateScore(normalized, candidate.inputExact);
+      const score = shapeScore(shape, textShape(candidate.inputExact));
       if (score >= 0.82 && (!best || score > best.similarity)) best = { type: 'NEAR_DUPLICATE', eventId: candidate.eventId, similarity: score };
     });
     return best;
@@ -1490,7 +1543,6 @@ function createAnalyticsReviewFoundation(options) {
       }, backendVersion);
 
       if (!appendEvent(event)) return null;
-      events.push(event);
       return clone(event);
     } catch (error) {
       warn(error);
@@ -1500,71 +1552,65 @@ function createAnalyticsReviewFoundation(options) {
 
   function findEvent(eventIdentifier) {
     const identifier = clean(eventIdentifier);
-    return events.find(function (event) { return event.eventId === identifier; }) || null;
+    const day = history.dayFor(identifier);
+    return day ? retained(history.readDay(day)).find(function (event) { return event.eventId === identifier; }) || null : null;
+  }
+
+  const NOT_FOUND = { ok: false, status: 404, error: 'Scan record not found.' };
+  const FORBIDDEN = { ok: false, status: 403, error: 'Forbidden' };
+  function changeOne(eventIdentifier, change, reply) {
+    const changed = changeScans([clean(eventIdentifier)], change);
+    if (changed.refused) return changed.refused;
+    return changed.length ? reply(changed[0]) : Object.assign({}, NOT_FOUND);
   }
 
   function updateVisibleResult(details) {
     const data = details && typeof details === 'object' ? details : {};
-    const event = findEvent(data.eventId);
-    if (!event) return { ok: false, status: 404, error: 'Scan record not found.' };
-    if (data.captureAuthorized!==true && (!data.testerId || event.testerId !== data.testerId)) return { ok: false, status: 403, error: 'Forbidden' };
-    if(!require('./screen-capture.cjs').validText(data.visibleResult))return {ok:false,status:400,error:'Screen text is missing or too long.'};
-    event.frontendVisibleResultExact = data.visibleResult;
-    event.frontendCaptureAt=new Date().toISOString();
-    if (clean(data.frontendVersion)) event.frontendVersion = clean(data.frontendVersion).slice(0, 100);
-    rewriteEvents();
-    return { ok: true, eventId: event.eventId };
+    return changeOne(data.eventId, function (event) {
+      if (data.captureAuthorized!==true && (!data.testerId || event.testerId !== data.testerId)) return Object.assign({}, FORBIDDEN);
+      if(!require('./screen-capture.cjs').validText(data.visibleResult))return {ok:false,status:400,error:'Screen text is missing or too long.'};
+      event.frontendVisibleResultExact = data.visibleResult;
+      event.frontendCaptureAt=new Date().toISOString();
+      if (clean(data.frontendVersion)) event.frontendVersion = clean(data.frontendVersion).slice(0, 100);
+    }, function (event) { return { ok: true, eventId: event.eventId }; });
   }
 
   function flagEvent(details) {
     const data = details && typeof details === 'object' ? details : {};
-    const event = findEvent(data.eventId);
     const reason = clean(data.reason);
     const otherText = text(data.otherText || '').slice(0, 1000);
-    if (!event) return { ok: false, status: 404, error: 'Scan record not found.' };
-    if (!data.testerId || event.testerId !== data.testerId) return { ok: false, status: 403, error: 'Forbidden' };
-    if (data.flagged === false) {
-      event.userFlag = { flagged: false, reason: '', otherText: '', flaggedAt: '' };
-      rewriteEvents();
-      return { ok: true, eventId: event.eventId, flagged: false };
-    }
-    if (reason && !REVIEW_REASONS.includes(reason)) return { ok: false, status: 400, error: 'Choose a valid review reason.' };
-    event.userFlag = { flagged: true, reason: reason, otherText: reason === 'Other' ? otherText : '', flaggedAt: new Date().toISOString() };
-    rewriteEvents();
-    return { ok: true, eventId: event.eventId, flagged: true, reason: reason, otherText: event.userFlag.otherText };
+    return changeOne(data.eventId, function (event) {
+      if (!data.testerId || event.testerId !== data.testerId) return Object.assign({}, FORBIDDEN);
+      if (data.flagged === false) { event.userFlag = { flagged: false, reason: '', otherText: '', flaggedAt: '' }; return; }
+      if (reason && !REVIEW_REASONS.includes(reason)) return { ok: false, status: 400, error: 'Choose a valid review reason.' };
+      event.userFlag = { flagged: true, reason: reason, otherText: reason === 'Other' ? otherText : '', flaggedAt: new Date().toISOString() };
+    }, function (event) {
+      return event.userFlag.flagged ? { ok: true, eventId: event.eventId, flagged: true, reason: reason, otherText: event.userFlag.otherText } : { ok: true, eventId: event.eventId, flagged: false };
+    });
   }
 
   function feedbackEvent(details) {
     const data = details && typeof details === 'object' ? details : {};
-    const event = findEvent(data.eventId);
     const rating = clean(data.rating);
     const comment = text(data.comment || '').slice(0, 4000);
-    if (!event) return { ok: false, status: 404, error: 'Scan record not found.' };
-    if (!data.testerId || event.testerId !== data.testerId) return { ok: false, status: 403, error: 'Forbidden' };
-    if (data.clear === true) {
-      event.testerFeedback = normalizeTesterFeedback(null);
-      if (event.userFlag && event.userFlag.fromFeedback === true) event.userFlag = { flagged: false, reason: '', otherText: '', flaggedAt: '', fromFeedback: false };
-      rewriteEvents();
-      return { ok: true, eventId: event.eventId, cleared: true, feedback: clone(event.testerFeedback), flagged: !!(event.userFlag && event.userFlag.flagged) };
-    }
-    if (!FEEDBACK_RATINGS.includes(rating)) return { ok: false, status: 400, error: 'Choose Acceptable, Needs Improvement, or Incorrect.' };
-    const submittedAt = new Date().toISOString();
-    event.testerFeedback = normalizeTesterFeedback({
-      rating: rating,
-      comment: comment,
-      submittedAt: submittedAt,
-      additionalInformationAvailable: data.additionalInformationAvailable === true ? true : (data.additionalInformationAvailable === false ? false : null),
-      additionalInformationOpenedBeforeRating: data.additionalInformationOpenedBeforeRating === true ? true : (data.additionalInformationOpenedBeforeRating === false ? false : null),
-      additionalInformationOpenedBeforeSave: data.additionalInformationOpenedBeforeSave === true ? true : (data.additionalInformationOpenedBeforeSave === false ? false : null),
-      additionalInformationReviewPrompted: data.additionalInformationReviewPrompted === true ? true : (data.additionalInformationReviewPrompted === false ? false : null)
+    return changeOne(data.eventId, function (event) {
+      if (!data.testerId || event.testerId !== data.testerId) return Object.assign({}, FORBIDDEN);
+      if (data.clear === true) {
+        event.testerFeedback = normalizeTesterFeedback(null);
+        if (event.userFlag && event.userFlag.fromFeedback === true) event.userFlag = { flagged: false, reason: '', otherText: '', flaggedAt: '', fromFeedback: false };
+        return;
+      }
+      if (!FEEDBACK_RATINGS.includes(rating)) return { ok: false, status: 400, error: 'Choose Acceptable, Needs Improvement, or Incorrect.' };
+      const submittedAt = new Date().toISOString();
+      // normalizeTesterFeedback keeps only true or false for the four tracked answers; anything else becomes null.
+      event.testerFeedback = normalizeTesterFeedback(Object.assign({}, data, { rating: rating, comment: comment, submittedAt: submittedAt }));
+      event.userFlag = rating === 'Acceptable'
+        ? { flagged: false, reason: '', otherText: '', flaggedAt: '', fromFeedback: false }
+        : { flagged: true, reason: rating, otherText: comment, flaggedAt: submittedAt, fromFeedback: true };
+    }, function (event) {
+      const reply = { ok: true, eventId: event.eventId, feedback: clone(event.testerFeedback), flagged: !!(event.userFlag && event.userFlag.flagged) };
+      return data.clear === true ? Object.assign(reply, { cleared: true }) : reply;
     });
-    if (rating === 'Acceptable') {
-      event.userFlag = { flagged: false, reason: '', otherText: '', flaggedAt: '', fromFeedback: false };
-    } else {
-      event.userFlag = { flagged: true, reason: rating, otherText: comment, flaggedAt: submittedAt, fromFeedback: true };
-    }
-    rewriteEvents();
-    return { ok: true, eventId: event.eventId, feedback: clone(event.testerFeedback), flagged: event.userFlag.flagged };
   }
 
 
@@ -1603,6 +1649,7 @@ function createAnalyticsReviewFoundation(options) {
     const feedback = text(data.feedback || '').trim().slice(0, 10000);
     if (!testerId) return { ok: false, status: 403, error: 'Forbidden' };
     if (!feedback) return { ok: false, status: 400, error: 'Enter feedback or a suggestion before saving.' };
+    if (!notesLoaded) return { ok: false, status: 503, error: 'Feedback could not be saved. Please try again in a minute.', persisted: false };
     const roundId = clean(currentReviewRound.id || 'all');
     const submittedAt = new Date().toISOString();
     const matchingIndexes = [];
@@ -1627,6 +1674,7 @@ function createAnalyticsReviewFoundation(options) {
 
   function startReviewRound(details) {
     const data = details && typeof details === 'object' ? details : {};
+    if (!notesLoaded) return { ok: false, status: 503, error: 'Scan history unavailable.', persisted: false };
     ensureReviewRoundHistory();
     const highestNumber = reviewRounds.reduce(function (highest, item) { return Math.max(highest, Math.round(finiteNumber(item.number, 0))); }, 0);
     const nextNumber = Math.max(1, highestNumber + 1);
@@ -1655,14 +1703,12 @@ function createAnalyticsReviewFoundation(options) {
   function updateReview(details) {
     const data = details && typeof details === 'object' ? details : {};
     const identifiers = Array.from(new Set([].concat(Array.isArray(data.eventIds) ? data.eventIds : [], data.eventId || []).map(clean).filter(Boolean)));
-    const matching = events.filter(function (event) { return identifiers.includes(event.eventId); });
-    if (!matching.length) return { ok: false, status: 404, error: 'Scan record not found.' };
     const incoming = data.review && typeof data.review === 'object' ? data.review : data;
     const updatedAt = new Date().toISOString();
-    matching.forEach(function (event) {
+    const matching = changeScans(identifiers, function (event) {
       event.review = normalizeReview(Object.assign({}, event.review || {}, incoming, { updatedAt: updatedAt }));
     });
-    rewriteEvents();
+    if (!matching.length) return Object.assign({}, NOT_FOUND);
     return { ok: true, eventId: matching[0].eventId, eventIds: matching.map(function (event) { return event.eventId; }), review: clone(matching[0].review) };
   }
 
@@ -1734,6 +1780,7 @@ function createAnalyticsReviewFoundation(options) {
       const key = eventDateKey(event);
       return key >= cycle.startDate && key < cycle.endDateExclusive;
     });
+    const allGroups = groupReviewEvents(events.filter(function (event) { return !isNonQualifyingOutcome(event); }), true);
     const firstEventAt = events.length ? events.reduce(function (earliest, event) { return !earliest || event.timestamp < earliest ? event.timestamp : earliest; }, '') : startedAt;
     return {
       ok: true,
@@ -1744,9 +1791,9 @@ function createAnalyticsReviewFoundation(options) {
       trackingStartedAt: firstEventAt,
       generatedAt: now.toISOString(),
       periods: {
-        today: Object.assign({ label: 'Today', startDate: todayDate, endDateInclusive: todayDate }, periodTotals(todayEvents, events)),
-        billingCycle: Object.assign({ label: 'Current provider billing cycle', startDate: cycle.startDate, endDateExclusive: cycle.endDateExclusive }, periodTotals(cycleEvents, events)),
-        grandTotal: Object.assign({ label: 'Grand total since tracking began', startDate: firstEventAt.slice(0, 10), endDateInclusive: todayDate }, periodTotals(events, events))
+        today: Object.assign({ label: 'Today', startDate: todayDate, endDateInclusive: todayDate }, periodTotals(todayEvents, events, allGroups)),
+        billingCycle: Object.assign({ label: 'Current provider billing cycle', startDate: cycle.startDate, endDateExclusive: cycle.endDateExclusive }, periodTotals(cycleEvents, events, allGroups)),
+        grandTotal: Object.assign({ label: 'Grand total since tracking began', startDate: firstEventAt.slice(0, 10), endDateInclusive: todayDate }, periodTotals(events, events, allGroups))
       },
       registeredTesters: Array.isArray(summaryOptions.testerAccounts) ? summaryOptions.testerAccounts.length : 0,
       testerUsage: testerUsageSummary(summaryOptions.testerAccounts),
@@ -1812,7 +1859,7 @@ function createAnalyticsReviewFoundation(options) {
       const rightId = clean(b.reviewGroupId || b.eventId || '');
       return order === 'newest' ? rightId.localeCompare(leftId) : leftId.localeCompare(rightId);
     });
-    const selected = source.slice(0, limit).map(function (event) {
+    const selected = withRaw(source.slice(0, limit)).map(function (event) {
       const copy = clone(event);
       copy.reviewOrder = order;
       return copy;
@@ -1841,7 +1888,7 @@ function createAnalyticsReviewFoundation(options) {
     let source = events.slice().reverse();
     if (clean(query.outcome)) source = source.filter(function (event) { return event.outcome === clean(query.outcome).toUpperCase(); });
     if (query.reviewOnly) source = source.filter(function (event) { return event.reviewRequired || event.userFlag && event.userFlag.flagged; });
-    return { ok: true, version: backendVersion, count: Math.min(limit, source.length), events: clone(source.slice(0, limit)) };
+    return { ok: true, version: backendVersion, count: Math.min(limit, source.length), events: clone(withRaw(source.slice(0, limit))) };
   }
 
   function exportData(options) {
@@ -1862,22 +1909,29 @@ function createAnalyticsReviewFoundation(options) {
     };
   }
 
+  // Asked for constantly (the host's checks and every page load), so it never reads the history. If saving had stopped, it tries again.
+  function checkedHealth() {
+    if(!storageReady||!history.trusted())try{underLock(function(){recoverStorage();catchUp();});}catch(error){if(!error||!error.busy)storageFailure('health',error);}
+    return health();
+  }
   function health() {
+    const waiting = waitingNow();
     return {
       version: MODULE_VERSION,
       startedAt: startedAt,
-      eventCount: events.length,
-      reviewQueueCount: groupReviewEvents(events.filter(function (event) { return !isNonQualifyingOutcome(event); })).filter(function (event) { return !(event.review && event.review.reviewed); }).length,
-      userFlaggedCount: groupReviewEvents(events.filter(function (event) { return !isNonQualifyingOutcome(event); })).filter(function (event) { return event.userFlag && event.userFlag.flagged; }).length,
-      automaticFlaggedCount: groupReviewEvents(events.filter(function (event) { return !isNonQualifyingOutcome(event); })).filter(function (event) { return event.automaticFlag; }).length,
+      eventCount: history.count(),
       storage: {
         ready: storageReady,
         directoryConfigured: !!clean(env.AIV_ANALYTICS_STORAGE_DIR),
         directory: storageDir,
         retentionDays: retentionDays,
         memoryLimit: memoryLimit,
-        residentRecordCount: Math.min(events.length,memoryLimit),
-        durableRecordCount: durableRecordCount,
+        residentRecordCount: recentScans.length,
+        durableRecordCount: history.count(),
+        historyDays: history.days().length,
+        wayBackCurrent: complete5126(waiting),
+        waitingScans: waiting,
+        saveError: saveError,
         retentionPolicy: "reporting_window_only; durable archive is never automatically purged",
         persistenceFailures: persistenceFailures,
         lastPersistenceError: persistenceError
@@ -1913,30 +1967,67 @@ function createAnalyticsReviewFoundation(options) {
     };
   }
 
-  initialize();
+  // Everything the Scan Review page shows, one day at a time, so a large history never has to fit in memory (v5127).
+  function* streamReview() {
+    // First make sure the days say what the history says; nothing that was refused may be shown.
+    try { underLock(function () { recoverStorage(); catchUp(); }); } catch (error) { if (!error || !error.busy) throw error; }
+    if (!storageLoaded) throw new Error('Scan history unavailable');
+    ensureReviewRoundHistory();
+    const top = {
+      ok: true, version: backendVersion, analyticsVersion: MODULE_VERSION, exportedAt: new Date().toISOString(),
+      currentReviewRound: currentReviewRound, reviewRounds: publicReviewRounds(),
+      // Dec 8, 2026 (Cary): feedback before the cutoff is archived off the Review page; still stored and exported.
+      overallFeedbacks: overallFeedbacks.filter(function (item) { return String(item.submittedAt || '') >= FEEDBACK_ARCHIVE_CUTOFF; }),
+      archivedOverallFeedbacks: overallFeedbacks.filter(function (item) { return String(item.submittedAt || '') < FEEDBACK_ARCHIVE_CUTOFF; })
+    };
+    let comma = '';
+    yield JSON.stringify(top).slice(0, -1) + ',"events":[';
+    for (const day of history.days()) {
+      if (!storageLoaded) throw new Error('Scan history became unavailable');
+      const rows = retained(history.readDay(day));
+      if (rows.length) { yield comma + rows.map(function (row) { return JSON.stringify(row); }).join(','); comma = ','; }
+    }
+    yield ']}';
+  }
+
+  // Nothing is read in or cleaned up while another server holds the history. Until it is free, new scans wait on the disk.
+  try { fs.mkdirSync(storageDir, { recursive: true }); underLock(initialize); }
+  catch (error) {
+    if (error && error.busy) { try { readSecret(true); } catch (_e) {} hashSecret = hashSecret || crypto.randomBytes(32).toString('hex'); storageReady = false; warn(error); }
+    else storageFailure('initialize', error);
+  }
+  scheduleRetry();
 
   return Object.freeze({
+    streamReview: streamReview,
+    // Called when the server is told to stop: scans that still wait are brought in. True when version 5126 would see everything.
+    close: function () {
+      for (let tries = 0; ; tries += 1) {
+        try { return underLock(function () { recoverStorage(); catchUp(); return complete5126(waitingNow()); }); }
+        catch (error) { if (!error || !error.busy || tries >= 40) { warn(error); return false; } Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+      }
+    },
     version: MODULE_VERSION,
-    health: historyOperation(health, "health", false),
+    health: checkedHealth,
     runScan: runScan,
     recordProviderOperation: recordProviderOperation,
     recordProviderOperations: recordProviderOperations,
     recordOpenAIResponse: recordOpenAIResponse,
     recordOpenAICache: recordOpenAICache,
     recordExternalProviderRequest: recordExternalProviderRequest,
-    recordScanEvent: historyOperation(recordScanEvent, "recordScanEvent", true),
-    updateVisibleResult: historyOperation(updateVisibleResult, "updateVisibleResult", true),
-    flagEvent: historyOperation(flagEvent, "flagEvent", true),
-    feedbackEvent: historyOperation(feedbackEvent, "feedbackEvent", true),
+    recordScanEvent: historyOperation(recordScanEvent, "recordScanEvent", "none"),
+    updateVisibleResult: historyOperation(updateVisibleResult, "updateVisibleResult", "days"),
+    flagEvent: historyOperation(flagEvent, "flagEvent", "days"),
+    feedbackEvent: historyOperation(feedbackEvent, "feedbackEvent", "days"),
     saveOverallFeedback: saveOverallFeedback,
     startReviewRound: startReviewRound,
     reviewRounds: publicReviewRounds,
-    updateReview: historyOperation(updateReview, "updateReview", true),
-    summary: historyOperation(summary, "summary", false),
-    recent: historyOperation(recent, "recent", false),
-    queue: historyOperation(queue, "queue", false),
-    exportData: historyOperation(exportData, "exportData", false),
-    findEvent: historyOperation(function(identifier){return clone(findEvent(identifier));}, "findEvent", false),
+    updateReview: historyOperation(updateReview, "updateReview", "days"),
+    summary: historyOperation(summary, "summary", "counts"),
+    recent: historyOperation(recent, "recent", "all"),
+    queue: historyOperation(queue, "queue", "all"),
+    exportData: historyOperation(exportData, "exportData", "full"),
+    findEvent: historyOperation(function(identifier){return clone(findEvent(identifier));}, "findEvent", "one"),
     reviewReasons: REVIEW_REASONS.slice(),
     feedbackRatings: FEEDBACK_RATINGS.slice(),
     humanVerdicts: HUMAN_VERDICTS.slice(),
