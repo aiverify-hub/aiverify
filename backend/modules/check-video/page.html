@@ -124,6 +124,13 @@
   .big-answers button, .big-nav button { font-size:20px; font-weight:700; min-height:62px; padding:10px 14px; border:2px solid var(--line); border-radius:12px; background:#fff; color:var(--ink); cursor:pointer; }
   .big-answers button[aria-pressed="true"] { border-color:var(--accent); background:var(--accent); color:#fff; }
   .big-nav { display:flex; gap:12px; margin-top:14px; } .big-nav button { flex:1; } .big-nav button[disabled] { opacity:.4; cursor:default; }
+  /* Emergency and Help Contacts: the same list as the main page (a test keeps the two the same). */
+  #aivHelpContacts { padding:14px 16px; font-size:18px; line-height:1.45; color:#17232c; }
+  #aivHelpContacts .aivHelp911 { margin:0; font-size:20px; } #aivHelpContacts details > summary { font-size:18px; font-weight:700; color:#0b4f86; padding:8px 0; }
+  #aivHelpContacts ul { list-style:none; margin:6px 0 0; padding:0; } #aivHelpContacts li { padding:11px 0; border-top:1px solid #c8d9e8; }
+  #aivHelpContacts li strong, #aivHelpContacts li span { display:block; } #aivHelpContacts a { color:#0b4f86; font-weight:800; white-space:nowrap; }
+  #aivHelpContacts a.aivHelpSite { font-weight:600; font-size:16px; } #aivHelpContacts .aivHelpNote { margin:8px 0 0; font-size:16px; color:#44535f; }
+  .legalFoot { text-align:center; padding:18px 10px 0; font-size:18px; color:#fff; } .legalFoot a { color:#fff; }
   button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid #ffd54a; outline-offset:2px; }
   @media (max-width:640px) { .wrap { width:calc(100% - 20px); } .logoBox { width:34px; height:34px; flex-basis:34px; border-radius:10px; font-size:18px; } .brandTitle { font-size:22px; } .brandSub { font-size:12px; margin-top:2px; } }
 </style>
@@ -161,6 +168,28 @@
     <p class="rv-count">One question per video. Your answers are saved on this computer only.</p>
     <div id="reviewList"></div>
   </section>
+<section id="aivHelpContacts" class="panel" aria-label="Emergency and Help Contacts">
+ <p class="aivHelp911"><strong>In an emergency, call <a href="tel:911">911</a>.</strong></p>
+ <details><summary>Emergency and Help Contacts</summary>
+ <ul>
+  <li><strong>Emergency</strong><span>Police, fire or ambulance: <a href="tel:911">911</a></span></li>
+  <li><strong>Child abuse</strong><span>Childhelp. Call or text: <a href="tel:18004224453">1-800-422-4453</a> &nbsp; <a class="aivHelpSite" href="https://childhelp.org/contact/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Disaster distress</strong><span>Disaster Distress Helpline: <a href="tel:18009855990">1-800-985-5990</a> &nbsp; <a class="aivHelpSite" href="https://www.samhsa.gov/find-help/helplines/disaster-distress-helpline" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Domestic violence</strong><span>National Domestic Violence Hotline: <a href="tel:18007997233">1-800-799-7233</a> &nbsp; <a class="aivHelpSite" href="https://www.thehotline.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Drug, alcohol or mental health treatment</strong><span>SAMHSA National Helpline: <a href="tel:18006624357">1-800-662-4357</a> &nbsp; <a class="aivHelpSite" href="https://www.samhsa.gov/find-help/helplines/national-helpline" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Elder care and elder abuse</strong><span>Eldercare Locator: <a href="tel:18006771116">1-800-677-1116</a> &nbsp; <a class="aivHelpSite" href="https://eldercare.acl.gov/home" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Food, housing or bills</strong><span>United Way 211. Call: <a href="tel:211">211</a> &nbsp; <a class="aivHelpSite" href="https://www.211.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Human trafficking</strong><span>National Human Trafficking Hotline: <a href="tel:18883737888">1-888-373-7888</a> &nbsp; <a class="aivHelpSite" href="https://humantraffickinghotline.org/en" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Missing children</strong><span>National Center for Missing &amp; Exploited Children: <a href="tel:18008435678">1-800-843-5678</a> &nbsp; <a class="aivHelpSite" href="https://www.missingkids.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Pet poisoning</strong><span>ASPCA Poison Control (a fee may apply): <a href="tel:18884264435">1-888-426-4435</a> &nbsp; <a class="aivHelpSite" href="https://www.aspca.org/pet-care/aspca-poison-control" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Poisoning</strong><span>Poison Help: <a href="tel:18002221222">1-800-222-1222</a> &nbsp; <a class="aivHelpSite" href="https://poisonhelp.hrsa.gov/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Scams and fraud</strong><span>Federal Trade Commission: <a href="https://reportfraud.ftc.gov/" target="_blank" rel="noopener">ReportFraud.ftc.gov</a></span></li>
+  <li><strong>Sexual assault</strong><span>RAINN National Sexual Assault Hotline: <a href="tel:18006564673">1-800-656-4673</a> &nbsp; <a class="aivHelpSite" href="https://rainn.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Suicide or crisis</strong><span>988 Lifeline. Call or text: <a href="tel:988">988</a> &nbsp; <a class="aivHelpSite" href="https://988lifeline.org/" target="_blank" rel="noopener">Official website</a></span></li>
+  <li><strong>Veterans in crisis</strong><span>Veterans Crisis Line. Call 988, then press 1, or text 838255: <a href="tel:988">988</a> &nbsp; <a class="aivHelpSite" href="https://www.veteranscrisisline.net/" target="_blank" rel="noopener">Official website</a></span></li>
+ </ul><p class="aivHelpNote">These are United States numbers.</p></details>
+</section>
+  <div class="legalFoot"><a id="legalLink" href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a> &nbsp;·&nbsp; AIVerify is not for personal advice on medical, legal or financial matters.</div>
 </div>
 <script>
 (function () {
@@ -182,7 +211,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('goInfo').href = MAIN_PAGE; $('goAi').href = MAIN_PAGE + '?check=ai';
-  var CV_VERSION = 'CV_AIV_v5107', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5108', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
@@ -584,6 +613,17 @@
       .catch(function () { if (current()) askToCheck(); });
   }
   function askToCheck() { $('status').textContent = 'Press Check Video to check this video.'; $('go').focus(); }
+  // The server checks the help numbers weekly; one it can no longer find is taken down here too. With no reply, the list stays.
+  fetch('/help-contacts', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    var all = (j && j.changes) || {};
+    Object.keys(all).forEach(function (name) {
+      var c = all[name]; if (!c || !/^1-\d{3}-\d{3}-\d{4}$/.test(c.was) || c.number || !/^https:\/\//.test(c.url)) return;
+      document.querySelectorAll('#aivHelpContacts li').forEach(function (li) {
+        if (li.querySelector('strong').textContent !== name) return;
+        var a = li.querySelector('a[href^="tel:"]'); if (a) a.replaceWith(document.createTextNode('see the current number on the'));
+      });
+    });
+  }).catch(function () {});
 })();
 </script>
 </body>
