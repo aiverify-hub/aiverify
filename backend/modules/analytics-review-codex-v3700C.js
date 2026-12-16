@@ -1518,6 +1518,9 @@ function createAnalyticsReviewFoundation(options) {
         scanPath: clean(data.scanPath || '').slice(0, 80) || 'UNSPECIFIED',
         cacheStatus: clean(data.cacheStatus || '').toUpperCase().slice(0, 20) || 'MISS',
         requestKind: clean(data.requestKind || store.requestKind || 'scan').slice(0, 40),
+        // V5128 (Cary, Dec 16, 2026): our own devices and tests say so with every scan, so visitors' scans can be found. This is a
+        // label for Scan Review only; it grants nothing. Older scans have no such field and are never called a visitor's.
+        ours: !!(data.req && data.req.aivOurs === true),
         route: route,
         classification: clean(primary.classification || data.classification || '').slice(0, 240),
         analysisResult: clean(primary.analysisResult || primary.status || data.analysisResult || '').slice(0, 240),

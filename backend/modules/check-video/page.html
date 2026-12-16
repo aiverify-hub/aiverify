@@ -176,6 +176,8 @@
   function kv(rows) { var g = el('div', { cls: 'kv' }); rows.forEach(function (r) { g.appendChild(el('span', { cls: 'k', text: r[0] })); var v = el('span', { cls: 'v' + (r[2] ? ' ' + r[2] : '') }); v.appendChild(typeof r[1] === 'string' ? document.createTextNode(r[1]) : r[1]); g.appendChild(v); }); return g; }
   // Public beta (the server marks the page): no review tab, no pasted transcripts; a link from the main page fills the box and starts the check.
   var PUBLIC = document.documentElement.getAttribute('data-mode') === 'public';
+  // V5128: AIVerify adds ours=1 to the link when the device is one of ours, so its checks are labeled Ours in Scan Review.
+  var OURS = /[?&]ours=1(?:&|$)/.test(location.search);
   if (PUBLIC) { document.title = 'Check a Video | AIVerify'; $('modeTag').hidden = true; $('tabs').hidden = true; $('txBox').hidden = true; }
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
@@ -484,7 +486,7 @@
     VIEW.gen++;
     $('go').disabled = true; $('samplesBtn').disabled = true; $('result').textContent = ''; $('samples').hidden = true; $('status').textContent = '';
     var stop = startCartoons(Date.now());
-    fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(PUBLIC ? { url: url } : { url: url, transcript: $('tx').value }) })
+    fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(PUBLIC ? { url: url, ours: OURS } : { url: url, transcript: $('tx').value, ours: true }) })
       .then(function (x) { return x.json(); })
       .then(function (r) { stop(); renderAndRecord(r); })
       .catch(function () { stop(); $('status').textContent = 'The check failed. Please try again.'; })
@@ -576,7 +578,7 @@
   // Fred recheck (minor): a late saved-answer reply is ignored once the visitor has started anything else or changed the link.
   function showSavedOrAsk(url) {
     var g = VIEW.gen, current = function () { return g === VIEW.gen && $('url').value.trim() === url; };
-    fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: url, savedOnly: true }) })
+    fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: url, savedOnly: true, ours: OURS }) })
       .then(function (x) { return x.json(); })
       .then(function (r) { if (!current()) return; if (r && r.ok) { renderAndRecord(r); return; } askToCheck(); })
       .catch(function () { if (current()) askToCheck(); });
