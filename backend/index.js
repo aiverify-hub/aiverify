@@ -55207,6 +55207,8 @@ let CHECK_VIDEO_PUB_ACTIVE_PH1=0;
 const CHECK_VIDEO_PUB_RULES_PH1={check:{perHour:5,active:1},suggest:{perHour:20,active:0},siteActive:3,cacheMs:Infinity,cacheMax:500,suggestFileMax:5000000,maxRunFiles:20000};
 // Public runs are stamped with this policy; only matching runs are reused (change it when answers must not carry over).
 const CHECK_VIDEO_PUBLIC_POLICY_PH1='public-beta-6 2026-12-11'; // beta-4: Scriptures only, three answer forms (Cary, Dec 9)
+// "Is it real?" answers have their own mark, so going back to v5129 or older never shows one without its warning.
+function checkVideoPolicyOkPh1(pub){return pub.policy===CHECK_VIDEO_PUBLIC_POLICY_PH1+(pub.realCheck||pub.talkOnly?' real-1':'');}
 const CHECK_VIDEO_PUBLIC_POLICY_OLD_PH1='public-beta-3 2026-11-25'; // beta-2: sources carry AIVerify's reading (older saved answers have none)
 // Local preview of the public beta (run-local.ps1 -Preview): this computer only, plain http.
 const CHECK_VIDEO_PREVIEW_PH1=process.env.AIV_CHECK_VIDEO_PREVIEW==='1'&&!process.env.RENDER;
@@ -55235,16 +55237,18 @@ function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(
 // Saved answers made before "Is it real?" only said AIVerify can't help, so they are checked again when that check is on.
 // A "not established" answer is looked at again after 30 days, because new evidence may have come out.
 function checkVideoStaleRealPh1(pub){
+  const on=!!process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0';
+  if(pub&&(pub.realCheck||pub.talkOnly)&&!on)return true; // switched off: saved answers are not shown either
   if(pub&&pub.realCheck)return pub.realCheck.real==='not_established'&&!(Date.now()-Date.parse(pub.realCheck.at)<30*86400000);
-  return !!(pub&&pub.outOfScope&&!pub.talkOnly&&process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0');
+  return !!(pub&&pub.outOfScope&&!pub.talkOnly&&on);
 }
 function checkVideoSavedFilePh1(id){return /^[A-Za-z0-9_-]{11}$/.test(String(id||''))&&CHECK_VIDEO_RUNS_DIR_PH1?path.join(CHECK_VIDEO_RUNS_DIR_PH1,'by-video',id+'.json'):'';}
 function checkVideoSavedGetPh1(id){
   const f=checkVideoSavedFilePh1(id);if(!f)return null;
-  try{const pub=JSON.parse(fs.readFileSync(f,'utf8'));return pub&&pub.ok===true&&pub.policy===CHECK_VIDEO_PUBLIC_POLICY_PH1&&pub.video&&pub.video.videoId===id&&!checkVideoStaleRealPh1(pub)?pub:null;}catch(_e){return null;}
+  try{const pub=JSON.parse(fs.readFileSync(f,'utf8'));return pub&&pub.ok===true&&checkVideoPolicyOkPh1(pub)&&pub.video&&pub.video.videoId===id&&!checkVideoStaleRealPh1(pub)?pub:null;}catch(_e){return null;}
 }
 function checkVideoSavedPutPh1(id,pub){
-  const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||pub.policy!==CHECK_VIDEO_PUBLIC_POLICY_PH1)return;
+  const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||!checkVideoPolicyOkPh1(pub))return;
   try{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=f+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(pub));fs.renameSync(tmp,f);}catch(_e){}
 }
 function v5114VideoDelivery(req,pub,input,startedAt){
@@ -55282,7 +55286,7 @@ function checkVideoImagePh1(res,u,H){
       const f=path.join(CHECK_VIDEO_RUNS_DIR_PH1,n),at=fs.statSync(f).mtimeMs;if(now-at>=CHECK_VIDEO_PUB_RULES_PH1.cacheMs)continue;
       const r=JSON.parse(fs.readFileSync(f,'utf8'));
       // Only answers made by the public page under the current policy (never local, pasted-transcript or test runs).
-      if(!r||r.ok!==true||r.stoppedEarly||r.policy!==CHECK_VIDEO_PUBLIC_POLICY_PH1||!r.video||r.video.captionKind==='pasted'||!/^[A-Za-z0-9_-]{11}$/.test(String(r.video.videoId||''))||CHECK_VIDEO_PUB_CACHE_PH1.has(r.video.videoId)||found.some(function(x){return x.id===r.video.videoId;}))continue;
+      if(!r||r.ok!==true||r.stoppedEarly||!checkVideoPolicyOkPh1(r)||!r.video||r.video.captionKind==='pasted'||!/^[A-Za-z0-9_-]{11}$/.test(String(r.video.videoId||''))||CHECK_VIDEO_PUB_CACHE_PH1.has(r.video.videoId)||found.some(function(x){return x.id===r.video.videoId;}))continue;
       delete r.privateEvidence;found.push({id:r.video.videoId,at:at,pub:checkVideoPublicResultPh1(r)});
     }catch(_e){}
   }

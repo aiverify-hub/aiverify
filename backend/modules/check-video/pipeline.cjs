@@ -13,6 +13,7 @@ const { mainContentText, buildExcerpt } = require('./html-text.cjs');
 const { bindQuote, bindScriptureQuote } = require('./quote-match.cjs');
 const publishers = require('./publishers.cjs');
 const realCheck = require('./real-check.cjs');
+const REAL_POLICY = ' real-1';
 
 const DEFAULTS = {
   model: 'claude-sonnet-5-5', judgeMaxTokens: 1000, extractMaxTokens: 3000, verifyMaxTokens: 500, detailMaxTokens: 1500, repairMaxTokens: 1000, secondSearch: true, secondSearchMaxSources: 6,
@@ -294,7 +295,8 @@ async function callClaudeFresh(ctx, body, what) {
   let jb = null; try { jb = JSON.parse(r.body); } catch (_e) {}
   budget.settle(led, usageUsd(cfg, jb && jb.usage, body.model));
   if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Anthropic key was refused'), { code: 'VENDOR_ACCESS' });
-  if (r.status !== 200 || !jb) return { ok: false, status: r.status, error: (jb && jb.error && jb.error.message || r.error || 'HTTP ' + r.status).slice(0, 200) };
+  // The service's own words go to the server log only, never to the visitor.
+  if (r.status !== 200 || !jb) { console.log('CHECK_VIDEO service error ' + r.status + ' ' + String(jb && jb.error && jb.error.message || r.error || '').replace(/\s+/g, ' ').slice(0, 200)); return { ok: false, status: r.status, error: 'the AI service did not answer (HTTP ' + (r.status || 0) + ')' }; }
   return { ok: true, stopReason: jb.stop_reason, text: textOf(jb), usage: jb.usage || null, model: jb.model };
 }
 
@@ -1155,7 +1157,7 @@ function createCheckVideo(options) {
         result.timings.realMs = Date.now() - tReal;
         if (rc.see) result.privateEvidence = [{ watched: rc.see, steps: rc.steps || [] }];
         if (rc.ok) return finish(Object.assign(result, { claims: [], realCheck: rc.view, summary: realCheck.summaryLine(rc.view) }));
-        if (rc.talk) return finish(Object.assign(result, fallback, { talkOnly: true }, fallback.tooShort ? {} : { ok: true, claims: [], outOfScope: true, summary: TALK_LINE }));
+        if (rc.talk) return finish(Object.assign(result, fallback, { talkOnly: true }, fallback.tooShort ? {} : { ok: true, error: undefined, stage: undefined, claims: [], outOfScope: true, summary: TALK_LINE }));
         return finish(Object.assign(result, { ok: false, stage: 'watch', error: rc.blocked ? "AIVerify can't watch this video. It may be private, age-limited or blocked from being watched outside YouTube." : 'AIVerify could not finish checking this video. Please try again in a few minutes.' }));
       } catch (e) {
         if (e && STOP_CODES.test(e.code || '')) return finish(Object.assign(result, stopResult(e)));
@@ -1163,6 +1165,8 @@ function createCheckVideo(options) {
       }
     }
     function finish(r) {
+      // These answers carry their own policy mark, so an older server never reuses one and drops its warning (Fred, v5130).
+      if (r.policy && (r.realCheck || r.talkOnly)) r.policy += REAL_POLICY;
       if (r.realCheck) r.limits = 'This is about what the video shows, not the person who posted it.'; else
       if (cfg.scripturesOnly) r.limits = 'AIVerify checks only what this video says about faith and Scriptures, not the whole video or the person who made it.'; else r.limits = 'This checks only the claims listed, not the whole video. A backed claim does not mean everything in the video is true. "Not established" means the sources checked did not settle the claim either way; it does not mean the claim is false.';
       // Fred re-check #3: the total includes estimates (caption service, any cost not reported by a provider).
