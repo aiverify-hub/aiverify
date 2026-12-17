@@ -88,3 +88,12 @@ test("a service's own error text never reaches the visitor", async () => {
   f.io.anthropic = async () => ({ status: 500, body: JSON.stringify({ error: { message: 'PROVIDER_DETAIL_TEST' } }) });
   const r = await createCheckVideo({ io: f.io, runsDir: tmp(), config: { memo: false } }).run({ url: 'https://youtu.be/dQw4w9WgXcQ' }); assert.equal(r.ok, false); assert.ok(!JSON.stringify(r).includes('PROVIDER_DETAIL'));
 });
+test('a key pasted with a line break or quote marks still works, and is sent clean', async () => {
+  const https = require('https'), real = https.request, keep = process.env.ANTHROPIC_API_KEY, sent = [];
+  https.request = (o, cb) => { sent.push(o.headers['x-api-key']); const { EventEmitter } = require('events'), q = new EventEmitter(); q.destroy = () => {}; q.end = () => setImmediate(() => { const r = new EventEmitter(); r.statusCode = 529; cb(r); r.emit('end'); }); return q; };
+  process.env.ANTHROPIC_API_KEY = ' "made-up-key"\r\n';
+  try {
+    const r = await createCheckVideo({ io: { getTranscript: async () => ({ ok: true, text: 'word '.repeat(900), title: 'T', durationSec: 600 }) }, runsDir: tmp(), config: { memo: false } }).run({ url: 'https://youtu.be/dQw4w9WgXcQ' });
+    assert.equal(r.ok, false); assert.ok(sent.length && sent.every(k => k === 'made-up-key'), JSON.stringify(sent.length));
+  } finally { https.request = real; if (keep === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = keep; }
+});

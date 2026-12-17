@@ -114,14 +114,16 @@ function postJson(host, p, headers, body, timeoutMs) {
   });
 }
 // Real network clients. Keys are read from the environment at call time and never logged or returned.
+// A key pasted with a line break, a space or quote marks around it still works, the same as in the rest of the server.
+function keyOf(name) { return String(process.env[name] || '').trim().replace(/^['"]+|['"]+$/g, '').trim(); }
 function defaultClients() {
   return {
-    anthropic: (p, body, extraHeaders, timeoutMs) => postJson('api.anthropic.com', p, Object.assign({ 'x-api-key': process.env.ANTHROPIC_API_KEY || '', 'anthropic-version': '2023-06-01' }, extraHeaders || {}), body, timeoutMs || 90000),
-    exa: (p, body) => postJson('api.exa.ai', p, { 'x-api-key': process.env.EXA_API_KEY || '' }, body, 30000),
+    anthropic: (p, body, extraHeaders, timeoutMs) => postJson('api.anthropic.com', p, Object.assign({ 'x-api-key': keyOf('ANTHROPIC_API_KEY'), 'anthropic-version': '2023-06-01' }, extraHeaders || {}), body, timeoutMs || 90000),
+    exa: (p, body) => postJson('api.exa.ai', p, { 'x-api-key': keyOf('EXA_API_KEY') }, body, 30000),
     // "Is it real?": Google watches the public link; the channel name comes from YouTube's public listing.
-    watch: (model, body) => postJson('generativelanguage.googleapis.com', '/v1beta/models/' + model + ':generateContent', { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' }, body, 120000),
+    watch: (model, body) => postJson('generativelanguage.googleapis.com', '/v1beta/models/' + model + ':generateContent', { 'x-goog-api-key': keyOf('GEMINI_API_KEY') }, body, 120000),
     listing: async videoId => { try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + videoId), { signal: AbortSignal.timeout(6000) }); const j = r.ok ? await r.json() : {}; return { title: String(j.title || ''), channel: String(j.author_name || '') }; } catch (_e) { return {}; } },
-    hasKeys: () => ({ anthropic: !!process.env.ANTHROPIC_API_KEY, exa: !!process.env.EXA_API_KEY, gemini: !!process.env.GEMINI_API_KEY && process.env.AIV_CHECK_VIDEO_REAL !== '0' })
+    hasKeys: () => ({ anthropic: !!keyOf('ANTHROPIC_API_KEY'), exa: !!keyOf('EXA_API_KEY'), gemini: !!keyOf('GEMINI_API_KEY') && process.env.AIV_CHECK_VIDEO_REAL !== '0' })
   };
 }
 
