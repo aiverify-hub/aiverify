@@ -55232,10 +55232,16 @@ function checkVideoPublicLimitPh1(req,res,kind,reply){
   return row;
 }
 function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(path.join(CHECK_VIDEO_RUNS_DIR_PH1,name)).size<CHECK_VIDEO_PUB_RULES_PH1.suggestFileMax;}catch(_e){return true;}}
+// Saved answers made before "Is it real?" only said AIVerify can't help, so they are checked again when that check is on.
+// A "not established" answer is looked at again after 30 days, because new evidence may have come out.
+function checkVideoStaleRealPh1(pub){
+  if(pub&&pub.realCheck)return pub.realCheck.real==='not_established'&&!(Date.now()-Date.parse(pub.realCheck.at)<30*86400000);
+  return !!(pub&&pub.outOfScope&&!pub.talkOnly&&process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0');
+}
 function checkVideoSavedFilePh1(id){return /^[A-Za-z0-9_-]{11}$/.test(String(id||''))&&CHECK_VIDEO_RUNS_DIR_PH1?path.join(CHECK_VIDEO_RUNS_DIR_PH1,'by-video',id+'.json'):'';}
 function checkVideoSavedGetPh1(id){
   const f=checkVideoSavedFilePh1(id);if(!f)return null;
-  try{const pub=JSON.parse(fs.readFileSync(f,'utf8'));return pub&&pub.ok===true&&pub.policy===CHECK_VIDEO_PUBLIC_POLICY_PH1&&pub.video&&pub.video.videoId===id?pub:null;}catch(_e){return null;}
+  try{const pub=JSON.parse(fs.readFileSync(f,'utf8'));return pub&&pub.ok===true&&pub.policy===CHECK_VIDEO_PUBLIC_POLICY_PH1&&pub.video&&pub.video.videoId===id&&!checkVideoStaleRealPh1(pub)?pub:null;}catch(_e){return null;}
 }
 function checkVideoSavedPutPh1(id,pub){
   const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||pub.policy!==CHECK_VIDEO_PUBLIC_POLICY_PH1)return;
@@ -55244,7 +55250,7 @@ function checkVideoSavedPutPh1(id,pub){
 function v5114VideoDelivery(req,pub,input,startedAt){
   const out=JSON.parse(JSON.stringify(pub||{}));delete out.analyticsEventId;delete out.captureReceipt;
   const event=ANALYTICS_REVIEW_V2889.recordScanEvent({req: req,input: input,body: JSON.stringify(out),
-    frontendVersion:'CV_AIV_v5108',requestKind:'check-video',durationMs:Date.now()-startedAt,
+    frontendVersion:'CV_AIV_v5109',requestKind:'check-video',durationMs:Date.now()-startedAt,
     contracts:[{answer:out.summary||'Check a Video result',status:out.ok?'VIDEO_CHECK_COMPLETE':'VIDEO_CHECK_UNAVAILABLE',route:'check-video/public-display'}],
     errorType:out.ok?'':'VIDEO_CHECK_UNAVAILABLE',publicationStatus:'RESULT_PREPARED'});
   if(event&&event.eventId){out.analyticsEventId=event.eventId;out.captureReceipt=v5114CaptureReceipts().issue(event.eventId);}
@@ -55317,7 +55323,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
   const deliveryStarted=Date.now();
   const deliver=function(pub){return reply(200,v5114VideoDelivery(req,pub,yt.url,deliveryStarted));};
   const cached=CHECK_VIDEO_PUB_CACHE_PH1.get(yt.videoId);
-  if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs)return deliver(cached.pub);
+  if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs&&!checkVideoStaleRealPh1(cached.pub))return deliver(cached.pub);
   // v5107 (Cary, Dec 9): every successful check is kept on disk by video ID (not title) and reused permanently, until
   // the public policy changes. The memory map above holds only the most recent 500.
   const saved=checkVideoSavedGetPh1(yt.videoId);

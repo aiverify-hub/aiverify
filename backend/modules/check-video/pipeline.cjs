@@ -12,6 +12,7 @@ const fs = require('fs'), path = require('path'), https = require('https'), cryp
 const { mainContentText, buildExcerpt } = require('./html-text.cjs');
 const { bindQuote, bindScriptureQuote } = require('./quote-match.cjs');
 const publishers = require('./publishers.cjs');
+const realCheck = require('./real-check.cjs');
 
 const DEFAULTS = {
   model: 'claude-sonnet-5-5', judgeMaxTokens: 1000, extractMaxTokens: 3000, verifyMaxTokens: 500, detailMaxTokens: 1500, repairMaxTokens: 1000, secondSearch: true, secondSearchMaxSources: 6,
@@ -114,9 +115,12 @@ function postJson(host, p, headers, body, timeoutMs) {
 // Real network clients. Keys are read from the environment at call time and never logged or returned.
 function defaultClients() {
   return {
-    anthropic: (p, body, extraHeaders) => postJson('api.anthropic.com', p, Object.assign({ 'x-api-key': process.env.ANTHROPIC_API_KEY || '', 'anthropic-version': '2023-06-01' }, extraHeaders || {}), body, 90000),
+    anthropic: (p, body, extraHeaders, timeoutMs) => postJson('api.anthropic.com', p, Object.assign({ 'x-api-key': process.env.ANTHROPIC_API_KEY || '', 'anthropic-version': '2023-06-01' }, extraHeaders || {}), body, timeoutMs || 90000),
     exa: (p, body) => postJson('api.exa.ai', p, { 'x-api-key': process.env.EXA_API_KEY || '' }, body, 30000),
-    hasKeys: () => ({ anthropic: !!process.env.ANTHROPIC_API_KEY, exa: !!process.env.EXA_API_KEY })
+    // "Is it real?": Google watches the public link; the channel name comes from YouTube's public listing.
+    watch: (model, body) => postJson('generativelanguage.googleapis.com', '/v1beta/models/' + model + ':generateContent', { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' }, body, 120000),
+    listing: async videoId => { try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + videoId), { signal: AbortSignal.timeout(6000) }); const j = r.ok ? await r.json() : {}; return { title: String(j.title || ''), channel: String(j.author_name || '') }; } catch (_e) { return {}; } },
+    hasKeys: () => ({ anthropic: !!process.env.ANTHROPIC_API_KEY, exa: !!process.env.EXA_API_KEY, gemini: !!process.env.GEMINI_API_KEY && process.env.AIV_CHECK_VIDEO_REAL !== '0' })
   };
 }
 
@@ -626,6 +630,7 @@ async function answerTeachings(ctx, teachings) {
   });
 }
 const SCRIPTURE_LABEL = { supported: 'Matches Scriptures', contradicted: 'Differs from Scriptures', misleading: 'Differs from Scriptures', insufficient: "AIVerify can't confirm this from Scriptures" };
+const TALK_LINE = "This video is mostly someone talking. AIVerify can check whether what a video shows is real, and what a video teaches about Scriptures, but it can't check everything a speaker says. You can type the main claim into Check Information to check it.";
 const NO_FAITH_LINE = "AIVerify can't help with this video. It checks what videos say about faith and Scriptures, and this video makes no claim about Scriptures that AIVerify can check.";
 function teachingVerses(teachings) {
   const S = scriptures();
@@ -971,7 +976,7 @@ function createCheckVideo(options) {
     result.video.published = /^\d{4}-\d{2}-\d{2}$/.test(String(tr && tr.published || '')) ? tr.published : '';
     const published = result.video.published ? new Date(result.video.published + 'T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) : '';
     // Caption failures are recorded too, so coverage counts include videos that could not be checked.
-    if (!tr || !tr.ok || !squash(tr.text)) return finish(Object.assign(result, { ok: false, stage: 'captions', error: "AIVerify couldn't read this video's captions, so its claims can't be checked." }));
+    if (!tr || !tr.ok || !squash(tr.text)) return orReal({ ok: false, stage: 'captions', error: "AIVerify couldn't read this video's captions, so its claims can't be checked." });
     let text = squash(tr.text);
     result.video.captionSource = tr.source || ''; result.video.captionChars = text.length;
     if (text.length > cfg.transcriptMaxChars || tr.truncated) { result.video.captionsTruncated = true; text = text.slice(0, cfg.transcriptMaxChars); }
@@ -979,7 +984,7 @@ function createCheckVideo(options) {
     result.video.durationSec = Number(tr.durationSec) || 0;
     // Cary, November 23, 2026: videos under 3 minutes are not checked (a viewer can judge a short video quickly). Declined
     // before any paid model call; a video of unknown length is checked.
-    if (cfg.minVideoSec && result.video.durationSec > 0 && result.video.durationSec < cfg.minVideoSec) return finish(Object.assign(result, { outOfScope: true, tooShort: true, claims: [], summary: SCOPE_LINE + ' AIVerify checks videos that are ' + Math.round(cfg.minVideoSec / 60) + ' minutes or longer; this one is shorter.' }));
+    if (cfg.minVideoSec && result.video.durationSec > 0 && result.video.durationSec < cfg.minVideoSec) return orReal({ outOfScope: true, tooShort: true, claims: [], summary: SCOPE_LINE + ' AIVerify checks videos that are ' + Math.round(cfg.minVideoSec / 60) + ' minutes or longer; this one is shorter.' });
     result.video.captionWords = text.split(/\s+/).filter(Boolean).length;
     result.video.wordsPerMinute = result.video.durationSec >= 30 && !result.video.captionsTruncated ? Math.round(result.video.captionWords / (result.video.durationSec / 60)) : null;
     try {
@@ -1000,7 +1005,7 @@ function createCheckVideo(options) {
       if (cfg.scripturesOnly) {
         // v5107: only teachings and quotes of Scriptures are checked; a video with neither is declined plainly.
         ex.claims = ex.claims.filter(c => c.kind === 'scripture').slice(0, cfg.maxScriptureClaims || 2);
-        if (!ex.teachings.length && !ex.claims.length) return finish(Object.assign(result, { outOfScope: true, noFaithClaims: true, claims: [], summary: NO_FAITH_LINE }));
+        if (!ex.teachings.length && !ex.claims.length) return orReal({ outOfScope: true, noFaithClaims: true, claims: [], summary: NO_FAITH_LINE });
         result.teachings = await answerTeachings(ctx, ex.teachings);
         // An answer that came without verses gets the closest passages the video's own subject points to (local text, rated for relevance).
         const need = result.teachings.map((t, i) => (!t.scriptures.length && t.form !== 'none' && (ex.teachings[i].refs || []).length) ? i : -1).filter(i => i >= 0);
@@ -1137,7 +1142,28 @@ function createCheckVideo(options) {
       throw e;
     }
     return finish(result);
+    // No teaching to check: answer "Is it real? Could it happen?" instead. `fallback` is the plain message used when that
+    // check is off, or when the video is only someone talking (nothing shown to check).
+    async function orReal(fallback) {
+      if (!keys.gemini || pasted) return finish(Object.assign(result, fallback));
+      const tReal = Date.now();
+      try {
+        const listing = await io.listing(yt.videoId) || {};
+        if (!result.video.title) result.video.title = squash(listing.title).slice(0, 300);
+        result.video.durationSec = Number(result.video.durationSec || tr && tr.durationSec) || 0;
+        const rc = await realCheck.check(ctx, { videoId: yt.videoId, title: result.video.title, channel: listing.channel, published: result.video.published, durationSec: result.video.durationSec });
+        result.timings.realMs = Date.now() - tReal;
+        if (rc.see) result.privateEvidence = [{ watched: rc.see, steps: rc.steps || [] }];
+        if (rc.ok) return finish(Object.assign(result, { claims: [], realCheck: rc.view, summary: realCheck.summaryLine(rc.view) }));
+        if (rc.talk) return finish(Object.assign(result, fallback, { talkOnly: true }, fallback.tooShort ? {} : { ok: true, claims: [], outOfScope: true, summary: TALK_LINE }));
+        return finish(Object.assign(result, { ok: false, stage: 'watch', error: rc.blocked ? "AIVerify can't watch this video. It may be private, age-limited or blocked from being watched outside YouTube." : 'AIVerify could not finish checking this video. Please try again in a few minutes.' }));
+      } catch (e) {
+        if (e && STOP_CODES.test(e.code || '')) return finish(Object.assign(result, stopResult(e)));
+        throw e;
+      }
+    }
     function finish(r) {
+      if (r.realCheck) r.limits = 'This is about what the video shows, not the person who posted it.'; else
       if (cfg.scripturesOnly) r.limits = 'AIVerify checks only what this video says about faith and Scriptures, not the whole video or the person who made it.'; else r.limits = 'This checks only the claims listed, not the whole video. A backed claim does not mean everything in the video is true. "Not established" means the sources checked did not settle the claim either way; it does not mean the claim is false.';
       // Fred re-check #3: the total includes estimates (caption service, any cost not reported by a provider).
       r.cost = { usd: ctx.budget.total(), estimated: ctx.budget.ledger.some(x => x.actual === null || x.uncertain), ledger: ctx.budget.ledger };
