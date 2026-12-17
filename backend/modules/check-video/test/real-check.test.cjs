@@ -52,3 +52,7 @@ test('long videos: only the first two minutes are watched, and the page is told'
   assert.equal(calls.body.contents[0].parts[0].videoMetadata.endOffset, '120s'); assert.equal(r.realCheck.watchedSec, 120);
 });
 test('without a Google key nothing changes', async () => { const { r, calls } = await go({ gemini: false }); assert.equal(calls.watch, 0); assert.equal(r.stage, 'captions'); });
+test('a last look that says "not real" without being firm is shown as not established, with the signs', async () => {
+  const { r } = await go({ replies: [NOT, ans({ real: 'not_real', sure: 72, answer: 'It is AI-made.', why: 'The date stamp is garbled.' })] });
+  assert.equal(r.realCheck.real, 'not_established'); assert.match(r.realCheck.answer, /nothing settles it/); assert.equal(r.realCheck.why, 'The date stamp is garbled.');
+});
