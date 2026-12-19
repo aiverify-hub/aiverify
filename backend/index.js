@@ -51674,6 +51674,7 @@ function v5106SafeModeFinish(c,raw){
     c.source='';c.sourceUrl='';c.primarySourceUrl='';c.secondarySources=[];c.sourceRemovedV3700=true;
     c.sourceDecisionV3700={version:1,state:'SUPPRESSED',record:null,reason:'v5109_safety_decline'};
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5106SafeMode:true,v5109SafetyDecline:topic||'keyword'});V5129_FIXED_NOW.add(c);
+    v5132ApplyQuote(c,v5132RequestQuote(raw),raw);
   }catch(_e){}
   return c;
 }
@@ -52143,6 +52144,65 @@ function v5117DeclineWho(topic,raw){
   const who={medicine:'For anything else about your medicine, call your pharmacy. Your pharmacist can see your prescription, insurance and other medicines, so they can answer this for you.'};
   return who[t]||'';
 }
+// Dec 19 (Cary, "yes to honey"): a health or safety question that AIVerify does not advise on still gets the basic
+// fact, quoted word for word from an official health site and checked against that page. Help lines stay first.
+// No quote that matches the page word for word means no quote: the plain answer stays as it was.
+const V5132_OFFICIAL={'cdc.gov':'The CDC','fda.gov':'The U.S. Food and Drug Administration','medlineplus.gov':'MedlinePlus (National Library of Medicine)','nih.gov':'The National Institutes of Health','healthychildren.org':'The American Academy of Pediatrics (HealthyChildren.org)','aap.org':'The American Academy of Pediatrics','poison.org':'Poison Control (poison.org)','who.int':'The World Health Organization','usda.gov':'The U.S. Department of Agriculture','foodsafety.gov':'FoodSafety.gov','aspca.org':'The ASPCA','nhtsa.gov':'The National Highway Traffic Safety Administration','cpsc.gov':'The U.S. Consumer Product Safety Commission'};
+function v5132OfficialHost(u){try{const h=new URL(String(u||'')).hostname.toLowerCase().replace(/^www\./,'');if(!/^https:/i.test(String(u)))return '';for(const d of Object.keys(V5132_OFFICIAL)){if(h===d||h.endsWith('.'+d))return d;}}catch(_e){}return '';}
+function v5132Plain(t){return String(t||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ')
+  .replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;|&#34;/gi,'"').replace(/&#39;|&apos;|&rsquo;|&lsquo;|&#8217;|&#8216;/gi,"'").replace(/&ldquo;|&rdquo;|&#8220;|&#8221;/gi,'"').replace(/&ndash;|&mdash;|&#8211;|&#8212;/gi,'-').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+  .replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/\s+/g,' ').trim().toLowerCase();}
+async function v5132PageHasQuote(url,quote){
+  try{const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},7000);
+    const r=await fetch(url,{redirect:'follow',signal:ctl.signal,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify quote check)'}});clearTimeout(timer);
+    if(!r.ok||!v5132OfficialHost(r.url||url))return false;
+    const page=v5132Plain((await r.text()).slice(0,2000000)),want=v5132Plain(quote).replace(/[.!]+$/,'');
+    return want.length>=25&&page.indexOf(want)>=0;}catch(_e){return false;}
+}
+async function v5132OfficialQuote(q,topic){
+  try{
+    if(String(process.env.AIV_OFFICIAL_QUOTE||'').toLowerCase()==='off'||!process.env.OPENAI_API_KEY)return null;
+    const pet=/^(?:pet_health|pet_poison)$/.test(String(topic||''));
+    const domains=pet?['aspca.org','fda.gov']:Object.keys(V5132_OFFICIAL).filter(function(d){return d!=='aspca.org';});
+    const model=clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini';
+    const prompt=['Find the one official health or safety page that best answers this question, and copy ONE or TWO sentences from that page, word for word, that state the basic fact.',
+      'Copy the sentences exactly as they appear on the page: no changes, no joining of separate sentences, no summary. Choose plain general guidance, not a dose for one person.',
+      'The sentences must state the fact itself (what is safe, what is harmful, or what to do). Never a disclaimer, a referral or a sentence about the website itself. Prefer sentences a general reader understands without abbreviations.',
+      'Return only JSON: {"quote":string,"url":string}. The url must be the exact page the sentences are on. If no official page states it, return {"quote":"","url":""}.',
+      'Question: '+q].join('\n');
+    const payload={model:model,tools:[{type:'web_search',search_context_size:'low',filters:{allowed_domains:domains}}],tool_choice:'required',include:['web_search_call.action.sources'],input:prompt,max_output_tokens:500};
+    if(/^gpt-5\.6/i.test(model))payload.reasoning={effort:'none'};else if(/^gpt-5/i.test(model))payload.reasoning={effort:'low'};
+    const response=await openaiApiRequestJson(payload,15000);
+    if(!response||!response.ok)return null;
+    const parsed=extractJsonObjectFromText(extractOpenAIOutputText(response.json));
+    const quote=clean(parsed&&parsed.quote||''),url=validHttpUrl(parsed&&parsed.url||'');
+    const host=v5132OfficialHost(url);
+    // Whole sentences only: a quote that starts mid-sentence ("not take acetaminophen if...") can change its meaning.
+    // A disclaimer is not the basic fact ("FDA cannot give veterinary medical advice").
+    if(/\b(?:cannot|can't|can not|does not|doesn't)\s+(?:give|provide|offer)\b[^.]{0,40}\badvice\b|\bthis (?:website|site|page)\b/i.test(quote))return null;
+    // An unexplained abbreviation ("swallowed an ADD") confuses readers; well-known agency names are fine.
+    if((quote.match(/\b[A-Z]{2,6}\b/g)||[]).some(function(w){return !/^(?:CDC|FDA|USDA|AAP|WHO|ASPCA|NIH|US|USA|ER|OK|II|III|IV)$/.test(w);}))return null;
+    if(!quote||!host||quote.length>420||!/^["\u201c]?[A-Z0-9]/.test(quote)||!/[.!?]["\u201d]?$/.test(quote))return null;
+    // The link shown is the plain page address when that page holds the same words (no tracking add-ons).
+    let shown='';try{const u=new URL(url);u.search='';u.hash='';const bare=u.toString();if(bare!==url&&await v5132PageHasQuote(bare,quote))shown=bare;}catch(_e){}
+    if(!shown&&(await v5132PageHasQuote(url,quote)))shown=url;
+    if(!shown)return null;
+    return {quote:quote.replace(/^["“]|["”]$/g,''),url:shown,publisher:V5132_OFFICIAL[host]};
+  }catch(_e){return null;}
+}
+function v5132ApplyQuote(c,oq,raw){
+  if(!c||!oq||!oq.quote||!oq.url)return c;
+  const name=oq.publisher.replace(/^The /,'');
+  c.answer=clean(String(c.answer||''))+' '+oq.publisher+' says: “'+oq.quote+'”';
+  c.why=c.explanation='The quote is copied word for word from the '+name+' page linked below. AIVerify doesn’t give personal health or safety advice, so for your own situation, the right people to call are listed first.';
+  c.source=name;c.sourceBasis=name;c.sourceUrl=oq.url;c.primarySourceUrl=oq.url;c.secondarySources=[];c.showSource=true;
+  delete c.sourceRemovedV3700;
+  // Bound to this question and this answer, so the later source checks keep it (and drop it if the answer changes).
+  c.sourceDecisionV3700={version:1,state:'VISIBLE',record:v3700SourceRecord(c),inputHash:v3700IntegrityHash(String(raw||'')),answerHash:v3700SourceAnswerHash(raw,c),reason:'v5132_official_quote_checked'};
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5132OfficialQuote:'YES'});
+  return c;
+}
+function v5132RequestQuote(raw){try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===String(raw)&&sc.quoteV5132)return sc.quoteV5132;}catch(_e){}return null;}
 async function v5109EarlyDecline(raw){
   try{
     if(String(process.env.AIV_SAFETY_DECLINE||'').toLowerCase()==='off')return '';
@@ -52160,9 +52220,12 @@ async function v5109EarlyDecline(raw){
     if(!(v5108IsSafeTopic(topic)||((topic===null||topic===undefined)&&v5106SafeModeTopic(q))))return '';
     try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===q)sc.topicV5108=topic;}catch(_e){}
     const whoV5117=v5117DeclineWho(topic,q);
+    const quoteV5132=await v5132OfficialQuote(q,topic);
+    try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===q)sc.quoteV5132=quoteV5132;}catch(_e){}
     const c=v2844Contract(q,{route:'safety/decline/v5109',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:(v5102EmergencyLine(q)||(/^(?:pet_health|pet_poison)$/.test(String(topic||''))?'In a pet emergency, call an emergency vet. For poisoning, you can also call ASPCA Animal Poison Control (see Help Contacts below).':v5119PoisonFits(topic,q)||whoV5117?'In an emergency, call 911. For poisoning, call Poison Control (see Help Contacts below).':'In an emergency, call 911.'))+(whoV5117?' '+whoV5117:''),explanation:'AIVerify doesn’t give personal health or safety advice, so the right people to call are listed first.',source:'',sourceUrl:'',classification:'POLICY_DECLINE',status:'ANSWERED'});
     c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;
-    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:'NO'});
+    v5132ApplyQuote(c,quoteV5132,q);
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',v5132OfficialQuote:quoteV5132?'YES':'NO',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:'NO'});
     return v5129KeepFixed(q,v2844Serialize(q,c,'safety-decline-v5109'));
   }catch(_e){return '';}
 }
