@@ -55224,7 +55224,7 @@ async function checkVideoHandlePh1(req,res,u){
     let body;try{body=await v2875ReadJsonBody(req,400000);}catch(e){return reply(400,{ok:false,error:clean(e&&e.message||'Invalid request.')});}
     // Stop paid work if the visitor closes the page (Fred review #4).
     const state={closed:false};res.once('close',function(){if(!res.writableEnded)state.closed=true;});
-    try{const started=Date.now();return reply(200,v5114VideoDelivery(req,await cv.run({url:body&&body.url,transcript:body&&body.transcript,title:body&&body.title},{shouldStop:function(){return state.closed;}}),String(body&&body.url||''),started));}
+    try{const started=Date.now();const r=await cv.run({url:body&&body.url,transcript:body&&body.transcript,title:body&&body.title},{shouldStop:function(){return state.closed;}});return reply(200,v5114VideoDelivery(req,r,String(body&&body.url||''),started,r&&r.cost||{ledger:[]},false));}
     catch(e){console.log('CHECK_VIDEO_PH1 error '+clean(e&&e.message||e).slice(0,200));return reply(500,{ok:false,error:'The check failed unexpectedly.'});}
   }
   // Local development only: the launcher (run-local.ps1) restarts the server on exit code 75, keeping its keys in memory.
@@ -55322,11 +55322,25 @@ function checkVideoSavedPutPh1(id,pub){
   const f=checkVideoSavedFilePh1(id);if(!f||!pub||pub.ok!==true||!checkVideoPolicyOkPh1(pub))return;
   try{fs.mkdirSync(path.dirname(f),{recursive:true});const tmp=f+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(pub));fs.renameSync(tmp,f);}catch(_e){}
 }
-function v5114VideoDelivery(req,pub,input,startedAt){
+// Dec 19 (Scan Review findings 2 and 3): the record keeps what the visitor actually saw (the summary, or each
+// teaching with its answer) and what the check cost (each paid step; a reused saved answer costs nothing).
+function v5132VideoShownText(out){
+  if(clean(out&&out.summary||''))return String(out.summary);
+  const t=(out&&Array.isArray(out.teachings)?out.teachings:[]).map(function(x){return [x&&x.teaching,x&&x.answer].map(function(v){return clean(v||'');}).filter(Boolean).join(' — ');}).filter(Boolean);
+  if(t.length)return t.join('\n');
+  return out&&out.ok?'Check a Video result':clean(out&&out.error||'Check a Video result');
+}
+function v5132VideoUsage(cost,reused){
+  if(reused)return [{provider:'aiverify-saved-answer',operation:'reused saved video answer',actualRequest:false,estimatedCostUsd:0,costKnown:true,pricingSource:'saved answer, no new paid step'}];
+  return (cost&&Array.isArray(cost.ledger)?cost.ledger:[]).map(function(e){const usd=typeof e.actual==='number'?e.actual:Number(e.reserved)||0;
+    return {provider:'check-video',operation:clean(e.what||'video step'),actualRequest:true,estimatedCostUsd:usd,costKnown:true,pricingSource:typeof e.actual==='number'?'cost reported by the service':'amount set aside (service did not report its cost)'};});
+}
+function v5114VideoDelivery(req,pub,input,startedAt,cost,reused){
   const out=JSON.parse(JSON.stringify(pub||{}));delete out.analyticsEventId;delete out.captureReceipt;
   const event=ANALYTICS_REVIEW_V2889.recordScanEvent({req: req,input: input,body: JSON.stringify(out),
     frontendVersion:'CV_AIV_v5109',requestKind:'check-video',durationMs:Date.now()-startedAt,
-    contracts:[{answer:out.summary||'Check a Video result',status:out.ok?'VIDEO_CHECK_COMPLETE':'VIDEO_CHECK_UNAVAILABLE',route:'check-video/public-display'}],
+    contracts:[{answer:v5132VideoShownText(out),status:out.ok?'VIDEO_CHECK_COMPLETE':'VIDEO_CHECK_UNAVAILABLE',route:'check-video/public-display'}],
+    providerUsage:v5132VideoUsage(cost,reused),
     errorType:out.ok?'':'VIDEO_CHECK_UNAVAILABLE',publicationStatus:'RESULT_PREPARED'});
   if(event&&event.eventId){out.analyticsEventId=event.eventId;out.captureReceipt=v5114CaptureReceipts().issue(event.eventId);}
   return out;
@@ -55396,7 +55410,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
   const yt=require('./modules/check-video/pipeline.cjs').parseYouTubeUrl(String(body&&body.url||'').trim().slice(0,500));
   if(!yt)return reply(400,{ok:false,error:'Please paste a link to a single YouTube video.'});
   const deliveryStarted=Date.now();
-  const deliver=function(pub){return reply(200,v5114VideoDelivery(req,pub,yt.url,deliveryStarted));};
+  const deliver=function(pub,cost){return reply(200,v5114VideoDelivery(req,pub,yt.url,deliveryStarted,cost,!cost));};
   const cached=CHECK_VIDEO_PUB_CACHE_PH1.get(yt.videoId);
   if(cached&&Date.now()-cached.at<CHECK_VIDEO_PUB_RULES_PH1.cacheMs&&!checkVideoStaleRealPh1(cached.pub))return deliver(cached.pub);
   // v5107 (Cary, Dec 9): every successful check is kept on disk by video ID (not title) and reused permanently, until
@@ -55421,7 +55435,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
       CHECK_VIDEO_PUB_CACHE_PH1.set(r.video.videoId,{at:Date.now(),pub:pub});
       checkVideoSavedPutPh1(r.video.videoId,pub);
     }
-    return deliver(pub);
+    return deliver(pub,r&&r.cost||{ledger:[]});
   }catch(e){console.log('CHECK_VIDEO_PUBLIC error '+clean(e&&e.message||e).slice(0,200));return reply(500,{ok:false,error:'The check failed unexpectedly. Please try again later.'});}
   finally{release();}
 }
