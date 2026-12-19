@@ -718,6 +718,7 @@ body.aivAuthLocked{overflow:hidden!important}
 .informationInputBox{margin:0!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 .aiMediaBeta{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:10px;background:#d9e7ef;font-size:10px;vertical-align:2px}
 .aiMediaFile{display:block;width:100%;padding:9px;background:#fff;border:1px solid #b6c8d5;border-radius:8px;font-size:13px}
+.adPictureRow{margin:12px 0 0}.adPictureBtn{font-size:18px;font-weight:700;padding:12px 18px;border-radius:10px;border:2px solid #1f4e79;background:#fff;color:#1f4e79;cursor:pointer;min-height:48px}.adPictureBtn:focus{outline:3px solid #1f4e79;outline-offset:2px}.adPictureBtn:disabled{opacity:.6;cursor:wait}.adPictureStatus{margin-top:6px;font-size:15px;color:#33475b}
 .aiMediaActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .aiMediaButton{margin:0!important;background:#187ea8!important;color:#fff!important;padding:10px 15px!important;font-size:14px!important}
 .aiMediaButton:disabled{opacity:.62;cursor:wait}
@@ -1070,6 +1071,7 @@ const api={categories,groups,who,whoLabel,match,scope,counted,reset,undo,project
 
 Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">frontend v2348</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
+      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Saw a suspicious ad? Upload a screenshot. AIVerify reads its words and checks them for scam signs. The picture is not saved.</div></div>
     </div>
   </div>
 </div>
@@ -1177,7 +1179,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5129";
+  const FRONTEND_VERSION="FE_AIV_v5130";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -7144,6 +7146,31 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     bind("sampleBackBtn",sampleBack);
     bind("aiMediaButton",aivRunAiMediaCheck);
     bind("overallTesterFeedbackSave",aivSaveOverallTesterFeedback);
+    // AD_PICTURE_V5133: a picture of an ad is read on the server; its words go into the box and the normal check runs.
+    const adPictureBtn=aivAiNode('adPictureBtn'),adPictureFile=aivAiNode('adPictureFile');
+    if(adPictureBtn&&adPictureFile){
+      adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
+      adPictureFile.addEventListener('change',async function(){
+        const file=adPictureFile.files&&adPictureFile.files[0],status=aivAiNode('adPictureStatus');
+        const say=function(t){if(status)status.textContent=t;};
+        if(!file)return;
+        if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){say('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
+        if(file.size>AI_MEDIA_MAX_BYTES){say('The picture is too large. Please use one under 8 MB.');return;}
+        if(!activeTesterSession)await aivStartGuest();
+        adPictureBtn.disabled=true;say('Reading the words in the picture\u2026');
+        try{
+          const base64=await aivReadFileBase64(file);
+          const headers=aivSessionHeaders();headers['content-type']='application/json';
+          const res=await fetch(BACKEND_BASE_URL+'/scan-ad-picture',{method:'POST',cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({mimeType:file.type,base64:base64,ours:aivOursDevice()})});
+          const data=await res.json().catch(function(){return {};});
+          if(!res.ok||!data.ok){say(data.error||'The picture could not be read just now. Please try again.');return;}
+          const box=document.getElementById('input');box.value=data.question;box.dispatchEvent(new Event('input',{bubbles:true}));
+          say('The words from the picture are in the box above. Checking them now.');
+          const go=document.getElementById('analyzeBtn');if(go)go.click();
+        }catch(_e){say('The picture could not be read just now. Please try again.');}
+        finally{adPictureBtn.disabled=false;}
+      });
+    }
     const aiMediaFileNode=aivAiNode('aiMediaFile');
     if(aiMediaFileNode)aiMediaFileNode.addEventListener('change',function(){
       aivInvalidateMediaRequest();

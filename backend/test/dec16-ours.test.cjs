@@ -51,5 +51,6 @@ test('the link marks or unmarks a device, says so, and leaves the rest of the ad
   d=device('https://x.test/?ours=0',{aiv_ours_device:'1'});a.equal(d.on,false);a.match(d.says,/count as a visitor/);
   for(const h of ['https://x.test/','https://x.test/?ours=yes']){d=device(h,{});a.equal(d.on,false);a.equal(d.says,'');a.equal(d.now,undefined);}
   d=device('https://x.test/?ours=1',{},true);a.equal(d.on,false);a.match(d.says,/would not save/);});
-test('every way to scan carries the mark',()=>{a.equal(html.split('ours:aivOursDevice()').length-1,2);a.equal(html.split('(aivOursDevice()?').length-1,2);a.equal(video.split('ours: OURS').length-1,2);a.match(video,/var OURS = \/\[\?&\]ours=1/);});
+// Dec 19: three ways now (question, AI-creation check, ad picture).
+test('every way to scan carries the mark',()=>{a.equal(html.split('ours:aivOursDevice()').length-1,3);a.equal(html.split('(aivOursDevice()?').length-1,2);a.equal(video.split('ours: OURS').length-1,2);a.match(video,/var OURS = \/\[\?&\]ours=1/);});
 test.after(()=>{try{B.server.close();}catch(_e){}setTimeout(()=>process.exit(),200).unref();});
