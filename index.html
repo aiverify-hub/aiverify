@@ -6676,6 +6676,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
 
   async function newAnalyze(){
+    window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1; // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
     if(!activeTesterSession&&!aivPrivateAdminPage()){await aivStartGuest();}
     if(!activeTesterSession){aivShowSignIn('Access is not ready. Please wait or refresh.');return;}
@@ -7150,22 +7151,26 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     // A reply that comes back after the visitor typed, cleared, started another check or changed access is ignored.
     const adPictureBtn=aivAiNode('adPictureBtn'),adPictureFile=aivAiNode('adPictureFile');
     if(adPictureBtn&&adPictureFile){
-      let adPictureTurn=0;
       const adPictureIntro=(aivAiNode('adPictureStatus')||{}).textContent||'';
       const adPictureSay=function(t){const n=aivAiNode('adPictureStatus');if(n)n.textContent=t;};
-      ['analyzeBtn','clearBtn'].forEach(function(id){const n=document.getElementById(id);if(n)n.addEventListener('click',function(){adPictureTurn++;});});
+      const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',function(){window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1;});
       adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
       adPictureFile.addEventListener('change',async function(){
         const file=adPictureFile.files&&adPictureFile.files[0];
         if(!file)return;
         if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
         if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
-        if(!activeTesterSession)await aivStartGuest();
-        const turn=++adPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'',tokenBefore=aivSessionHeaders()['x-aiv-session']||'';
-        const stillCurrent=function(){return turn===adPictureTurn&&box&&box.value===boxBefore&&(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore;};
+        // Taken before any wait: typing, Clear, any check (button or Enter) or a change of access makes this read out of date.
+        const turn=window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1,box=document.getElementById('input'),boxBefore=box?box.value:'';
+        let tokenBefore=null;
+        const stillCurrent=function(){return turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
         adPictureBtn.disabled=true;adPictureSay('Reading the words in the picture\u2026');
         try{
+          if(!activeTesterSession)await aivStartGuest();
+          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
+          tokenBefore=aivSessionHeaders()['x-aiv-session']||'';
           const base64=await aivReadFileBase64(file);
+          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
           const headers=aivSessionHeaders();headers['content-type']='application/json';
           const res=await fetch(BACKEND_BASE_URL+'/scan-ad-picture',{method:'POST',cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({mimeType:file.type,base64:base64,ours:aivOursDevice()})});
           const data=await res.json().catch(function(){return {};});
