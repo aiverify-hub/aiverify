@@ -662,6 +662,8 @@ function normalizeProviderOperation(operation, env) {
     webSearchCalls: Math.max(0, Math.round(finiteNumber(source.webSearchCalls, 0))),
     estimatedCostUsd: estimatedCostUsd,
     costKnown: costKnown,
+    // Dec 19 (Fred): a cost the service reported is marked confirmed; an amount only set aside is not.
+    costConfirmed: typeof source.costConfirmed === 'boolean' ? source.costConfirmed : null,
     pricingSource: pricingSource,
     error: clean(source.error || '').slice(0, 500),
     cacheDisposition: clean(source.cacheDisposition || '')

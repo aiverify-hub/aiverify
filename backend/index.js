@@ -52230,7 +52230,9 @@ function v5132QuoteFits(q,quote,topic,domain){
 }
 async function v5132OfficialQuote(q,topic){
   try{
-    if(String(process.env.AIV_OFFICIAL_QUOTE||'').toLowerCase()==='off'||!process.env.OPENAI_API_KEY)return null;
+    // Fred, Dec 19 (second check NOT READY): off unless AIV_OFFICIAL_QUOTE=on, while a reviewed list of official quotes is
+    // built to replace the live page search. Off, the health answer is the help contacts only (as before Dec 19).
+    if(String(process.env.AIV_OFFICIAL_QUOTE||'').toLowerCase()!=='on'||!process.env.OPENAI_API_KEY)return null;
     if(!v5132QuoteAllowed(q,topic))return null;
     // One deadline for the whole quote: search, page read and any second page read.
     const deadline=Date.now()+14000;
@@ -55404,7 +55406,11 @@ function checkVideoSavedPutPh1(id,pub){
 function v5132VideoShownText(out){
   const parts=[];if(clean(out&&out.summary||''))parts.push(String(out.summary));
   (out&&Array.isArray(out.teachings)?out.teachings:[]).forEach(function(x){const line=[x&&x.teaching,x&&x.answer].map(function(v){return clean(v||'');}).filter(Boolean).join(' — ');if(line)parts.push(line);});
-  ['warning','explanation','note'].forEach(function(k){const v=clean(out&&typeof out[k]==='string'?out[k]:'');if(v&&parts.indexOf(v)<0)parts.push(v);});
+  const rc=out&&out.realCheck&&typeof out.realCheck==='object'?out.realCheck:null;
+  if(rc){const R={real:'Real',not_real:'Not real',not_established:'Not established'},C={yes:'Yes',no:'No',unclear:'Not clear'};
+    parts.push('Is it real? '+(R[rc.real]||R.not_established)+'. Could it happen? '+(C[rc.could]||C.unclear)+'.');
+    ['answer','danger','why'].forEach(function(k){const v=clean(typeof rc[k]==='string'?rc[k]:'');if(v)parts.push((k==='danger'?'\u26a0 ':k==='why'?'Why: ':'')+v);});}
+  ['caution','warning','explanation','note'].forEach(function(k){const v=clean(out&&typeof out[k]==='string'?out[k]:'');if(v&&parts.indexOf(v)<0)parts.push(k==='caution'?'\u26a0 '+v:v);});
   if(parts.length)return parts.join('\n');
   return out&&out.ok?'Check a Video result':clean(out&&out.error||'Check a Video result');
 }
