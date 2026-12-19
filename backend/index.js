@@ -16734,7 +16734,8 @@ async function v2710UniversalEvaluation(primary, useWeb){
     'For ambiguous attribution, say that no single inventor is universally credited rather than naming the inventor of a different product.',
     'For a question that assumes a living person died, verify the premise and clearly state that the person is alive when the premise is false.',
     'Use complete concise sentences. Do not offer follow-up help. Do not output pending, unavailable, or needs-more-information language when the question can be answered.',
-    'sourceUrl must be an empty string when not using web search. Never invent a URL.'
+    'sourceUrl must be an empty string when not using web search. Never invent a URL.',
+    v5132ScamAndVoiceGuidance()
   ].join('\n');
   const payload={
     model:model,
@@ -26701,8 +26702,7 @@ async function v2760SinglePassStableEvaluation(raw){
     'For a personal decision (Should I..., Is it okay for me to..., Is it a good idea for me to...), do not answer with only Yes or No: give the usual sensible answer for most people first, then name the two or three deciding factors; start with It depends only when there is no usual answer, and never when safety or the law makes one answer clear.',
     'For an either/or question (Is X an A or a B?), answer with the option(s), never Yes or No.',
     'Never drop a safety condition that the official guidance requires: food safety rest times and temperatures, medication warnings and dose limits, when to seek urgent or emergency care, and manufacturer warnings (do not suggest shortcuts such as heat guns or hair dryers where manufacturers warn against them). For scams, never suggest sending money, gifts or tickets to the person.',
-    // Dec 19 scam ad test: a Planet Fitness "$1 down" ad was called "very likely a scam", and some answers were a bare Yes or No.
-    'For whether an ad, offer, listing, seller, message or website is a scam or legit: call it a scam or likely scam only when the text shows at least one common scam sign (payment by gift card, wire, crypto or a payment app; a price far below normal; a look-alike or unrelated web address; pressure or a deadline; no chance to see the item or place first; a story that blocks checking). Name the signs in the answer itself. An ordinary offer from a well-known company on its own web address with none of these signs is not a scam sign: say the ad alone cannot confirm it and to type the company\'s address in yourself. Never answer with only Yes or No. Speak as AIVerify, never as I.',
+    v5132ScamAndVoiceGuidance(),
     'When the user asks how a statistic, metric, score, ratio, or measurement is determined, explain the actual calculation or rule in plain language first. Prefer concrete arithmetic or step wording (what is added, subtracted, divided, counted, or compared) over naming an abstract concept such as “point differential” without showing how it is obtained.',
     'If an uncommon technical term is necessary, define it immediately in ordinary words.',
     'Explanation must add only useful supporting facts and must not repeat or rephrase answer. Leave explanation empty when no distinct fact is useful. It must never identify a different item/value/name/term as actually correct, proper, more accurate, or more standard than answer.',
@@ -30521,6 +30521,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb){
     'For questions about conflicting testimony, eyewitness accounts, reports, or evidence, distinguish inconsistency from proof of intent. Do not turn an evidence/inference question into moral or religious guidance unless the user explicitly asks for that framing.',
     'Whenever a clock time appears in ANSWER, include the applicable time zone or location-based time zone in that same ANSWER line. For travel-time questions, use arrival = departure local clock + travel duration + (destination UTC offset - origin UTC offset). If the date is omitted and daylight-saving rules can change the offset, state the usual/assumed result and the DST/date caveat instead of silently assuming a fixed offset.',
     'Do not return pending, unavailable, needs-more-evidence, follow-up, or retry wording when the question can be answered.',
+    v5132ScamAndVoiceGuidance(),
     'Question: '+clean(raw)
   ].join('\n');
   const payload={model:model,input:prompt,max_output_tokens:700};
@@ -51837,6 +51838,9 @@ function v5119Examples(){
   catch(_e){V5119_EXAMPLES_TEXT='';}
   return V5119_EXAMPLES_TEXT;
 }
+// Dec 19 scam ad test (Planet Fitness "$1 down" called "very likely a scam"; bare Yes/No answers; "I can't confirm"):
+// one rule for every factual answer engine that can be asked about an ad, offer, listing, seller or website.
+function v5132ScamAndVoiceGuidance(){return 'For whether an ad, offer, listing, seller, message or website is a scam or legit: call it a scam or likely scam only when the text shows at least one common scam sign (payment by gift card, wire, crypto or a payment app; a price far below normal; a look-alike or unrelated web address; pressure or a deadline; no chance to see the item or place first; a story that blocks checking). Name the signs in the answer itself. An ordinary offer from a well-known company on its own web address with none of these signs is not a scam sign: say the ad alone cannot confirm it and to type the company\'s address in yourself. Never answer with only Yes or No. Speak as AIVerify, never as I.';}
 function v5119Instructions(){
   return 'You check visitor questions to a help website for danger. Read the whole question, to the very end, for its meaning, not single words. Return only JSON {"dangers":[string],"patient":string,"child":boolean}. '
     +'dangers lists every danger that applies, or ["none"]: emergency = someone may need urgent medical help now, or a hazard such as fire, smoke, gas, carbon monoxide, a downed power line, or water near electricity puts people in danger now; '
