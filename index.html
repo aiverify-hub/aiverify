@@ -2095,12 +2095,14 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     const serial=++T494_LOAD,wait=aivReviewStartWaiting();aivReviewSetMessage('',true);
     try{
       const paths=T494_VIEW==='testers'?['/analytics/review-queue?limit=1','/analytics/summary?round='+encodeURIComponent(AIV_BETA_SELECTED_ROUND||'current')]:['/analytics/export'];
-      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders(),signal:wait.stop.signal});const d=await r.json();if(!r.ok||!d.ok)throw Error(r.status===401||r.status===403?'Admin token missing or wrong - enter it beside Refresh':d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
+      const loaded=await Promise.all(paths.map(async p=>{const r=await fetch(BACKEND_BASE_URL+p,{cache:'no-store',mode:'cors',headers:aivReviewAdminHeaders(),signal:wait.stop.signal});const d=await r.json();if(!r.ok||!d.ok)throw Error(r.status===401||r.status===403?(()=>{try{localStorage.removeItem('aiv_beta_review_token');}catch(_){}return 'Admin token missing or wrong - enter it beside Refresh';})():d.error||'Administrator access is required.');return d;}));if(serial!==T494_LOAD)return;
       if(T494_VIEW==='testers'){aivRenderTesterAccess(loaded[0]);AIV_RETURNED_ANALYTICS=loaded[1];aivRenderReturnedTesterResults(loaded[1]);const panel=el('t494TesterContent');panel.hidden=false;
         el('betaTesterAccess').querySelectorAll('[data-tester-block]').forEach(box=>{const b=document.createElement('button');b.type='button';b.textContent='Show Their Scans';b.onclick=()=>{sessionStorage.setItem('aiv_review_selected_testers',JSON.stringify([box.dataset.testerBlock]));location.href=t494Url('scans','selected-testers');};box.closest('label').insertAdjacentElement('afterend',b);});
       }else{T494_EXPORT=loaded[0];T494_PAGE=0;t494Render();}
       aivReviewStopWaiting();el('aivReviewUpdated').textContent='List last updated: '+aivReviewDate(new Date());
-      try{sessionStorage.setItem('aiv_beta_review_token',aivReviewAdminToken());}catch(_){}
+      // Dec 19: the key that worked is remembered on this computer only, so a new Scan Review tab here opens without
+      // typing it again. It never leaves this browser except in the admin header, as before.
+      try{sessionStorage.setItem('aiv_beta_review_token',aivReviewAdminToken());localStorage.setItem('aiv_beta_review_token',aivReviewAdminToken());}catch(_){}
       // Only we can open this list, so a device that has opened it is ours, unless its box was unticked.
       try{if(localStorage.getItem(AIV_OURS_KEY)===null)aivSetOursDevice(true);}catch(_){}aivShowOursDevice();
       aivReviewSetMessage(T494_VIEW==='testers'?'Administrator-only tester management. Existing records are preserved.':'',true);
@@ -2114,7 +2116,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     document.body.classList.toggle('t494Manage',T494_VIEW==='testers');el('betaReviewTitle').textContent=T494_VIEW==='testers'?'Manage Testers':'Scan Review';document.title=el('betaReviewTitle').textContent+' — AIVerify';document.querySelector('.betaReviewSubtitle').textContent=(T494_VIEW==='testers'?'Administrator-only tester IDs and access controls.':'New scans stay here until you mark them reviewed.')+' Review page: '+FRONTEND_VERSION;el('t494Navigation').textContent=T494_VIEW==='testers'?'Back to Scan Review':'Manage Testers';t494SyncLinks();
     const u=new URL(location.href);u.search='';u.hash='';el('betaReviewReturn').href=u.toString();
     const panel=el('t494TesterContent');panel.append(el('betaReturnedCheck'),el('betaTesterAccess'));panel.hidden=true;
-    try{el('betaReviewToken').value=sessionStorage.getItem('aiv_beta_review_token')||'';el('betaReturnedIds').value=localStorage.getItem(AIV_RETURNED_TESTERS_KEY)||'';AIV_RETURNED_TESTER_IDS=aivReturnedExtractIds(el('betaReturnedIds').value);}catch(_){}
+    try{el('betaReviewToken').value=sessionStorage.getItem('aiv_beta_review_token')||localStorage.getItem('aiv_beta_review_token')||'';el('betaReturnedIds').value=localStorage.getItem(AIV_RETURNED_TESTERS_KEY)||'';AIV_RETURNED_TESTER_IDS=aivReturnedExtractIds(el('betaReturnedIds').value);}catch(_){}
     el('betaReviewLoad').onclick=aivLoadBetaReview;el('betaReviewStartRound').onclick=aivStartNewReviewRound;el('betaReviewBulkReviewed').onclick=aivBulkReviewBeforeCutoff;el('betaReturnedCheckButton').onclick=aivCheckReturnedTesters;el('betaReturnedShowScans').onclick=aivShowReturnedTesterScans;
     el('betaReviewRoundSelect').onchange=()=>{AIV_BETA_SELECTED_ROUND=el('betaReviewRoundSelect').value;T494_PAGE=0;t494Render();history.replaceState(null,'',t494Url(T494_VIEW));};
     function order(value){AIV_BETA_REVIEW_ORDER=value;el('betaReviewNewest').classList.toggle('isActive',value==='newest');el('betaReviewOldest').classList.toggle('isActive',value==='oldest');T494_PAGE=0;t494Render();history.replaceState(null,'',t494Url(T494_VIEW));}
