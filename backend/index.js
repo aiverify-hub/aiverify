@@ -53727,7 +53727,16 @@ const V5133_AD_PIC_READS=new Map(),V5133_AD_PIC_INFLIGHT=new Map();
 let V5133_AD_PIC_COUNTS=null;
 function v5133Day(){return new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'});}
 function v5133CountsFile(){return require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'ad-picture-counts.json');}
-// Returns null when the saved counts cannot be read (not a missing file): then no paid read is done.
+// A saved counts file is used only if it is exactly what v5133ReserveAdPicture writes: a real date and a plain object of
+// visitor (v:) or connection (ip:) keys with whole, non-negative numbers.
+function v5133CountsValid(saved){
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))return false;
+  if(typeof saved.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(saved.day)||isNaN(Date.parse(saved.day+'T00:00:00Z'))||new Date(saved.day+'T00:00:00Z').toISOString().slice(0,10)!==saved.day)return false;
+  const c=saved.counts;
+  if(!c||typeof c!=='object'||Array.isArray(c))return false;
+  return Object.keys(c).every(function(k){return /^(?:v:.+|ip:[0-9a-f]{32})$/.test(k)&&Number.isSafeInteger(c[k])&&c[k]>=0;});
+}
+// Returns null when the saved counts cannot be read or are damaged (not a missing file): then no paid read is done.
 function v5133Counts(){
   const day=v5133Day();
   if(V5133_AD_PIC_COUNTS&&V5133_AD_PIC_COUNTS.day===day)return V5133_AD_PIC_COUNTS;
@@ -53735,7 +53744,7 @@ function v5133Counts(){
   try{raw=require('fs').readFileSync(v5133CountsFile(),'utf8');}catch(e){if(!e||e.code!=='ENOENT')return null;}
   if(raw!==null){
     let saved;try{saved=JSON.parse(raw);}catch(_e){return null;}
-    if(!saved||typeof saved.day!=='string'||!saved.counts||typeof saved.counts!=='object')return null;
+    if(!v5133CountsValid(saved))return null; // damaged: paid reads pause; the file is left as it is
     if(saved.day===day){V5133_AD_PIC_COUNTS=saved;return saved;}
   }
   V5133_AD_PIC_COUNTS={day:day,counts:{}};
