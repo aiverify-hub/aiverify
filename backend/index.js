@@ -33959,6 +33959,8 @@ function v3044MoralPrompt(raw,repair,prior){
     'Do not use the words KJV or King James Version in Answer or Explanation. Write Scriptures, never the Scriptures, Scripture, or the Bible.',
     'references may contain up to 4 objects with only reference; use an empty array when no passage meaningfully applies. Use a single verse or a same-chapter range of no more than five verses. Select passages for clear, meaningful relevance to the INPUT and situation, not to prove the answer. Do not stretch or twist their meaning. Do not provide application descriptions.',
     'Do not quote verses yourself. AIVerify will retrieve the exact verse text from its local biblical corpus after you choose the references.',
+    // Dec 19 (Cary, Dec 15: verses appear in one place, never both): live answers still wrote "(Ephesians 4:29)" into the answer.
+    'Never put a verse reference such as (Ephesians 4:29), or the words of a verse, in answer or explanation; the chosen passages are shown below the answer in Supporting Scriptures.',
     'Do not use Needs more evidence, Unsupported, or a secular-source citation for an answerable moral question.',
     require('./modules/answer-publication.cjs').comfortRequest(raw)?'COMFORT: the visitor is hurting or discouraged. Answer only the question asked, in one kind, plain sentence, and stop there. Never attach a condition on when the Lord hears, answers or stays near (for example "those who ask in faith", "with a right heart", "if you obey"), and never hint that weak faith, doubt, sin or wrong motives caused what happened. Choose references that comfort, never ones that correct.':'',
     repair?'Repair requirement: '+clean(repair):'Perform a final actor/action/qualifier/polarity audit before returning JSON.',
@@ -33966,12 +33968,15 @@ function v3044MoralPrompt(raw,repair,prior){
     'Question: '+clean(raw)
   ].filter(Boolean).join('\n');
 }
+// Dec 19: a verse reference in brackets ("(Ephesians 4:29)", "(Proverbs 11:13; 20:19)") is taken out of the answer
+// text, because the same passages are shown below it in Supporting Scriptures.
+function v5132DropVerseRefs(t){const REF='\\((?:see\\s+|cf\\.\\s+)?(?:[1-3]\\s*)?[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?\\s+\\d{1,3}:\\d{1,3}[^()]{0,60}\\)';let x=String(t||'').replace(new RegExp('\\s*[:,;\u2014-]?\\s*[\u201c"][^\u201c\u201d"]{5,400}[\u201d"]\\s*'+REF,'g'),'').replace(new RegExp('\\s*'+REF,'g'),'').replace(/\s+([.,;:!?])/g,'$1').replace(/([.!?])\.+$/,'$1').trim();if(x&&!/[.!?\u201d"]$/.test(x))x+='.';return x;}
 function v3228ValidatedMoralProfile(raw,parsed,provider){
   if(!parsed||typeof parsed!=='object')return null;
   const refs=v3044VerifiedMoralReferences(parsed||{});
   if(!v3044MoralProfileValid(raw,parsed,refs))return null;
-  const answer=v2829NormQuestionPolarityAnswer(parsed.answer||'');
-  const explanation=v2829StripVersionWords(v2825ConciseExplanation(parsed.explanation||''));
+  const answer=v5132DropVerseRefs(v2829NormQuestionPolarityAnswer(parsed.answer||''));
+  const explanation=v5132DropVerseRefs(v2829StripVersionWords(v2825ConciseExplanation(parsed.explanation||'')));
   const p=v2825Profile('QUESTION',v2825ConciseAnswer(raw,answer),explanation,refs,'',clean(parsed.classification||'FAITH / BIBLICAL MORAL GUIDANCE'));
   const audit=v3044PolarityAuditObject(parsed);
   p.responseCompressionEligible=false;
@@ -52396,7 +52401,7 @@ function v5102ApplyAnswerCheck(c,raw){
     ||said&&[fixWhy].concat(v5116Safety().sentences(fixWhy)).some(function(x){const bound=v3700ExplicitBoundPolarity(raw,x);return bound&&bound!==said;}))return c;
   // The passages go back under Supporting Scriptures, so the page shows every word of the corrected answer.
   if(c.scripturePresentationV5013==='answer')c.scripturePresentationV5013='collapsed';
-  c.answer=fix.answer;c.why=fixWhy;c.explanation=fixWhy;c.summary='';c.evidence='';
+  c.answer=/faith|biblical|scripture|moral/i.test(String(c.route||''))?v5132DropVerseRefs(fix.answer):fix.answer;c.why=fixWhy;c.explanation=fixWhy;c.summary='';c.evidence='';
   if(v5129TwoPart(raw))v5129ClearDraft(c);else if(!/^\s*Supporting Scriptures/i.test(String(c.supportingInformation||'')))c.supportingInformation='';
   // These marks described the failed text that was just replaced; every other validation error still blocks.
   if(Array.isArray(c.validationErrors)&&c.validationErrors.length){
@@ -62422,6 +62427,17 @@ function v5116DropInventedQuotes(c,quotes){
   }).filter(Boolean).join('\n\n').trim();
   return c;
 }
+function v5132NoVersesInAnswer(answer){
+  let x=v5132DropVerseRefs(answer);
+  const REF=/\b(?:[1-3]\s*)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?/;
+  const m=x.match(REF);if(!m)return x;
+  // "Yes, Scriptures say gossip is wrong: Proverbs 11:13 says ..." keeps the plain answer before the verses.
+  const before=x.slice(0,m.index).replace(/(?:\s*(?:[:;,—-]|\band\b|\bas\b|\bin\b|\bsee\b|\bwhere\b))+\s*$/i,'').trim();
+  if(before.split(/\s+/).length>=4)return before.replace(/[.!?]*$/,'.');
+  // Otherwise the verse name becomes "Scriptures", and any other reference is taken out.
+  x=x.replace(new RegExp(REF.source+'\\s+(says|warns|teaches|tells\\s+us|commands|reminds\\s+us)\\b','g'),function(_m,v){return 'Scriptures '+v.replace(/s$/,'').replace(/^tell us$/,'tell us');}).replace(new RegExp('\\s*(?:\\bin\\s+|\\bsee\\s+)?'+REF.source,'g'),'').replace(/\s+([.,;:!?])/g,'$1').trim();
+  return x&&!/[.!?”"]$/.test(x)?x+'.':x;
+}
 function v5115PreparePublication(c,raw){
   // A fault found only in the explanation never withholds a sound answer (also when found by the last re-check).
   if(Array.isArray(c.validationErrors)&&c.validationErrors.length&&c.validationErrors.every(e=>e==='exact_duplication'||e==='explanation_incomplete')){
@@ -62465,6 +62481,9 @@ function v5115PreparePublication(c,raw){
   if(!String(c.answer||'').trim())throw new Error('publication_rules:NO_ANSWER_LEFT_AFTER_QUOTE_CHECK');
   // A context-mismatched quotation is blocked, never silently rewritten or interpreted.
   if(p.correctiveFirst(raw,c.policyScripturesT310))throw new Error('publication_comfort_context_mismatch');
+  // Dec 19 (Cary, Dec 15): when Supporting Scriptures are shown below, the answer itself names no verses. Done here,
+  // at the last step, so new answers and answers saved before this rule are treated the same.
+  if(!lead&&Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length&&!v5116OnlyVerses(String(c.answer||''),quotes)&&!v5039RequestedLocalPassages(raw))c.answer=v5132NoVersesInAnswer(c.answer);
   p.prepare(c,raw,quotes);
   if(lead)c.answer=safety+p.wording(lead)+'\n\n'+c.answer; // after the wording pass, which would join it to the first verse
   if(safetyLine&&!String(c.answer||'').includes(/Domestic Violence Hotline/.test(safetyLine)?'Domestic Violence Hotline':/\b988\b/.test(safetyLine)?'988':'911'))c.answer=safetyLine+'\n\n'+c.answer;
