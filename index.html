@@ -1071,7 +1071,7 @@ const api={categories,groups,who,whoLabel,match,scope,counted,reset,undo,project
 
 Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">frontend v2348</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
-      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Saw a suspicious ad? Upload a screenshot. AIVerify reads its words and checks them for scam signs. The picture is not saved.</div></div>
+      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Saw a suspicious ad? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
   </div>
 </div>
@@ -7147,27 +7147,36 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     bind("aiMediaButton",aivRunAiMediaCheck);
     bind("overallTesterFeedbackSave",aivSaveOverallTesterFeedback);
     // AD_PICTURE_V5133: a picture of an ad is read on the server; its words go into the box and the normal check runs.
+    // A reply that comes back after the visitor typed, cleared, started another check or changed access is ignored.
     const adPictureBtn=aivAiNode('adPictureBtn'),adPictureFile=aivAiNode('adPictureFile');
     if(adPictureBtn&&adPictureFile){
+      let adPictureTurn=0;
+      const adPictureIntro=(aivAiNode('adPictureStatus')||{}).textContent||'';
+      const adPictureSay=function(t){const n=aivAiNode('adPictureStatus');if(n)n.textContent=t;};
+      ['analyzeBtn','clearBtn'].forEach(function(id){const n=document.getElementById(id);if(n)n.addEventListener('click',function(){adPictureTurn++;});});
       adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
       adPictureFile.addEventListener('change',async function(){
-        const file=adPictureFile.files&&adPictureFile.files[0],status=aivAiNode('adPictureStatus');
-        const say=function(t){if(status)status.textContent=t;};
+        const file=adPictureFile.files&&adPictureFile.files[0];
         if(!file)return;
-        if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){say('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
-        if(file.size>AI_MEDIA_MAX_BYTES){say('The picture is too large. Please use one under 8 MB.');return;}
+        if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
+        if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
         if(!activeTesterSession)await aivStartGuest();
-        adPictureBtn.disabled=true;say('Reading the words in the picture\u2026');
+        const turn=++adPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'',tokenBefore=aivSessionHeaders()['x-aiv-session']||'';
+        const stillCurrent=function(){return turn===adPictureTurn&&box&&box.value===boxBefore&&(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore;};
+        adPictureBtn.disabled=true;adPictureSay('Reading the words in the picture\u2026');
         try{
           const base64=await aivReadFileBase64(file);
           const headers=aivSessionHeaders();headers['content-type']='application/json';
           const res=await fetch(BACKEND_BASE_URL+'/scan-ad-picture',{method:'POST',cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({mimeType:file.type,base64:base64,ours:aivOursDevice()})});
           const data=await res.json().catch(function(){return {};});
-          if(!res.ok||!data.ok){say(data.error||'The picture could not be read just now. Please try again.');return;}
-          const box=document.getElementById('input');box.value=data.question;box.dispatchEvent(new Event('input',{bubbles:true}));
-          say('The words from the picture are in the box above. Checking them now.');
+          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
+          if(!res.ok||!data.ok){adPictureSay(data.error||'The picture could not be read just now. Please try again.');return;}
+          box.value=data.question;box.dispatchEvent(new Event('input',{bubbles:true}));
+          adPictureSay(data.cut?'The ad has more words than could be copied; the words read are in the box above and are being checked.':'The words from the picture are in the box above and are being checked.');
           const go=document.getElementById('analyzeBtn');if(go)go.click();
-        }catch(_e){say('The picture could not be read just now. Please try again.');}
+          const shown=(aivAiNode('adPictureStatus')||{}).textContent;
+          setTimeout(function(){const n=aivAiNode('adPictureStatus');if(n&&n.textContent===shown)n.textContent=adPictureIntro;},15000);
+        }catch(_e){if(stillCurrent())adPictureSay('The picture could not be read just now. Please try again.');else adPictureSay(adPictureIntro);}
         finally{adPictureBtn.disabled=false;}
       });
     }
