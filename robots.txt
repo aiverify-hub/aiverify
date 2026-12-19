@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /answers/
+Disallow: /?beta-review
+Sitemap: https://aiverify-tool.onrender.com/sitemap.xml
