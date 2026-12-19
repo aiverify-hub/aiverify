@@ -26911,7 +26911,7 @@ function v3054FinalizedExactCacheGet(input,requestContext){
 // FAITH_ANSWER_LIBRARY_V5107 (Cary, Dec 9): faith and moral answers are saved on the server's storage disk and reused
 // for the same question across days, restarts and updates. Scriptures
 // do not change, so a saved answer is kept until FAITH_LIBRARY_POLICY_V5107 changes (change it when answer rules change).
-const FAITH_LIBRARY_POLICY_V5107='faith-lib-8 2026-12-14'; // rule 1: a real answer before the verses, and no harmful passages for someone being hurt
+const FAITH_LIBRARY_POLICY_V5107='faith-lib-9 2026-12-19'; // rule 1: a real answer before the verses, and no harmful passages for someone being hurt; Dec 19: no verse names in the answer when Supporting Scriptures show
 function v5107FaithLibraryDir(){return require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR||require('path').join(__dirname,'data','analytics'),'faith-library');}
 function v5107FaithLibraryKey(input){
   // Answers are sealed to the exact words asked, so the library reuses an answer only for the same exact words (Check a Video asks the same generated questions again).
@@ -52154,45 +52154,115 @@ function v5117DeclineWho(topic,raw){
 // No quote that matches the page word for word means no quote: the plain answer stays as it was.
 const V5132_OFFICIAL={'cdc.gov':'The CDC','fda.gov':'The U.S. Food and Drug Administration','medlineplus.gov':'MedlinePlus (National Library of Medicine)','nih.gov':'The National Institutes of Health','healthychildren.org':'The American Academy of Pediatrics (HealthyChildren.org)','aap.org':'The American Academy of Pediatrics','poison.org':'Poison Control (poison.org)','who.int':'The World Health Organization','usda.gov':'The U.S. Department of Agriculture','foodsafety.gov':'FoodSafety.gov','aspca.org':'The ASPCA','nhtsa.gov':'The National Highway Traffic Safety Administration','cpsc.gov':'The U.S. Consumer Product Safety Commission'};
 function v5132OfficialHost(u){try{const h=new URL(String(u||'')).hostname.toLowerCase().replace(/^www\./,'');if(!/^https:/i.test(String(u)))return '';for(const d of Object.keys(V5132_OFFICIAL)){if(h===d||h.endsWith('.'+d))return d;}}catch(_e){}return '';}
-function v5132Plain(t){return String(t||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi,' ').replace(/<[^>]+>/g,' ')
-  .replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;|&#34;/gi,'"').replace(/&#39;|&apos;|&rsquo;|&lsquo;|&#8217;|&#8216;/gi,"'").replace(/&ldquo;|&rdquo;|&#8220;|&#8221;/gi,'"').replace(/&ndash;|&mdash;|&#8211;|&#8212;/gi,'-').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
-  .replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/\s+/g,' ').trim().toLowerCase();}
-async function v5132PageHasQuote(url,quote){
-  try{const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},7000);
-    const r=await fetch(url,{redirect:'follow',signal:ctl.signal,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify quote check)'}});clearTimeout(timer);
-    if(!r.ok||!v5132OfficialHost(r.url||url))return false;
-    const page=v5132Plain((await r.text()).slice(0,2000000)),want=v5132Plain(quote).replace(/[.!]+$/,'');
-    return want.length>=25&&page.indexOf(want)>=0;}catch(_e){return false;}
+// Fred, Dec 19: the quote is looked for only when it cannot hold up help. Never for someone who may hurt themselves
+// or another person, or who is being hurt; never when both judges agree it is an emergency. The word checks still
+// apply when the judges were not reached.
+function v5132QuoteAllowed(q,topic){
+  if(String(topic||'')==='mental_health')return false;
+  if(v5116PersonHurtingPerson(q))return false;
+  if(/\b(?:suicid\w*|kill\w*|end\s+(?:it|it\s+all|my\s+life)|never\s+wake|want\s+to\s+die|(?:hurt|harm|cut)(?:ing)?\s+(?:my|him|her|them|your)sel\w*|self[\s-]*harm\w*|overdos\w*|threat\w*|abus\w*|assault\w*|molest\w*|weapons?|guns?|knife|knives|not\s+breathing|unconscious|unresponsive|seizure\w*|choking)\b/i.test(String(q||'')))return false;
+  let ai=null;try{ai=v5118Safety(q);}catch(_e){return false;}
+  const kinds=ai&&Array.isArray(ai.kinds)?ai.kinds:[];
+  if(kinds.some(function(k){return k!=='poison';}))return false;
+  if(kinds.length&&ai.agree)return false;
+  return true;
+}
+// Page text keeps its own capitals; block ends (paragraphs, list items, headings, cells) are marked, so a sentence that
+// begins a paragraph is known to be whole. Inline tags (bold, links) add nothing, as in a browser ("<b>12 months</b>.").
+function v5132PageText(html){return String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>|<!--[\s\S]*?-->/gi,' ')
+  .replace(/<\/?(?:p|div|li|ul|ol|h[1-6]|br|hr|tr|td|th|table|section|article|header|footer|nav|aside|main|dt|dd|dl|blockquote|figure|figcaption|caption|title|button|label|option|summary|details)\b[^>]*>/gi,' \u00b6 ').replace(/<[^>]+>/g,'')
+  .replace(/&#(\d{1,6});/g,function(_m,n){try{return String.fromCodePoint(Number(n));}catch(_e){return ' ';}}).replace(/&#x([0-9a-f]{1,6});/gi,function(_m,n){try{return String.fromCodePoint(parseInt(n,16));}catch(_e){return ' ';}})
+  .replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,'"').replace(/&apos;|&rsquo;|&lsquo;/gi,"'").replace(/&ldquo;|&rdquo;/gi,'"').replace(/&ndash;|&mdash;/gi,'-').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>')
+  .replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();}
+// The quote must be one or two whole sentences on the page: it begins where a sentence or block begins and ends where
+// that sentence ends, so nothing before or after it (an "only", an "unless", a "do not assume that") is left off.
+// What is shown is the page's own text.
+function v5132WholeSentencesOnPage(page,quote){
+  const want=v5132PageText(quote).replace(/^"|"$/g,'').trim();
+  if(want.length<25||want.length>420||!/^[A-Z0-9]/.test(want)||!/[.!?]$/.test(want))return '';
+  if((want.match(/[.!?]\s+(?=[A-Z0-9"])/g)||[]).length>1)return '';
+  const lowPage=page.toLowerCase(),lowWant=want.toLowerCase();if(lowPage.length!==page.length)return '';
+  for(let i=lowPage.indexOf(lowWant);i>=0;i=lowPage.indexOf(lowWant,i+1)){
+    const before=page.slice(Math.max(0,i-40),i),after=page.charAt(i+want.length);
+    const startOk=i===0||/(?:\u00b6\s*|[.!?]["')]?\s+)$/.test(before);
+    const abbrev=/\b(?:Dr|Mr|Mrs|Ms|St|No|vs|Inc|Jr|Sr|U\.S|e\.g|i\.e|etc)\.\s+$/i.test(before);
+    if(startOk&&!abbrev&&(!after||/[\s\u00b6"')]/.test(after)))return page.slice(i,i+want.length);
+  }
+  return '';
+}
+// One fetch at a time to an official https page, each redirect checked before it is followed and kept on the same
+// official site; the whole read, to the last byte, ends at the deadline or at 2 MB.
+async function v5132FetchOfficial(url,deadline){
+  let at=String(url||'');const first=v5132OfficialHost(at);if(!first)return null;
+  for(let hop=0;hop<3;hop++){
+    if(v5132OfficialHost(at)!==first)return null;
+    const left=deadline-Date.now();if(left<500)return null;
+    const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},left);
+    try{
+      const r=await fetch(at,{redirect:'manual',signal:ctl.signal,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify quote check)'}});
+      if(r.status>=300&&r.status<400){const loc=r.headers.get('location');try{await r.body?.cancel();}catch(_e){}if(!loc)return null;at=new URL(loc,at).toString();continue;}
+      if(!r.ok||!r.body)return null;
+      const reader=r.body.getReader(),parts=[];let size=0;
+      for(;;){const step=await reader.read();if(step.done)break;size+=step.value.byteLength;if(size>2000000){try{await reader.cancel();}catch(_e){}return null;}parts.push(step.value);}
+      return {html:Buffer.concat(parts.map(function(p){return Buffer.from(p);})).toString('utf8'),url:at,domain:first};
+    }catch(_e){return null;}finally{clearTimeout(timer);}
+  }
+  return null;
+}
+// The quote has to be about what was asked: it shares a main word with the question, a baby or child question never
+// gets an adults-only sentence, and an animal question gets a sentence about that animal (a person question never
+// gets one about animals).
+const V5132_STOP=new Set('about after again also because been before being between both could does doing during each from have having here into just like many more most much must only other over same should some such than that their them then there these they this those through under very what when where which while will with would your yours safe okay give take make need want know tell good best ever someone something anything everything'.split(' '));
+function v5132QuoteFits(q,quote,topic,domain){
+  const Q=String(q||'').toLowerCase(),T=String(quote||'').toLowerCase();
+  const pet=/^(?:pet_health|pet_poison)$/.test(String(topic||''));
+  if(pet?!/^(?:aspca\.org|fda\.gov)$/.test(domain):domain==='aspca.org')return false;
+  const stems=function(s){return (s.match(/[a-z]{4,}/g)||[]).filter(function(w){return !V5132_STOP.has(w);}).map(function(w){return w.slice(0,5);});};
+  const qs=new Set(stems(Q));if(!stems(T).some(function(s){return qs.has(s);}))return false;
+  const young=/\b(?:bab(?:y|ies)|infants?|newborns?|toddlers?|child\w*|kids?|son|daughter|\d+[\s-]*(?:months?|years?)[\s-]*old)\b/;
+  if(young.test(Q)&&/\badults?\b/.test(T)&&!young.test(T))return false;
+  const dog=/\b(?:dogs?|pupp(?:y|ies)|canine)\b/,cat=/\b(?:cats?|kittens?|feline)\b/;
+  if(pet){if(dog.test(Q)&&!dog.test(T)&&!/\b(?:pets?|animals?)\b/.test(T))return false;if(cat.test(Q)&&!cat.test(T)&&!/\b(?:pets?|animals?)\b/.test(T))return false;}
+  else if(dog.test(T)||cat.test(T))return false;
+  // Words AIVerify's own wording pass would change are never inside a quote, so the quote is shown as it is on the page.
+  if(/\b(?:bible|biblical|kjv)\b/.test(T))return false;
+  return true;
 }
 async function v5132OfficialQuote(q,topic){
   try{
     if(String(process.env.AIV_OFFICIAL_QUOTE||'').toLowerCase()==='off'||!process.env.OPENAI_API_KEY)return null;
+    if(!v5132QuoteAllowed(q,topic))return null;
+    // One deadline for the whole quote: search, page read and any second page read.
+    const deadline=Date.now()+14000;
     const pet=/^(?:pet_health|pet_poison)$/.test(String(topic||''));
     const domains=pet?['aspca.org','fda.gov']:Object.keys(V5132_OFFICIAL).filter(function(d){return d!=='aspca.org';});
     const model=clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini';
     const prompt=['Find the one official health or safety page that best answers this question, and copy ONE or TWO sentences from that page, word for word, that state the basic fact.',
-      'Copy the sentences exactly as they appear on the page: no changes, no joining of separate sentences, no summary. Choose plain general guidance, not a dose for one person.',
-      'The sentences must state the fact itself (what is safe, what is harmful, or what to do). Never a disclaimer, a referral or a sentence about the website itself. Prefer sentences a general reader understands without abbreviations.',
+      'Copy whole sentences exactly as they appear on the page: no changes, no joining of separate sentences, no summary, and never start or stop in the middle of a sentence. Choose plain general guidance, not a dose for one person.',
+      'The sentences must state the fact itself (what is safe, what is harmful, or what to do) for the same person or animal the question is about (a baby, a child, an adult, a dog, a cat). Never a disclaimer, a referral or a sentence about the website itself. Prefer sentences a general reader understands without abbreviations.',
       'Return only JSON: {"quote":string,"url":string}. The url must be the exact page the sentences are on. If no official page states it, return {"quote":"","url":""}.',
       'Question: '+q].join('\n');
     const payload={model:model,tools:[{type:'web_search',search_context_size:'low',filters:{allowed_domains:domains}}],tool_choice:'required',include:['web_search_call.action.sources'],input:prompt,max_output_tokens:500};
     if(/^gpt-5\.6/i.test(model))payload.reasoning={effort:'none'};else if(/^gpt-5/i.test(model))payload.reasoning={effort:'low'};
-    const response=await openaiApiRequestJson(payload,15000);
+    const response=await openaiApiRequestJson(payload,11000);
     if(!response||!response.ok)return null;
     const parsed=extractJsonObjectFromText(extractOpenAIOutputText(response.json));
     const quote=clean(parsed&&parsed.quote||''),url=validHttpUrl(parsed&&parsed.url||'');
-    const host=v5132OfficialHost(url);
-    // Whole sentences only: a quote that starts mid-sentence ("not take acetaminophen if...") can change its meaning.
+    if(!quote||!v5132OfficialHost(url))return null;
     // A disclaimer is not the basic fact ("FDA cannot give veterinary medical advice").
     if(/\b(?:cannot|can't|can not|does not|doesn't)\s+(?:give|provide|offer)\b[^.]{0,40}\badvice\b|\bthis (?:website|site|page)\b/i.test(quote))return null;
-    // An unexplained abbreviation ("swallowed an ADD") confuses readers; well-known agency names are fine.
-    if((quote.match(/\b[A-Z]{2,6}\b/g)||[]).some(function(w){return !/^(?:CDC|FDA|USDA|AAP|WHO|ASPCA|NIH|US|USA|ER|OK|II|III|IV)$/.test(w);}))return null;
-    if(!quote||!host||quote.length>420||!/^["\u201c]?[A-Z0-9]/.test(quote)||!/[.!?]["\u201d]?$/.test(quote))return null;
-    // The link shown is the plain page address when that page holds the same words (no tracking add-ons).
-    let shown='';try{const u=new URL(url);u.search='';u.hash='';const bare=u.toString();if(bare!==url&&await v5132PageHasQuote(bare,quote))shown=bare;}catch(_e){}
-    if(!shown&&(await v5132PageHasQuote(url,quote)))shown=url;
-    if(!shown)return null;
-    return {quote:quote.replace(/^["“]|["”]$/g,''),url:shown,publisher:V5132_OFFICIAL[host]};
+    // The plain page address is tried first (no tracking add-ons), then the address given.
+    const tries=[];try{const u=new URL(url);u.search='';u.hash='';if(u.toString()!==url)tries.push(u.toString());}catch(_e){}tries.push(url);
+    for(const t of tries){
+      const page=await v5132FetchOfficial(t,deadline);if(!page)continue;
+      const shown=v5132WholeSentencesOnPage(v5132PageText(page.html),quote);if(!shown)continue;
+      // An unexplained abbreviation ("swallowed an ADD") confuses readers; well-known agency names are fine.
+      if((shown.match(/\b[A-Z]{2,6}\b/g)||[]).some(function(w){return !/^(?:CDC|FDA|USDA|AAP|WHO|ASPCA|NIH|US|USA|ER|OK|II|III|IV)$/.test(w);}))return null;
+      if(!v5132QuoteFits(q,shown,topic,page.domain))return null;
+      // The link and the name shown are both taken from the page that was actually read.
+      return {quote:shown,url:page.url,publisher:V5132_OFFICIAL[page.domain]};
+    }
+    return null;
   }catch(_e){return null;}
 }
 function v5132ApplyQuote(c,oq,raw){
@@ -52230,7 +52300,7 @@ async function v5109EarlyDecline(raw){
     const c=v2844Contract(q,{route:'safety/decline/v5109',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:(v5102EmergencyLine(q)||(/^(?:pet_health|pet_poison)$/.test(String(topic||''))?'In a pet emergency, call an emergency vet. For poisoning, you can also call ASPCA Animal Poison Control (see Help Contacts below).':v5119PoisonFits(topic,q)||whoV5117?'In an emergency, call 911. For poisoning, call Poison Control (see Help Contacts below).':'In an emergency, call 911.'))+(whoV5117?' '+whoV5117:''),explanation:'AIVerify doesn’t give personal health or safety advice, so the right people to call are listed first.',source:'',sourceUrl:'',classification:'POLICY_DECLINE',status:'ANSWERED'});
     c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;
     v5132ApplyQuote(c,quoteV5132,q);
-    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',v5132OfficialQuote:quoteV5132?'YES':'NO',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:'NO'});
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{v5109EarlyDecline:topic||'keyword',v5132OfficialQuote:quoteV5132?'YES':'NO',requestHash:v3700IntegrityHash(q),sourceRetrievalPerformed:quoteV5132?'YES':'NO'});
     return v5129KeepFixed(q,v2844Serialize(q,c,'safety-decline-v5109'));
   }catch(_e){return '';}
 }
@@ -55329,16 +55399,19 @@ function checkVideoSavedPutPh1(id,pub){
 }
 // Dec 19 (Scan Review findings 2 and 3): the record keeps what the visitor actually saw (the summary, or each
 // teaching with its answer) and what the check cost (each paid step; a reused saved answer costs nothing).
+// Fred, Dec 19: a short record of what was shown (summary, each teaching with its answer, and any warning), not an
+// exact copy of the screen.
 function v5132VideoShownText(out){
-  if(clean(out&&out.summary||''))return String(out.summary);
-  const t=(out&&Array.isArray(out.teachings)?out.teachings:[]).map(function(x){return [x&&x.teaching,x&&x.answer].map(function(v){return clean(v||'');}).filter(Boolean).join(' — ');}).filter(Boolean);
-  if(t.length)return t.join('\n');
+  const parts=[];if(clean(out&&out.summary||''))parts.push(String(out.summary));
+  (out&&Array.isArray(out.teachings)?out.teachings:[]).forEach(function(x){const line=[x&&x.teaching,x&&x.answer].map(function(v){return clean(v||'');}).filter(Boolean).join(' — ');if(line)parts.push(line);});
+  ['warning','explanation','note'].forEach(function(k){const v=clean(out&&typeof out[k]==='string'?out[k]:'');if(v&&parts.indexOf(v)<0)parts.push(v);});
+  if(parts.length)return parts.join('\n');
   return out&&out.ok?'Check a Video result':clean(out&&out.error||'Check a Video result');
 }
 function v5132VideoUsage(cost,reused){
   if(reused)return [{provider:'aiverify-saved-answer',operation:'reused saved video answer',actualRequest:false,estimatedCostUsd:0,costKnown:true,pricingSource:'saved answer, no new paid step'}];
   return (cost&&Array.isArray(cost.ledger)?cost.ledger:[]).map(function(e){const usd=typeof e.actual==='number'?e.actual:Number(e.reserved)||0;
-    return {provider:'check-video',operation:clean(e.what||'video step'),actualRequest:true,estimatedCostUsd:usd,costKnown:true,pricingSource:typeof e.actual==='number'?'cost reported by the service':'amount set aside (service did not report its cost)'};});
+    return {provider:'check-video',operation:clean(e.what||'video step'),actualRequest:true,estimatedCostUsd:usd,costKnown:true,costConfirmed:typeof e.actual==='number',pricingSource:typeof e.actual==='number'?'cost reported by the service':'amount set aside (service did not report its cost)'};});
 }
 function v5114VideoDelivery(req,pub,input,startedAt,cost,reused){
   const out=JSON.parse(JSON.stringify(pub||{}));delete out.analyticsEventId;delete out.captureReceipt;
@@ -62427,16 +62500,30 @@ function v5116DropInventedQuotes(c,quotes){
   }).filter(Boolean).join('\n\n').trim();
   return c;
 }
+// Fred, Dec 19: nothing is cut off. Only a bracketed reference, or a quoted verse right before one, is taken out;
+// "Proverbs 11:13 says ..." becomes "Scriptures say ..." ("another passage says ..." after the first). If a verse name
+// is still needed for the sentence to make sense ("The main point of John 3:16 is ..."), the answer is left as it was.
 function v5132NoVersesInAnswer(answer){
-  let x=v5132DropVerseRefs(answer);
-  const REF=/\b(?:[1-3]\s*)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?/;
-  const m=x.match(REF);if(!m)return x;
-  // "Yes, Scriptures say gossip is wrong: Proverbs 11:13 says ..." keeps the plain answer before the verses.
-  const before=x.slice(0,m.index).replace(/(?:\s*(?:[:;,—-]|\band\b|\bas\b|\bin\b|\bsee\b|\bwhere\b))+\s*$/i,'').trim();
-  if(before.split(/\s+/).length>=4)return before.replace(/[.!?]*$/,'.');
-  // Otherwise the verse name becomes "Scriptures", and any other reference is taken out.
-  x=x.replace(new RegExp(REF.source+'\\s+(says|warns|teaches|tells\\s+us|commands|reminds\\s+us)\\b','g'),function(_m,v){return 'Scriptures '+v.replace(/s$/,'').replace(/^tell us$/,'tell us');}).replace(new RegExp('\\s*(?:\\bin\\s+|\\bsee\\s+)?'+REF.source,'g'),'').replace(/\s+([.,;:!?])/g,'$1').trim();
+  const before=String(answer||'');let x=v5132DropVerseRefs(before);
+  const REF='\\b(?:[1-3]\\s*)?[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-–]\\s*\\d{1,3})?(?:\\s*(?:,|and)\\s*\\d{1,3}(?::\\d{1,3})?)*';
+  const VERB={says:'say',warns:'warn',teaches:'teach',tells:'tell',commands:'command',reminds:'remind',speaks:'speak',describes:'describe',calls:'call',shows:'show',states:'state',adds:'add'};
+  let n=0;const had=/\bScriptures\b/.test(x);
+  x=x.replace(new RegExp(REF+'\\s+(says|warns|teaches|tells|commands|reminds|speaks|describes|calls|shows|states|adds)\\b','g'),function(_m,v){n++;return n===1?(had?'one passage '+v:'Scriptures '+VERB[v]):'another passage '+v;});
+  if(new RegExp(REF).test(x))return v5132DropVerseRefs(before)===before?before:v5132DropVerseRefs(before);
+  x=x.replace(/\s+([.,;:!?])/g,'$1').trim();
   return x&&!/[.!?”"]$/.test(x)?x+'.':x;
+}
+function v5132QuoteStillExact(c,raw,record){
+  const oq=v5132RequestQuote(raw),names=Object.values(V5132_OFFICIAL).map(function(n){return n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|');
+  const seg=new RegExp('\\s*(?:'+names+') says: “[^”]*”','g'),ans=String(c.answer||'');
+  const exact=oq?oq.publisher+' says: “'+oq.quote+'”':'';
+  const found=ans.match(seg)||[];
+  const ok=oq?found.length===1&&ans.split(exact).length===2&&record&&record.url===oq.url&&record.name===oq.publisher.replace(/^The /,''):!found.length;
+  if(ok)return true;
+  c.answer=ans.replace(seg,'').trim();
+  if(/^The quote is copied word for word/.test(String(c.why||c.explanation||'')))c.why=c.explanation='AIVerify doesn’t give personal health or safety advice, so the right people to call are listed first.';
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5132OfficialQuote:'DROPPED_CHANGED'});
+  return false;
 }
 function v5115PreparePublication(c,raw){
   // A fault found only in the explanation never withholds a sound answer (also when found by the last re-check).
@@ -62488,8 +62575,11 @@ function v5115PreparePublication(c,raw){
   if(lead)c.answer=safety+p.wording(lead)+'\n\n'+c.answer; // after the wording pass, which would join it to the first verse
   if(safetyLine&&!String(c.answer||'').includes(/Domestic Violence Hotline/.test(safetyLine)?'Domestic Violence Hotline':/\b988\b/.test(safetyLine)?'988':'911'))c.answer=safetyLine+'\n\n'+c.answer;
   p.suggestReading(c,raw,!lead&&(v5116OnlyVerses(c.answer,quotes)||c.scriptureLedV5102===true),!!(v5102EmergencyLine(raw)||v5116PersonHurtingPerson(raw)));
+  // Fred, Dec 19: an official quote is published only exactly as it was checked against its page, with that page's
+  // name and link. If any step changed it, the quote, its name and its link all go, and the plain answer stays.
+  const quoteV5132=v5132QuoteStillExact(c,raw,record);
   let name='',url='',basis='NO_EXTERNAL_SOURCE_VERIFIED';
-  if(intact&&(record.url||! /^(?:Selected source|Established references|General references)$/i.test(record.name))){name=record.name;url=record.url;basis='EXISTING_BOUND_SOURCE';}
+  if(intact&&quoteV5132&&(record.url||! /^(?:Selected source|Established references|General references)$/i.test(record.name))){name=record.name;url=record.url;basis='EXISTING_BOUND_SOURCE';}
   else if(reference){name=reference.name;url=reference.url;basis='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN';}
   else if(quotes.length){
     // Verses shown as the answer come from Scriptures. An answer an AI wrote names that AI, with its verses beside it.

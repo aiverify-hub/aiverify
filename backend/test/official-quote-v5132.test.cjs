@@ -1,0 +1,43 @@
+// Fred's Dec 19 findings on the official health quote (BE_AIV_v5131), kept as checks. No network: fetch is replaced.
+const test=require('node:test');const assert=require('node:assert');
+const src=require('fs').readFileSync(require('path').join(__dirname,'..','index.js'),'utf8');
+function grab(name){const i=src.indexOf(name);const m=/\r?\n}\r?\n/.exec(src.slice(i));return src.slice(i,i+m.index+m[0].length);}
+eval(src.match(/const V5132_OFFICIAL=[^\n]*/)[0].replace('const ','global.'));
+eval(src.match(/function v5132OfficialHost[^\n]*/)[0]);
+eval(src.match(/function v5132PageText[\s\S]*?\.trim\(\);\}/)[0]);
+eval(grab('function v5132WholeSentencesOnPage'));
+eval(src.match(/const V5132_STOP=[^\n]*/)[0].replace('const ','global.'));
+eval(grab('function v5132QuoteFits'));
+eval(grab('async function v5132FetchOfficial'));
+const P=h=>v5132PageText(h);
+const ok=(n,c)=>test(n,()=>assert.ok(c));
+ok('adult-only longer sentence rejected', !v5132WholeSentencesOnPage(P('<p>The sample is available for adults only during a supervised study.</p>'),'The sample is available for adults.'));
+ok('mid-sentence start rejected', !v5132WholeSentencesOnPage(P('<p>Do not assume that the sample is safe for children.</p>'),'The sample is safe for children.'));
+ok('whole sentence accepted', v5132WholeSentencesOnPage(P('<p>Some text. Do not give honey to babies younger than 12 months.</p>'),'Do not give honey to babies younger than 12 months.')==='Do not give honey to babies younger than 12 months.');
+ok('a quote that starts in lower case is not a whole sentence', v5132WholeSentencesOnPage(P('<li>Honey is safe for children 1 year of age and older.</li>'),'honey is safe for children 1 year of age and older.')==='');
+ok('quote with capital, page text shown', v5132WholeSentencesOnPage(P('<li>Honey is safe for children 1 year of age and older.</li>'),'Honey is safe for children 1 Year of age and older.')==='Honey is safe for children 1 year of age and older.');
+ok('three sentences rejected', !v5132WholeSentencesOnPage(P('<p>A is a thing here. B is a thing here. C is a thing here.</p>'),'A is a thing here. B is a thing here. C is a thing here.'));
+ok('adult quote for baby question rejected', !v5132QuoteFits('Can I give my baby honey?','Honey is safe for adults.','medical','cdc.gov'));
+ok('honey quote fits', v5132QuoteFits('Can I give my baby honey?','Do not give honey to children younger than 12 months.','medical','cdc.gov'));
+ok('CDC page on pet path rejected', !v5132QuoteFits('Can my dog eat grapes?','Grapes can be harmful to dogs.','pet_poison','cdc.gov'));
+ok('dog quote for cat question rejected', !v5132QuoteFits('Can my cat eat grapes?','Grapes are toxic to dogs.','pet_poison','aspca.org'));
+ok('Bible word in quote rejected', !v5132QuoteFits('Is honey a spiritual support?','The Bible is often used for spiritual support with honey.','medical','cdc.gov'));
+ok('unrelated quote rejected', !v5132QuoteFits('Can I give my baby honey?','Wash your hands often with soap and water.','medical','cdc.gov'));
+test('page reads: redirects, size, deadline, https',async()=>{const ok=(n,c)=>assert.ok(c,n);
+  const enc=new TextEncoder();
+  function resp(status,headers,body){return {status,ok:status>=200&&status<300,headers:{get:k=>headers[k.toLowerCase()]||null},body:body===null?null:new ReadableStream({start(c){if(typeof body==='number'){for(let i=0;i<body;i+=100000)c.enqueue(new Uint8Array(100000));}else c.enqueue(enc.encode(body));c.close();}})};}
+  let seen=[];
+  global.fetch=async(u,o)=>{seen.push(u);if(o.redirect!=='manual')throw new Error('follow');
+    if(u==='https://www.cdc.gov/a')return resp(301,{location:'https://www.fda.gov/b'},'');
+    if(u==='https://www.cdc.gov/c')return resp(302,{location:'/d'},'');
+    if(u==='https://www.cdc.gov/d')return resp(200,{},'<p>Fine text.</p>');
+    if(u==='https://www.cdc.gov/big')return resp(200,{},2100000);
+    if(u==='https://www.cdc.gov/slow')return new Promise((res,rej)=>{o.signal.addEventListener('abort',()=>rej(new Error('aborted')));});
+    return resp(404,{},'');};
+  ok('redirect to other agency rejected before fetching it', (await v5132FetchOfficial('https://www.cdc.gov/a',Date.now()+5000))===null&&!seen.includes('https://www.fda.gov/b'));
+  const r=await v5132FetchOfficial('https://www.cdc.gov/c',Date.now()+5000);ok('same-site redirect followed, final url kept', r&&r.url==='https://www.cdc.gov/d'&&r.domain==='cdc.gov');
+  ok('over 2 MB rejected', (await v5132FetchOfficial('https://www.cdc.gov/big',Date.now()+5000))===null);
+  const t0=Date.now();ok('deadline ends a stalled read', (await v5132FetchOfficial('https://www.cdc.gov/slow',Date.now()+1200))===null&&Date.now()-t0<2500);
+  ok('http (not https) rejected', (await v5132FetchOfficial('http://www.cdc.gov/d',Date.now()+5000))===null);
+});
+test('a bold word before the period still matches (CDC honey page)',()=>assert.strictEqual(v5132WholeSentencesOnPage(v5132PageText('<h3>Honey before 12 months</h3><p>Honey given to children younger than 12 months may cause a severe food poisoning called botulism. Do not give your child honey before <strong>12 months</strong>. Do not add honey.</p>'),'Honey given to children younger than 12 months may cause a severe food poisoning called botulism. Do not give your child honey before 12 months.'),'Honey given to children younger than 12 months may cause a severe food poisoning called botulism. Do not give your child honey before 12 months.'));

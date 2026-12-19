@@ -1471,7 +1471,7 @@ function createAnalyticsReviewFoundation(options) {
       const duplicate = findDuplicate(data.input, clean(data.testerId || store.testerId), clean(data.mediaSha256 || ''), clean(data.mediaFilename || ''));
       // Dec 19: a caller may hand over its own paid steps (Check a Video keeps its own cost list).
       const providerUsage = (Array.isArray(store.providerUsage) ? store.providerUsage : []).concat(Array.isArray(data.providerUsage) ? data.providerUsage : []).map(function (item) { return normalizeProviderOperation(item, env); });
-      const paidApiUse = providerUsage.some(function (item) { return item.actualRequest && ['openai', 'supadata', 'hive', 'sightengine'].includes(item.provider); });
+      const paidApiUse = providerUsage.some(function (item) { return item.actualRequest && ['openai', 'supadata', 'hive', 'sightengine', 'check-video'].includes(item.provider); });
       const currentInformationLookup = providerUsage.some(function (item) { return item.webSearchCalls > 0; }) || /live|web-search|openai-web|current/i.test(route) || sourceTier(primary, route) === 'CURRENT_INFORMATION_LOOKUP';
       const source = clean(primary.source || primary.sourceBasis || data.source || '');
       const sourceUrl = clean(primary.sourceUrl || primary.primarySourceUrl || data.sourceUrl || '');
