@@ -47989,20 +47989,24 @@ function v5134AsksScamVerdict(raw){
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
 }
-// A plain scam check: a scam question in everyday words, then one quoted ad, offer or message, and nothing else. Only then may "price" or
-// "today" inside the quotes be ignored, or an answer be given from the wording alone. Quotes do not prove whose words they are, and a second
-// request can hide anywhere, so there may be one question only and every word before the quote must be on this short list; none of them can ask for a price, number, law or
-// fact. ANY other wording or shape sets nothing aside and keeps its live check. The site's own picture question must match exactly.
-const V5134_ASK_WORDS=new Set('is are does do would could be this that the it these a an i you think look looks seem seems sound sounds like got ad ads advert advertisement message text email post listing letter offer deal job seller buyer breeder store shop website site business company page facebook instagram etsy craigslist marketplace real fake legit legitimate genuine scam scams scammer fraud fraudulent trustworthy or not says said reads good item product rental house apartment ticket tickets puppy dog kitten cat car truck pop-up popup'.split(' '));
-const V5134_AD_SHAPE=/^([^"\u201C\u201D]{1,160})("[^"]*"|\u201C[^\u201C\u201D]*\u201D)[\s.!]*$/;
+// A plain scam check: one whole sentence such as "Is this puppy ad a scam or legit?", an optional label ("The message says"), one quoted ad,
+// offer or message, and nothing else. Only then may "price" or "today" inside the quotes be ignored, or an answer be given from the wording
+// alone. The sentence is matched from its first word to its last, so no second request fits. ANY other wording sets nothing aside and keeps
+// its live check. The site's own picture question must match exactly.
+const V5134_AD_SHAPE=(function(){
+  const thing='(?:ad|ads|advert|advertisement|message|text|text message|email|post|listing|letter|offer|deal|job|seller|buyer|breeder|store|shop|website|site|business|company|page|item|product)';
+  const kind='(?:facebook|instagram|etsy|craigslist|marketplace|job|rental|house|apartment|ticket|puppy|dog|kitten|cat|car|truck|pop-up|popup|store)';
+  const verdict='(?:an?\\s+)?(?:real|fake|legit|legitimate|genuine|scam|fraud|fraudulent|trustworthy|good deal|real deal|good offer|real offer)';
+  return new RegExp('^\\s*(?:is|does|could|would)\\s+(?:this|that|the|it)(?:\\s+(?:'+kind+'\\s+)?'+thing+')?(?:\\s+(?:be|look|seem|sound)(?:\\s+like)?)?\\s+'+verdict+'(?:,?\\s+or\\s+(?:not|'+verdict+'))*\\s*\\?\\s*'
+    +'(?:(?:(?:the|this)\\s+)?(?:'+thing+'|it)(?:\\s+(?:says|said|reads))?\\s*:?\\s*)?("[^"]*"|\\u201C[^\\u201C\\u201D]*\\u201D)[\\s.!]*$','i');
+})();
 const V5134_PICTURE_SHAPE=/ Words copied from the picture: ("[^"]*")(?: Unchecked description of the picture: "[^"]*")?(?: \(The ad has more words than were copied\.\))?$/;
 function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
 function v5134SuppliedScamCheck(raw){
   const t=clean(raw),head=v5133AdQuestion({words:'',shows:''}).split(' Words copied')[0],picture=t.startsWith(head+' Words copied');
   const m=picture?t.slice(head.length).match(V5134_PICTURE_SHAPE):t.match(V5134_AD_SHAPE),law=/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i;
-  const ad=m?m[picture?1:2]:'';
+  const ad=m?m[1]:'';
   if(!m||picture&&m.index!==0||ad.length<17||ad.split(/\s+/).length<4||!v5134AsksScamVerdict(t))return false;
-  if(!picture&&(m[1].split('?').length!==2||!(m[1].toLowerCase().match(/[^\s,.:?!]+/g)||[]).every(function(w){return V5134_ASK_WORDS.has(w);})))return false;
   if(law.test(t))return false;
   if(/(?:^|[.!?:;]\s+|["\u201C]\s*)(?:can|could|may|must|should|do|does|did|is|are|was|will|would|what|which|who|when|where|why|how)\b[^.!?]*\?/i.test(ad))return false;
   return !v2864RequiresVerifiedLiveOnly(v5134OutsideQuotes(t));
