@@ -3,8 +3,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path');
 const P0 = require('../pipeline.cjs'), { parseYouTubeUrl, _internal } = P0;
-// Older tests exercise web-checked verdicts and unrated verses; v10 turns those off by default, so they switch them on here.
-const createCheckVideo = o => P0.createCheckVideo(Object.assign({}, o, { config: Object.assign({ factsFirm: true, rateVerses: false }, o && o.config) }));
+// Older tests exercise web-checked verdicts and unrated verses; v10 turns those off by default, so they switch them on here. v5107 (Dec 9) checks videos against Scriptures only; these tests keep the older web-checking path covered.
+const createCheckVideo = o => P0.createCheckVideo(Object.assign({}, o, { config: Object.assign({ factsFirm: true, rateVerses: false, scripturesOnly: false }, o && o.config) }));
 
 const NASA = '<html><body><nav><p>Menu menu menu menu menu menu menu menu</p></nav><main>' + '<p>The Webb telescope is an infrared observatory built by NASA with ESA and CSA partners.</p>'.repeat(3)
   + '<p>Webb launched on Dec. 25th 2021 aboard an Ariane 5 rocket from French Guiana.</p></main></body></html>';
