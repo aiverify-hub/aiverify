@@ -47984,7 +47984,7 @@ function v5134AsksScamVerdict(raw){
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
 }
-const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or".split(' '));
+const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
 function v5134OnlyVerdictWords(text){
   // Judged by its words, not its exact shape, so a curly apostrophe or a new word order cannot slip through.
   return clean(text).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^\w']+/g,' ').trim().split(' ').filter(Boolean).every(function(w){return V5134_VERDICT_ONLY_WORDS.has(w);});

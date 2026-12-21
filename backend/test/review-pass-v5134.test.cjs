@@ -57,7 +57,7 @@ test('a web search call with no limit gets 3; its own limit and other calls are 
 });
 test('a scam answer that is only a label is caught in any wording; a real answer is not',()=>{
   const q='Is this ad a scam? "free bottle"';
-  for(const s of ['Yes \u2014 it\u2019s a likely scam.','Scam','Yes.','No.','Likely scam','This ad is almost certainly a scam','Yes, very likely a scam!','It looks legit.','This looks like phishing.'])a.equal(B.bare(q,s),true,s);
+  for(const s of ['Yes \u2014 it\u2019s a likely scam.','Scam','Yes.','No.','Likely scam','This ad is almost certainly a scam','Yes, very likely a scam!','It looks legit.','This looks like phishing.','Not enough evidence','Unclear.','Not proven'])a.equal(B.bare(q,s),true,s);
   for(const s of ['Likely a scam: it asks for a gift card, so do not pay.','No scam sign appears, but type chewy.com yourself.','Yes, this is a scam: do not pay the fee.',''])a.equal(B.bare(q,s),false,s);
   a.equal(B.bare('Can dogs see color?','Yes.'),false);
   a.equal(B.empty(q,'AIVerify cannot provide a verified answer for this request.'),true);
