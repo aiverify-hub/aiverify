@@ -4807,6 +4807,7 @@ async function openAILiveSourceEvaluation(primary, diagnostics){
 }
 function renderOpenAILiveSourceResult(primary, live, d){
   live=polishLiveSourceResultForDisplay(primary, live);
+  const scamAnswer=v5134AsksScamVerdict(primary)?clean(live.answer):''; // V5134: a scam check keeps its whole answer through the layout steps
   live=applyOutputFormatBasketToEvaluation(primary,live);
   const outputBasket=clean(live.outputBasket||classifyOutputFormatBasket(primary));
   const rawTarget=clean(live.displayTarget || live.claim || primary);
@@ -4815,6 +4816,7 @@ function renderOpenAILiveSourceResult(primary, live, d){
   const inputType=(isAnyQuestionInputText(rawTarget)?'QUESTION':'CLAIM');
   let contract={schema:'AIV_RESULT_CONTRACT_V1',backendVersion:VERSION,route:'openai-live-source/factual-verification',claim:claim,analysisResult:live.analysisResult,answer:(inputType==='QUESTION'?(live.answer||questionAnswerFromAnalysis(live.analysisResult,[live.why,live.evidence,live.supportingInformation].join(' '),rawTarget)):''),answerList:Array.isArray(live.answerList)?live.answerList:[],why:live.why,confidence:live.confidence,evidence:live.evidence,source:live.sourceBasis,sourceBasis:live.sourceBasis,sourceUrl:live.primarySourceUrl || '',primarySourceUrl:live.primarySourceUrl || '',supportingInformation:live.supportingInformation || '',classification:'LIVE SOURCE FACTUAL',status:status,inputType:inputType,outputBasket:outputBasket};
   contract=validateOutputFormatContract(contract,primary);
+  if(scamAnswer){contract.answer=scamAnswer;if(contract.summary)contract.summary=scamAnswer;}
   return ['Backend: '+VERSION+' | yt:false | src:openai-web-search | route:openai-live-source/factual-verification',...requestAuditLines(primary),...analysisBindingAuditLines(),...ai(primary),'OUTPUT_FORMAT_FIRST_ROUTING_V2663: '+outputBasket,'FINAL_OUTPUT_CONTRACT_GATE_V2663: passed','OPENAI_LIVE_SOURCE_VERIFICATION_LAYER: active','OPENAI_LIVE_SOURCE_ATTEMPTED: true','OPENAI_LIVE_SOURCE_USED: true','OPENAI_MODEL_USED: '+clean(live.model),'OPENAI_SOURCE_COUNT: '+String(live.sourceCount || 0),'OPENAI_PRIMARY_SOURCE_DOMAIN: '+clean(live.primaryDomain || 'none'),'ClaimKey: openai_live_source_verification | Subject: '+claim+' | Status: '+status+' | Classification: LIVE SOURCE FACTUAL','ClaimText: '+claim,'Analysis Result: '+live.analysisResult,'FINAL VERDICT: '+live.why,'Summary: '+live.why,'Confidence: '+live.confidence,'Evidence: '+live.evidence,'Sources: '+live.sourceBasis,live.primarySourceUrl ? 'Source URL: '+live.primarySourceUrl : '',live.supportingInformation ? 'Supporting Information: '+live.supportingInformation : '','AIV_RESULT_CONTRACT: '+JSON.stringify(contract),'AIV_RESULT_CONTRACT_COUNT: 1', d].filter(Boolean).join('\n');
 }
 
@@ -30288,7 +30290,7 @@ function v2861OrdinaryQuestion(raw){
   return true;
 }
 function v2861NumericQuestion(raw){
-  if(v5134SuppliedScamCheck(raw))return false; // V5134: "price" or "cost" inside a pasted ad does not make the scam check a number question
+  if(v5134SuppliedScamCheck(raw))return v2861NumericQuestion(v5134OutsideQuotes(raw)); // V5134: "price" inside a quoted ad does not make the scam check a number question
   const s=v2856Normalized(raw);
   if(/^(?:how many|how much|how long|when|what year|what date|what age)\b/.test(s))return true;
   if(/^(?:what|which|who)\b/.test(s)&&/\b(?:deadliest|oldest|youngest|fastest|largest|smallest|highest|lowest|most|least)\b/.test(s))return false;
@@ -47987,19 +47989,15 @@ function v5134AsksScamVerdict(raw){
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
 }
-// The visitor gave the words of an ad, offer or message to be judged. Only then may "price" or "today" inside them be ignored, or an
-// answer be given from the wording alone. A question about the law, a practice, a price or any current fact keeps its live check, and
-// neither a quoted term nor the visitor's own background counts as an ad.
+// The visitor quoted the words of an ad, offer or message to be judged. Only then may "price" or "today" inside the quotes be ignored,
+// or an answer be given from the wording alone. Everything the visitor wrote outside the quotes is judged as before, so a question about
+// the law, a price or any current fact beside the ad keeps its live check.
+function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
 function v5134SuppliedScamCheck(raw){
-  const t=String(raw||'');
+  const t=String(raw||''),outside=v5134OutsideQuotes(t);
   if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||!v5134AsksScamVerdict(t))return false;
-  const asked=t.replace(/["\u201C][^"\u201D]*["\u201D]?/g,' ').replace(/:(?!\/\/)[\s\S]*$/,' ');
-  if(/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i.test(asked)||/\bis\s+it\s+(?:(?:a|an|considered|ever|always)\s+)*(?:scam|fraud|fraudulent|legit|legitimate)\s+(?:to|when|for)\b/i.test(asked))return false;
-  const words=function(x){return x.split(/\s+/).filter(function(w){return /\w/.test(w);}).length;};
-  if((t.match(/["\u201C][^"\u201D]{15,}/g)||[]).some(function(x){return words(x)>=4||/[$!\d]/.test(x);}))return true;
-  const after=t.match(/:(?!\/\/)\s*(\S[\s\S]{25,})$/);
-  if(after&&!/\?\s*$/.test(after[1]))return true;
-  return words(splitSentences(t).filter(function(x){return !/\?\s*$/.test(x)&&(!/^\W*(?:i|i['\u2019]m|my|we|we['\u2019]re|our)\b/i.test(x)||/\b(?:ads?|texts?|emails?|messages?|calls?|called|letters?|offer(?:s|ed|ing)?|seller|website|says?|said|asks?|asked|asking|wants?|told)\b/i.test(x));}).join(' '))>=8;
+  if(!(t.match(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g)||[]).some(function(x){return x.length>=17&&x.split(/\s+/).length>=4;}))return false;
+  return !v2864RequiresVerifiedLiveOnly(outside)&&!/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i.test(outside);
 }
 const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
 function v5134OnlyVerdictWords(text){
@@ -48027,41 +48025,25 @@ const V5134_SAYS_SCAM=/\b(?:is|are|looks?|looks?\s+like|appears?\s+to\s+be|seems
 function v5134SaysScam(text){
   return splitSentences(clean(text)).some(function(x){const m=x.match(V5134_SAYS_SCAM);return !!m&&!/\b(?:no|none|nothing|not|never|without|cannot|if|whether)\b|n['\u2019]t\b/i.test(x.slice(0,m.index+m[0].length));});
 }
-// V5134: a scam check is spoken in full from its OWN reasons. A verdict in words ("Likely scam") stays first. A lone Yes or No is never
-// kept, because drafts use it both ways ("Yes" for a scam, "Yes" for a good offer). Nothing here guesses what the reasons mean: the
-// opening is true of any offer, every reason follows in its own words, and nothing is asked again, so no warning can be lost,
-// reversed or invented. Only an all-clear is left out, because wording alone cannot prove an offer honest.
+// V5134: a bare label is never the whole answer to a scam check. The label is followed by one fixed safe step, and the AI's own reasons
+// stay under it, whole and in their own words. Nothing here sorts, moves or drops a sentence and nothing is asked again, so no warning
+// can be lost or reversed and no "safe to pay" can move up into the main answer. A lone Yes or No is never kept, because drafts use it
+// both ways ("Yes" for a scam, "Yes" for a good offer), and wording alone cannot prove an offer honest.
 const V5134_OPENING='Check this carefully before you act.';
-const V5134_SAFE_STEP='Do not pay or share personal details until you reach the company or seller through contact details you found yourself.';
+const V5134_SAFE_STEP='Do not pay, click, reply or share personal details until you reach the company or seller through contact details you found yourself.';
 const V5134_WARNS_ACT=/\b(?:do\s+not|don['\u2019]t|never|avoid|must\s+not|should\s+not|shouldn['\u2019]t|stop|block|report)\s+(?:\w+\s+){0,2}?(?:pay\w*|payments?|send\w*|shar\w*|click\w*|call\w*|repl\w*|respond\w*|buy\w*|giv\w*|open\w*|wir\w*|provid\w*|enter\w*|download\w*|proceed\w*|transfer\w*|sign\w*|deposit\w*|contact\w*|sender|seller|number)\b/i;
-const V5134_CLEARS=[
-  /\b(?:not|isn['\u2019]t|aren['\u2019]t)\s+(?:(?:a|an|any|likely|probably|actually|kind\s+of|type\s+of)\s+)*(?:scams?|fraud|fraudulent|phishing|fake)\b(?!\s+(?:signs?|warnings?|indicators?|patterns?))/i,
-  new RegExp("\\b(?:(?:it|this|that|these|they|"+V5134_THING+")\\s+(?:is|are|looks?|seems?|sounds?|appears?)|(?:it|this|that)['\\u2019]s)\\s+(?:(?:to\\s+be|completely|totally|perfectly|likely|probably|very|quite|a|an)\\s+)*(?:safe|legit|legitimate|genuine|trustworthy|real|honest)\\b",'i'),
-  /\b(?:safe|fine|okay|ok)\s+(?:for\s+\w+\s+)?to\s+(?:pay|send|buy|share|click|proceed|order|give|deposit)\b|\bsafely\s+(?:pay|send|buy|share|click|proceed|order|give|deposit)\b|\b(?:there\s+is|carries|has)\s+no\s+risk\b|\byou\s+(?:can|should)\s+trust\b/i
-];
-function v5134WithoutAllClear(text){
-  return splitSentences(clean(text)).map(clean).filter(function(x){
-    return !!x&&(V5134_WARNS_ACT.test(x)||!V5134_CLEARS.some(function(p){const m=x.match(p);return !!m&&(p===V5134_CLEARS[0]||!/\b(?:scams?|scammers?|fraud\w*|hacked|stolen|fake|imperson\w*)\b/i.test(x))&&!/\b(?:no|not|never|cannot|if|whether|unless|until|before|confirm\w*|check|verify|mak(?:e|es|ing)|prov\w*|claims?|says?)\b|n['\u2019]t\b/i.test(x.slice(0,m.index));}));
-  }).join(' ');
-}
 function v5134SpeakScamAnswer(raw,answer,explanation){
   const said=clean(answer);
   if(!said||!v5134AsksScamVerdict(raw))return said;
-  // Short reasons count too: "The seller is not trustworthy." is a finding. With nothing but a verdict to go on, the safe step is added.
-  const told=function(text){return text.split(' ').length<3?'':text+(v5134OnlyVerdictWords(text)?' '+V5134_SAFE_STEP:'');};
-  const checked=function(text){
-    const all=clean(text||''),kept=v5134WithoutAllClear(all),reasons=told(kept);
-    return V5134_OPENING+' '+(reasons?reasons+(kept===all||reasons!==kept?'':' '+V5134_SAFE_STEP):V5134_SAFE_STEP);
-  };
   if(!v5134EmptyScamAnswer(raw,said)){
     const m=said.match(/^(?:yes|no)\s*([.!,:;\u2013\u2014-]+)\s*(\S.*)$/i);
     // "Yes, this is likely a scam because..." is a whole sentence of its own and stays as written.
     if(!m||!/[.!]/.test(m[1])&&v5134SaysScam(splitSentences(m[2])[0]))return said;
-    return checked(m[2].charAt(0).toUpperCase()+m[2].slice(1));
+    return V5134_OPENING+' '+m[2].charAt(0).toUpperCase()+m[2].slice(1)+(/[.!?]["'\u201D\u2019)]*$/.test(m[2])?' ':'. ')+V5134_SAFE_STEP;
   }
   const label=v5134OnlyVerdictWords(said)?said.replace(/[\s.,;:!?-]*$/,'.'):'';
-  if(label&&!v5134LabelClears(raw,label)&&!/^(?:yes|no)\.$/i.test(label))return label+' '+(told(clean(explanation||''))||V5134_SAFE_STEP);
-  return label?checked(explanation):told(v5134WithoutAllClear(explanation));
+  if(!label)return clean(explanation||'').split(' ').length<3?'':V5134_OPENING+' '+V5134_SAFE_STEP; // "cannot provide an answer"
+  return (v5134LabelClears(raw,label)||/^(?:yes|no)\.$/i.test(label)?V5134_OPENING:label)+' '+V5134_SAFE_STEP;
 }
 async function v3579SharedDynamicFactResponse(raw,requestState){
   if(!v3579SharedDynamicFactIntent(raw)||!envSecret('OPENAI_API_KEY'))return '';
@@ -48092,8 +48074,8 @@ async function v3579SharedDynamicFactResponse(raw,requestState){
     if(!answer||!sourceUrl)continue;
     // V5134: "cannot" marks a failed lookup, but not inside a scam warning ("the seller cannot be verified, so do not pay") or in the
     // reasons behind a label: those are the finding, and a later draft may not replace them.
-    const finding=v5134AsksScamVerdict(raw)&&(V5134_WARNS_ACT.test(answer)||answer!==given&&/^(?:yes|no)\b/i.test(given)||v5134OnlyVerdictWords(given));
-    if(!finding&&/\b(?:could not|cannot|unable to|needs more evidence|not verified|being updated|try again later|no reliable answer)\b/i.test(answer))continue;
+    const label=/^(?:yes|no)\b/i.test(given)||v5134OnlyVerdictWords(given),finding=v5134AsksScamVerdict(raw)&&(label||V5134_WARNS_ACT.test(answer===given?given:c.explanation||c.why||''));
+    if(!finding&&/\b(?:could not|cannot|unable to|needs more evidence|not verified|being updated|try again later|no reliable answer)\b/i.test(given))continue;
     if(typeof v3279ExplicitSourceBound==='function'&&!v3279ExplicitSourceBound(c))continue;
 
     c.route='shared-current-factual/source-backed/v3583';
@@ -52778,8 +52760,8 @@ function v5134ScamSentence(input,body){
   const change=function(c){
     const said=v5134SpeakScamAnswer(input,c.answer,c.explanation||c.why),out={};
     if(said&&said!==clean(c.answer)){out.answer=said;if(c.summary)out.summary=said;}
-    // The explanation under it may not give the all-clear that the answer leaves out.
-    if((said||'').startsWith(V5134_OPENING))for(const k of ['explanation','why','evidence'])if(typeof c[k]==='string'&&c[k]){const kept=v5134WithoutAllClear(c[k]);if(kept!==clean(c[k]))out[k]=kept||V5134_SAFE_STEP;}
+    // The reasons are shown under a safe step, never hidden.
+    if((said||'').endsWith(V5134_SAFE_STEP)&&(c.explanation||c.why)&&(c.hideExplanation===true||c.suppressExplanation===true||c.renderExplanationOnMainCard!==true)){out.explanation=c.explanation||c.why;out.hideExplanation=false;out.suppressExplanation=false;out.renderExplanationOnMainCard=true;}
     return out;
   };
   if(!Object.keys(change(first[0].contract)).length)return body;

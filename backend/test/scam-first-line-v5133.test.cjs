@@ -53,9 +53,9 @@ test('an ad warning belongs in the first answer on the direct, structured and pl
   assert.equal(result.sourceUrl,url);
   assert.equal(result.explanation,explanation);
 });
-test('a bare verdict is never shown alone: it is spoken with its own reasons and keeps its own source (v5134)',async()=>{
+test('a bare verdict is never shown alone: a safe step follows it, and its own reasons and source stay with it (v5134)',async()=>{
   const result=await check(question,'Yes, likely a scam.','This looks like an ordinary offer.');
-  assert.equal(result.answer,'Yes, likely a scam. '+explanation);
+  assert.match(result.answer,/^Yes, likely a scam\. Do not pay, click, reply or share/);assert.equal(result.explanation,explanation);
   assert.equal(result.sourceUrl,url);
   assert.equal(prompts.length,1);
 });
