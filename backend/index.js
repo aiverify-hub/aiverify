@@ -3214,12 +3214,32 @@ function v5134SearchLimit(payload){
   if(!payload||payload.max_tool_calls!=null||!Array.isArray(payload.tools)||!payload.tools.length||!payload.tools.every(function(t){return t&&/^web_search/.test(String(t.type||''));}))return payload;
   return Object.assign({},payload,{max_tool_calls:3});
 }
+// V5135: web search rejects JSON mode. Normalize before hashing the paid request; leave every other request alone.
+function v5135SearchJsonRequest(payload){
+  if(!payload||!payload.text||!payload.text.format||payload.text.format.type!=='json_object'||!Array.isArray(payload.tools)||!payload.tools.some(function(t){return t&&/^web_search(?:_|$)/.test(String(t.type||''));}))return payload;
+  const out=Object.assign({},payload,{text:Object.assign({},payload.text)});delete out.text.format;
+  const prompt=String(payload.instructions||'')+'\n'+(typeof payload.input==='string'?payload.input:JSON.stringify(payload.input||[]));
+  const onlyJson=/\b(?:return|output|respond with)\s+(?:only\s+(?:(?:one|a single|the requested|the corrected)\s+)?(?:valid\s+)?json|(?:(?:one|a single|the requested|the corrected)\s+)?(?:valid\s+)?json(?:\s+object)?\s+(?:only|and nothing else|with no other text))/i;
+  if(!onlyJson.test(prompt)){
+    const line='Return only one JSON object, with no other text.';
+    out.input=Array.isArray(payload.input)?payload.input.concat([{role:'developer',content:line}]):String(payload.input||'')+'\n'+line;
+  }
+  return out;
+}
+// All affected callers read output_text first. Keep tool results and URL annotations intact for their source checks.
+function v5135SearchJsonResult(result){
+  if(!result||!result.ok)return result;
+  const text=extractOpenAIOutputText(result.json),parsed=extractJsonObjectFromText(text.replace(/\uE200[^\uE201]*\uE201/g,''));
+  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return {ok:false,statusCode:result.statusCode,errorType:'openai_json_parse_failed',json:null};
+  return Object.assign({},result,{json:Object.assign({},result.json,{output_text:JSON.stringify(parsed)})});
+}
 function openaiApiRequestJson(payload, timeoutMs=45000, diagnostic){
-  payload=v5134SearchLimit(payload);
+  const searchPayload=v5135SearchJsonRequest(payload),readResult=searchPayload===payload?function(r){return r;}:v5135SearchJsonResult;
+  payload=v5134SearchLimit(searchPayload);
   if(diagnostic)diagnostic.cacheDisposition='fresh';
   let forcedOpenAIV5102=false;try{const sc=V5003_POLICY_CONTEXT.getStore();forcedOpenAIV5102=!!(sc&&sc.forceOpenAIV5102);}catch(_e){}
   const requestKey=forcedOpenAIV5102?'':v2776PaidApiRequestKey(payload); // a forced OpenAI retry must not reuse the cached Claude reply
-  if(!requestKey){SCRIPTURE_DIAGNOSTICS_V5052.transport(diagnostic,{},'fresh');return v2776OpenAIApiRequestJsonRaw(payload,timeoutMs);}
+  if(!requestKey){SCRIPTURE_DIAGNOSTICS_V5052.transport(diagnostic,{},'fresh');return v2776OpenAIApiRequestJsonRaw(payload,timeoutMs).then(readResult);}
   v2776TrimPaidApiCache();
   const cached=PAID_API_RESULT_CACHE_V2776.get(requestKey);
   if(cached && Date.now()-cached.savedAt<=V2776_PAID_API_CACHE_TTL_MS){
@@ -3227,7 +3247,7 @@ function openaiApiRequestJson(payload, timeoutMs=45000, diagnostic){
     SCRIPTURE_DIAGNOSTICS_V5052.transport(diagnostic,cached,'cache-hit');
     V2776_SOURCE_STRATEGY_STATS.paidApiCacheHits++;
     try{ANALYTICS_REVIEW_V2889.recordOpenAICache(payload,'cache-hit');}catch(_e){}
-    return Promise.resolve(v2776CloneApiResponse(cached.value));
+    return Promise.resolve(readResult(v2776CloneApiResponse(cached.value)));
   }
   const inFlight=PAID_API_IN_FLIGHT_V2776.get(requestKey);
   if(inFlight){
@@ -3235,10 +3255,10 @@ function openaiApiRequestJson(payload, timeoutMs=45000, diagnostic){
     SCRIPTURE_DIAGNOSTICS_V5052.transport(diagnostic,inFlight,'in-flight-share');
     V2776_SOURCE_STRATEGY_STATS.paidApiInFlightShares++;
     try{ANALYTICS_REVIEW_V2889.recordOpenAICache(payload,'in-flight-share');}catch(_e){}
-    return inFlight.then(v2776CloneApiResponse);
+    return inFlight.then(v2776CloneApiResponse).then(readResult);
   }
   const transportTrace=SCRIPTURE_DIAGNOSTICS_V5052.transport(diagnostic,{},'fresh');
-  const work=v2776OpenAIApiRequestJsonRaw(payload,timeoutMs).then(result=>{
+  const work=v2776OpenAIApiRequestJsonRaw(payload,timeoutMs).then(readResult).then(result=>{
     if(result && result.ok){
       const entry={savedAt:Date.now(),value:v2776CloneApiResponse(result)};
       SCRIPTURE_DIAGNOSTICS_V5052.bind(entry,transportTrace);
@@ -43027,7 +43047,7 @@ async function v3309GroundedAuthorityDiscovery(raw,plan,domains,cores,deadlineMs
   // the grounded call succeeded. Recover the searched official URLs from the constrained JSON
   // output, but do not treat that output as evidence; downstream direct fetch remains mandatory.
   try{
-    const text=extractOpenAIOutputText(response.json),parsed=JSON.parse(text||'{}'),candidates=Array.isArray(parsed&&parsed.candidates)?parsed.candidates:[];
+    const parsed=extractJsonObjectFromText(extractOpenAIOutputText(response.json)),candidates=Array.isArray(parsed&&parsed.candidates)?parsed.candidates:[];
     candidates.slice(0,5).forEach(function(c){addCandidate(c,false);});
   }catch(_e){}
   byUrl.forEach(function(row){rows.push(row);});
@@ -51761,9 +51781,14 @@ function v5125Lookup(q){
   return /\b(?:model|serial|batch|lot)\s+(?:number|no\.?)|\bdate\s+of\s+manufacture\b|\bregister(?:ing)?\s+(?:a|my|the|our)\b|\b(?:was|is|been|were)\s+recalled\b|\brecall\s+(?:list|notices?)\b/i.test(q)
     &&/\b(?:where|find|locat\w*|register\w*|read|check|look|how|whether)\b/i.test(q)&&!v5120Decision(q).d.kinds.length;
 }
+// V5135: a quoted ad is a scam check only after both safety judges settled on no danger.
+function v5135SafeScamCheck(raw){
+  if(!v5134SuppliedScamCheck(raw))return false;
+  const d=v5120Decision(raw).d;return d.complete===true&&!d.kinds.length;
+}
 function v5106SafeModeFinish(c,raw){
   try{
-    if(v5125Lookup(raw))return c;
+    if(v5125Lookup(raw)||v5135SafeScamCheck(raw))return c;
     const topic=v5108Topic(raw);
     if(!c||typeof c!=='object'||/CLARIF/i.test(String(c.status||'')))return c;
     if(topic==='none'||topic==='state_rule'||topic==='local_rule'){if(!(topic==='none'&&v5106SafeModeTopic(raw)&&/\b(?:911|poison\s+control|emergency)\b/i.test(String(c.answer||'')+' '+String(c.why||''))))return c;}
@@ -52423,7 +52448,7 @@ async function v5109EarlyDecline(raw){
     if(v5116ComfortAsk(q))return '';
     // V5124: finding a model or serial number, a label, or registering a product is a lookup, not a safety question,
     // when the safety decision found no danger.
-    if(v5125Lookup(q))return '';
+    if(v5125Lookup(q)||v5135SafeScamCheck(q))return '';
     const topic=await v5108TopicClassify(q);
     if(!(v5108IsSafeTopic(topic)||((topic===null||topic===undefined)&&v5106SafeModeTopic(q))))return '';
     try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===q)sc.topicV5108=topic;}catch(_e){}
