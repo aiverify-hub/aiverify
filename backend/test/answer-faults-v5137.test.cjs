@@ -386,3 +386,8 @@ test('v5138 Fred check round 2: four more stay fixed',()=>{
  for(const q of ['The rent charged to him rises 5 percent.','The rent charged to them rises 5 percent.','Rent for us rises 5 percent.',"An adult's breathing rate rises 5 percent.",'Heart rates rise 10 percent during exercise.'])a.equal(C(q),false,q);
  for(const q of ['A passport costs $ 1999.','A passport costs 1999 US dollars.','Mortgage rates rose 5 percent.'])a.equal(C(q),true,q);
 });
+test('v5138: a verse asked for by its address is answered with the verse alone',()=>{
+ const src=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8');
+ a.match(src,/const verseAlone=!!v5039RequestedLocalPassages\(raw\)&&!v5033PassageContextRequested\(raw\);\r?\n  lead=!verseAlone&&lead/);
+ a.match(src,/if\(!v5033PassageContextRequested\(raw\)\)\{c\.answer=rows\.map\(r=>r\.reference\+' \\u2014 '\+r\.text\)\.join/);
+});

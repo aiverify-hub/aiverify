@@ -258,6 +258,8 @@ function v5039SupplyRequestedPassages(raw,c){
  c.requestedPassagesV5039={inputHash:v3700IntegrityHash(String(raw)),source:'explicit_input_addresses_local_kjv',references:rows.map(r=>r.reference),optionalReviewStatus:scope.biblicalSupportV5016?.status||'absent'};
  v5022RecordScriptureSupply(raw,c,'explicit_requested_local_kjv','submittedInput');
  c.supportingInformation='';c.scripturePresentationV5013='answer';
+ // Cary, Dec 21: "What does John 3:16 say?" is answered with the verse alone, word for word: no retelling in other words.
+ if(!v5033PassageContextRequested(raw)){c.answer=rows.map(r=>r.reference+' \u2014 '+r.text).join('\n\n');if(c.summary!=null)c.summary=c.answer;}
  return c;
 }
 
@@ -62955,7 +62957,9 @@ function v5115PreparePublication(c,raw){
   // A safety line stays first; the plain answer goes between it and the verses.
   const safetyLine=v5102EmergencyLine(raw),startsSafe=safetyLine&&String(c.answer||'').startsWith(safetyLine+'\n\n')?safetyLine+'\n\n':'';
   const safety=lead?startsSafe||(/^Safety first:[^\n]*\n\n/.exec(String(c.answer||''))||[''])[0]:'';
-  lead=lead&&lead.inputHash===v3700IntegrityHash(String(raw||''))&&c.status==='ANSWERED'&&v5116OnlyVerses(String(c.answer||'').slice(safety.length),v5115VerifiedQuotes(c).concat(v5116ExactVerseQuotes(c)))?lead.answer:'';
+  // Cary, Dec 21: a verse asked for by its address is the whole answer; no plain retelling goes in front of it.
+  const verseAlone=!!v5039RequestedLocalPassages(raw)&&!v5033PassageContextRequested(raw);
+  lead=!verseAlone&&lead&&lead.inputHash===v3700IntegrityHash(String(raw||''))&&c.status==='ANSWERED'&&v5116OnlyVerses(String(c.answer||'').slice(safety.length),v5115VerifiedQuotes(c).concat(v5116ExactVerseQuotes(c)))?lead.answer:'';
   let spare=null;try{const sc=V5003_POLICY_CONTEXT.getStore();spare=sc&&sc.verseLeadV5116;}catch(_){}
   const hurtV5116=v5116PersonHurtingPerson(raw);
   if(!lead&&c.status==='ANSWERED'&&(v5019ExplicitBibleRequest(raw)||/\d{1,3}:\d{1,3}/.test(String(raw||'')))&&v5116VerseQuestion(raw)&&!v5039RequestedLocalPassages(raw)){
