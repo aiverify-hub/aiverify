@@ -1059,6 +1059,7 @@ const api={categories,groups,who,whoLabel,match,scope,counted,reset,undo,project
   <button type="button" id="workflowToggleBtn" class="workflowChoice" aria-controls="informationModePanel aiCreationModePanel"><span id="workflowToggleText" class="workflowChoiceTitle">Check for AI Creation</span></button>
   <button type="button" id="infoModeBtn" class="workflowChoice" aria-pressed="true"><span class="workflowChoiceTitle">Check Information</span></button>
   <button type="button" id="aiModeBtn" class="workflowChoice" aria-pressed="false"><span class="workflowChoiceTitle">Check for AI Creation</span></button>
+  <a class="workflowChoice" href="/words/"><span class="workflowChoiceTitle">Words in the Scriptures?</span></a>
   <button type="button" id="checkVideoBtn" class="workflowChoice" hidden><span class="workflowChoiceTitle">Check a Video</span></button>
 </div>
 
@@ -1179,7 +1180,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5132";
+  const FRONTEND_VERSION="FE_AIV_v5133";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Are These Words in the Scriptures?</title>
+<meta name="description" content="Check words against the Scriptures, word for word. Free, with the whole verse shown.">
+<link rel="canonical" href="https://aiverify-tool.onrender.com/words/">
+<style>
+*{box-sizing:border-box}body{font-family:Georgia,"Times New Roman",serif;font-size:21px;line-height:1.6;color:#1a1a1a;background:#fbfaf7;margin:0}
+main{max-width:820px;margin:0 auto;padding:22px 22px 60px}.brand{font-size:19px;margin:0 0 18px}.brand a{font-weight:bold;text-decoration:none}a{color:#1d4e89}
+h1{font-size:34px;line-height:1.25;margin:0 0 16px}h2{font-size:26px;line-height:1.35}p{margin:14px 0}label{display:block;font-weight:bold}textarea{display:block;width:100%;min-height:180px;font:inherit;line-height:1.5;padding:14px;border:2px solid #65798e;border-radius:10px;color:inherit;background:white;resize:vertical}
+button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",serif;padding:16px 22px;margin:16px 0 8px;border:2px solid #1d4e89;border-radius:12px;background:#1d4e89;color:#fff;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal}button:disabled{opacity:.65;cursor:wait}button:hover,.ask:hover{background:#163c6a}:focus-visible{outline:3px solid #163c6a;outline-offset:4px}
+.answer{border:2px solid #1d4e89;background:#eef4fb;border-radius:12px;padding:16px 20px;margin-top:24px;overflow-wrap:anywhere}.answer:focus{outline:3px solid #65798e;outline-offset:3px}.verse{background:#fff;padding:12px 16px;border-radius:8px;margin:16px 0}.verse h3{font-size:22px;margin:0}.part{font-weight:bold}.small,footer{font-size:17px;color:#444}#shareStatus{font-size:18px}#result[hidden],button[hidden]{display:none}.differences{font-size:18px;padding-left:24px}
+@media(max-width:380px){main{padding:18px 16px 40px}h1{font-size:30px}.answer{padding:14px}button,.ask{width:100%}}
+</style>
+</head>
+<body><main>
+<p class="brand"><a href="https://aiverify-tool.onrender.com/">AIVerify</a> · Searching for Truth</p>
+<h1>Are These Words in the Scriptures?</h1>
+<p>Have some words in mind? Check them here, free. The answer comes from the text itself.</p>
+<form id="wordsForm">
+<label for="words">Your words</label>
+<p id="hint" class="small">Enter 3 to 60 words.</p>
+<textarea id="words" name="words" maxlength="2000" required aria-describedby="hint"></textarea>
+<button id="check" type="submit">Check these words</button>
+</form>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="result" class="answer" tabindex="-1" aria-labelledby="answer" hidden>
+<h2 id="answer"></h2><p id="searched"></p><p id="count" class="small"></p><div id="passages"></div>
+<p id="invitation"></p><p id="scope" class="small"></p>
+<a class="ask" href="https://aiverify-tool.onrender.com/">Ask AIVerify what it could mean</a><br>
+<button id="share" type="button">Make a picture to share</button><p id="shareStatus" role="status"></p>
+</section>
+<footer><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5133</p></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const API=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||location.protocol==='file:'?'http://127.0.0.1:3000':'https://aiverify-backend.onrender.com';
+const SESSION='aiv_beta_tester_session_v2',ADMIN='aiv_beta_admin_session_v1';
+let current=null,memoryToken='',turn=0,shareFile=null;
+const stored=(store,key)=>{try{return store.getItem(key)||'';}catch(_){return '';}};
+async function session(){
+  const token=stored(localStorage,ADMIN)||stored(sessionStorage,SESSION)||memoryToken;
+  if(token)return token;
+  const r=await fetch(API+'/auth/guest',{method:'POST',cache:'no-store'}),d=await r.json();
+  if(!r.ok||!d.sessionToken)throw Error('Unable to start visitor access. Please try again.');
+  memoryToken=d.sessionToken;try{sessionStorage.setItem(SESSION,memoryToken);}catch(_){}return memoryToken;
+}
+function paragraph(parent,text,cls){const p=document.createElement('p');p.textContent=text;if(cls)p.className=cls;parent.append(p);return p;}
+function showPassage(p,related){
+  const card=document.createElement('div');card.className='verse';
+  const h=document.createElement('h3');h.textContent=p.reference||p.ref;card.append(h);
+  if(related)paragraph(card,'A related passage','small');
+  if(p.part)paragraph(card,'Part of a sentence. Read the whole verse.','part');
+  if(p.verses&&p.verses.length>1)p.verses.forEach(v=>paragraph(card,v.ref+' — '+v.text));else paragraph(card,p.text);
+  if(p.differences&&p.differences.length){
+    paragraph(card,'Words that differ:','small');const list=document.createElement('ul');list.className='differences';
+    p.differences.forEach(d=>{const li=document.createElement('li');li.textContent='Your words: '+(d.yours||'(none)')+' → Scriptures: '+(d.scriptures||'(none)');list.append(li);});card.append(list);
+  }
+  $('passages').append(card);
+}
+$('wordsForm').addEventListener('submit',async e=>{
+  e.preventDefault();const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;$('status').textContent='Checking the text…';
+  try{
+    const token=await session();
+    const r=await fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':token,'x-aiv-frontend-version':'FE_AIV_v5133'},body:JSON.stringify({words:$('words').value,ours:stored(localStorage,'aiv_ours_device')==='1'})});
+    const data=await r.json();if(mine!==turn)return;
+    if(!r.ok||!data.ok){
+      if(r.status===401){memoryToken='';try{sessionStorage.removeItem(SESSION);localStorage.removeItem(ADMIN);}catch(_){}throw Error('Visitor access expired. Please check these words again.');}
+      throw Error(data.error||'The check could not finish. Please try again.');
+    }
+    current=data;$('answer').textContent=data.answer;$('searched').textContent='Your words: “'+data.words+'”';
+    $('count').textContent=data.status==='EXACT'?'Found in '+data.count+' '+(data.count===1?'place.':'places.')+(data.count>5?' Showing the first 5.':''):'';
+    $('passages').replaceChildren();data.places.forEach(p=>showPassage(p,false));(data.related||[]).forEach(p=>showPassage(p,true));
+    $('invitation').textContent=data.invitation;$('scope').textContent=data.scope;$('shareStatus').textContent='';$('share').disabled=true;
+    $('result').hidden=false;$('result').focus();$('status').textContent='';
+    // Prepare before the share click so native file sharing retains the user's activation.
+    makePicture(data).then(file=>{if(mine===turn){shareFile=file;$('share').disabled=false;}}).catch(()=>{if(mine===turn)$('shareStatus').textContent='The picture could not be made in this browser.';});
+  }catch(err){if(mine===turn){$('status').textContent=err.message;$('status').setAttribute('tabindex','-1');$('status').focus();}}
+  finally{if(mine===turn)$('check').disabled=false;}
+});
+// Editing invalidates any old answer or picture, including a response still arriving.
+$('words').addEventListener('input',()=>{turn++;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=false;$('status').textContent='';});
+function wrap(ctx,text,width){
+  const lines=[];let line='';
+  for(const word of text.split(/\s+/)){
+    if(ctx.measureText(line?line+' '+word:word).width<=width){line+=(line?' ':'')+word;continue;}
+    if(line){lines.push(line);line='';}
+    // Long words are split so arbitrary pasted text cannot overflow the picture.
+    for(const char of word){if(ctx.measureText(line+char).width>width&&line){lines.push(line);line='';}line+=char;}
+  }
+  if(line)lines.push(line);return lines;
+}
+function drawBlock(ctx,text,top,height,size,min){
+  let lines;
+  do{ctx.font=size+'px Georgia';lines=wrap(ctx,text,936);if(lines.length*size*1.3<=height||size<=min)break;size-=2;}while(true);
+  const max=Math.floor(height/(size*1.3));
+  if(lines.length>max){lines=lines.slice(0,max);let last=lines[max-1];while(ctx.measureText(last+'…').width>936)last=last.slice(0,-1);lines[max-1]=last+'…';}
+  lines.forEach((line,i)=>ctx.fillText(line,72,top+i*size*1.3));
+}
+async function makePicture(data){
+  const c=document.createElement('canvas');c.width=c.height=1080;const x=c.getContext('2d');if(!x)throw Error('Canvas unavailable');
+  x.fillStyle='#fbfaf7';x.fillRect(0,0,1080,1080);x.fillStyle='#1d4e89';x.fillRect(0,0,1080,18);x.textBaseline='top';
+  drawBlock(x,'Are These Words in the Scriptures?',52,100,42,34);
+  x.fillStyle='#1a1a1a';drawBlock(x,'“'+data.words+'”',166,175,40,28);
+  x.fillStyle='#1d4e89';drawBlock(x,data.answer,366,145,42,34);
+  const p=data.places[0]||(data.related||[])[0];
+  if(p){
+    const ref=(data.status==='NONE'?'A related passage: ':'')+(p.reference||p.ref);
+    drawBlock(x,ref,530,64,32,26);
+    x.fillStyle='#1a1a1a';drawBlock(x,p.text,610,250,34,24);
+    if(p.part&&data.status==='CLOSE')drawBlock(x,'Part of a sentence. Read the whole verse.',878,50,26,24);
+  }else drawBlock(x,'No passage shown.',560,100,34,28);
+  x.fillStyle='#1d4e89';drawBlock(x,'Read it and decide for yourself.',938,45,27,24);
+  drawBlock(x,'Check yours: aiverify-tool.onrender.com/words/',996,45,28,24);
+  const blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('No picture')),'image/png'));
+  return new File([blob],'words-in-the-scriptures.png',{type:'image/png'});
+}
+$('share').addEventListener('click',async()=>{
+  if(!shareFile||!current)return;const file=shareFile;
+  try{
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file],title:'Are These Words in the Scriptures?'});$('shareStatus').textContent='Picture shared.';return;}
+      catch(e){if(e.name==='AbortError'){$('shareStatus').textContent='Sharing canceled.';return;}}
+    }
+    const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$('shareStatus').textContent='Picture downloaded.';
+  }catch(_){$('shareStatus').textContent='The picture could not be shared. Please try again.';}
+});
+</script></body></html>
