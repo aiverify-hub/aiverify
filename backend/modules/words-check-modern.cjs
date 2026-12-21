@@ -3,6 +3,8 @@
 module.exports = Object.freeze({
   'the truth will set you free': 'John 8:32',
   'love is patient love is kind': '1 Corinthians 13:4',
+  'love is patient': '1 Corinthians 13:4',
+  'love is kind': '1 Corinthians 13:4',
   'a house divided against itself cannot stand': 'Mark 3:25',
   'no weapon formed against you shall prosper': 'Isaiah 54:17',
   'for God so loved the world that he gave his one and only son': 'John 3:16',

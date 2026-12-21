@@ -129,8 +129,8 @@ test('share uses native file sharing when available and download otherwise',asyn
   }
 });
 
-test('round 2: all 150 reviewed modern phrases resolve to their local references',()=>{
-  const modern=require('../modules/words-check-modern.cjs');a.equal(Object.keys(modern).length,150);
+test('round 2: all 152 reviewed modern phrases resolve to their local references',()=>{
+  const modern=require('../modules/words-check-modern.cjs');a.equal(Object.keys(modern).length,152);
   for(const [q,ref] of Object.entries(modern)){
     const vs=S.lookup(ref),r=W.checkWords(q);a.ok(vs.length,ref);
     a.ok(['CLOSE','EXACT'].includes(r.status),q+' '+r.status);

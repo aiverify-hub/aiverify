@@ -22,6 +22,7 @@ return {server,VERSION,normalize:v5135SearchJsonRequest,read:v5135SearchJsonResu
   sources:collectOpenAISourceObjects,parse:v3279ContractFromBody,context:V5003_POLICY_CONTEXT,
   safe:v5135SafeScamCheck,supplied:v5134SuppliedScamCheck,decline:v5109EarlyDecline,finish:v5106SafeModeFinish,
   decision:v5120Decision,enforce:v5120EnforceFinal,combine:v5119Combine,verdict:V5120_SD.verdict,judgeKey:v5119Key,
+  universal:v2710UniversalEvaluation,modelFallback:v3440ModelAnswerPublicBody,facts:v2771StructuredFactsFromLegacy,render:v2771RenderControlledContract,finalText:v5102FinalTextPass,finalize:v3700FinalizePublicBody,check:v5102AnswerCheck,apply:v5102ApplyAnswerCheck,hash:v3700IntegrityHash,
   direct:v2869DirectQuestionAttempt,live:v2844LiveEvaluation,local:v3490LocalHelpResponse,
   callers:{v3490LocalHelpResponse,v3003DynamicCountrySetResponse,v3004OpenAICurrentSetCandidate,v3014OpenAIGroundedResearch,
     v3309GroundedAuthorityDiscovery,v3279OpenAIGroundedFact,v3444OpenAIAuthoritySearch,v2869DirectQuestionAttempt,
@@ -34,6 +35,7 @@ return {server,VERSION,normalize:v5135SearchJsonRequest,read:v5135SearchJsonResu
     v2989LikelyOfficialDomain=()=>kind!=='tax'||++n>1;}
 };`,['module','exports','require','__filename','__dirname','stub','topicSeen','readSeen'],{filename:file})(m,m.exports,require('node:module').createRequire(file),file,path.dirname(file),async p=>{calls.push(JSON.parse(JSON.stringify(p)));const r=replies.shift();return typeof r==='function'?r():r||{ok:false,errorType:'offline_no_reply'};},()=>topicCalls++,p=>reads.push(p));
 test.after(()=>{B.server.close();http.Server.prototype.listen=listen;https.request=request;for(const k of ['OPENAI_API_KEY','ANTHROPIC_API_KEY'])delete process.env[k];});
+const liveRules=require('../modules/answer-faults.cjs');
 const payload=(extra={})=>({model:'fixture-model',input:'Find the fact.',tools:[{type:'web_search'}],text:{format:{type:'json_object'},verbosity:'low'},...extra});
 function reset(...rs){calls=[];reads=[];replies=rs;B.cache.clear();B.inflight.clear();process.env.OPENAI_API_KEY='offline-placeholder';delete process.env.ANTHROPIC_API_KEY;}
 
@@ -53,9 +55,9 @@ test('an existing JSON-only instruction is not repeated; string and message inpu
   a.deepEqual(B.normalize(p).input,[...input,{role:'developer',content:'Return only one JSON object, with no other text.'}]);a.equal(input.length,1);
   a.equal(B.normalize(payload({input,instructions:'Return only one JSON object, with no other text.'})).input,input);
 });
-test('non-search, schema and plain-text requests retain their exact serialized payloads and replies',async()=>{
+test('non-search requests stay byte-identical; search schema and text requests gain only the date rule',async()=>{
   for(const p of [payload({tools:undefined}),payload({tools:[]}),payload({tools:[{type:'file_search'}]}),payload({text:{format:{type:'json_schema',name:'result',strict:true,schema:{type:'object'}}},max_tool_calls:2}),payload({text:{format:{type:'text'}},max_tool_calls:1})]){
-    const r=reply('plain response'),before=JSON.stringify(B.limit(p));reset(r);
+    const r=reply('plain response'),before=JSON.stringify(B.limit(liveRules.withLiveRule(p)));reset(r);
     a.equal(B.normalize(p),p);const got=await B.send(p);a.equal(JSON.stringify(calls[0]),before);a.deepEqual(got,r);
   }
 });
@@ -96,7 +98,7 @@ test('malformed JSON fails, carries no raw reply and is never cached; a later va
   }
 });
 test('a raw cached or in-flight plain-search reply cannot bypass JSON validation for an affected caller',async()=>{
-  const p=payload(),sent=B.limit(B.normalize(p)),key=B.key(sent);reset();
+  const p=payload(),sent=B.limit(B.normalize(liveRules.withLiveRule(p))),key=B.key(sent);reset();
   B.cache.set(key,{savedAt:Date.now(),value:reply('not JSON')});a.equal((await B.send(p)).ok,false);a.equal(calls.length,0);
   B.cache.clear();B.inflight.set(key,Promise.resolve(reply('not JSON')));a.equal((await B.send(p)).ok,false);a.equal(calls.length,0);B.inflight.clear();
 });
@@ -170,11 +172,67 @@ for(const kind of ['geo','population','tax','primary'])test('the '+kind+' correc
   B.correction('none');
 });
 test('version labels, CRLF and the audited bypasses remain correct',()=>{
-  a.equal(B.VERSION,'BE_AIV_v5136');a.doesNotMatch(source,/(?<!\r)\n/);
+  a.equal(B.VERSION,'BE_AIV_v5137');a.doesNotMatch(source,/(?<!\r)\n/);
   a.doesNotMatch(source.split('\n').filter(l=>!l.trimStart().startsWith('//')).join('\n'),/BE_AIV_v5134/);
   a.match(source,/const V5134_AD_SHAPE=/);a.match(source,/function v5134SearchLimit/);
   const contacts=source.slice(source.indexOf('const HELP_CONTACTS_V5126='),source.indexOf('globalThis.__aivServingV5102=true'));
   a.match(contacts,/v2776OpenAIApiRequestJsonRawDirect/);a.match(contacts,/type:'web_search'/);a.doesNotMatch(contacts,/json_object/);
   const stable=source.slice(source.indexOf('function v2712PrimaryPayload'),source.indexOf('async function v2712UniversalStableEvaluation'));
   a.doesNotMatch(stable,/web_search/);
+});
+
+// Synthetic provider fixtures test plumbing, not the factual accuracy of future announced rates.
+function searchedReply(parsed,url='https://www.cms.gov/newsroom/fixture-premiums'){
+ const r=reply(JSON.stringify(parsed));
+ r.json.output[0].action.sources=[{url,title:'CMS premium announcement'}];
+ r.json.output[1].content[0].annotations[0]={type:'url_citation',url,title:'CMS premium announcement'};
+ return r;
+}
+test('completed search provenance survives universal rendering, model-only gate and publication',async()=>{
+ const q='What is the Medicare Part B premium for 2027?',url='https://www.cms.gov/newsroom/fixture-premiums';
+ const fixture={intent:'direct_answer',answer:'$209.40 per month',why:'CMS announced a standard monthly premium of $209.40 for 2027.',evidence:'CMS announced a standard monthly premium of $209.40 for 2027.',sourceUrl:url,sourceBasis:'CMS',confidence:'High confidence',answerList:[]};
+ reset(searchedReply(fixture));
+ await B.context.run({raw:q,state:{}},async()=>{
+  const initial=await B.universal(q,true);a.ok(initial);a.equal(calls.length,1);
+  const facts=B.facts(q,'DIRECT_ANSWER',initial),rendered=B.render(q,facts);
+  a.equal(rendered.evidence,fixture.evidence);a.ok(rendered.liveSearchV5137);
+  const body=B.modelFallback(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(rendered),'NONE','NOT_REQUIRED');
+  const c=B.parse(body);a.equal(c.sourceUrl,url);a.equal(c.evidence,fixture.evidence);a.equal(c.technicalDiagnostics.sourceClaimSuppressed,'NO');
+  a.match(liveRules.sourceForCheck(c,q),/The search reported: CMS announced/);
+  process.env.ANTHROPIC_API_KEY='offline-placeholder';replies=[{ok:true,json:{output_text:JSON.stringify({ok:false,answer:'The premium is not confirmed. Check the CMS website.'})}}];
+  const review=await B.check(q,body);delete process.env.ANTHROPIC_API_KEY;
+  a.ok(review);a.match(calls[1].input,/The search reported: CMS announced a standard monthly premium of \$209\.40/);
+  a.match(calls[1].instructions,/SAFETY REVIEW/);
+  const final=B.parse(B.finalize(q,B.finalText(body)));a.ok(final);a.equal(final.sourceUrl,url);a.equal(final.evidence,fixture.evidence);a.equal(final.sourceRemovedV3700,false);
+ });
+});
+test('auto without a completed search, an unrelated URL, or a different answer gets no live protection',async()=>{
+ const q='What is the fixture amount?',url='https://www.cms.gov/fixture';
+ const fixture={intent:'direct_answer',answer:'$209.40',why:'A fixture.',evidence:'$209.40',sourceUrl:url,sourceBasis:'CMS'};
+ for(const state of ['absent','in_progress','failed','wrong_url']){
+  const r=searchedReply(fixture,state==='wrong_url'?'https://example.org/other':url);
+  if(state==='absent')r.json.output.shift();else if(state!=='wrong_url')r.json.output[0].status=state;
+  reset(r);await B.context.run({raw:q,state:{}},async()=>{
+   const body=await B.universal(q,true),c=B.parse(B.modelFallback(q,body,'NONE','NOT_REQUIRED'));
+   a.equal(c.sourceUrl,'',state);a.equal(liveRules.sourceForCheck(c,q,B.context.getStore()),'',state);
+  });
+ }
+ reset(searchedReply(fixture,url));await B.context.run({raw:q,state:{}},async()=>{
+  const body=await B.universal(q,true),c=B.parse(body);c.answer='$999';
+  a.equal(B.parse(B.modelFallback(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(c),'NONE','NOT_REQUIRED')).sourceUrl,'');
+ });
+});
+test('transport provenance applies to other routes and cached replies but never another request',async()=>{
+ const q='What is the postage price?',url='https://www.usps.com/fixture';
+ const fixture={answer:'$0.82',explanation:'The current price is 82 cents.',sourceUrl:url};reset(searchedReply(fixture,url));
+ for(const route of ['verified-source/general-fact/v3279','brand-new-route'])await B.context.run({raw:q,state:{}},async()=>{
+  await B.send(payload());const c={route,answer:fixture.answer,sourceUrl:url,source:'USPS',status:'ANSWERED'};
+  const fixed=B.parse(B.modelFallback(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(c),'NONE','NOT_REQUIRED'));
+  a.equal(fixed.sourceUrl,url);a.match(liveRules.sourceForCheck(fixed,q),/82 cents/);
+ });
+ a.equal(calls.length,1);
+ await B.context.run({raw:'A different question',state:{}},async()=>{
+  const c={answer:fixture.answer,sourceUrl:url,source:'USPS'};
+  a.equal(B.parse(B.modelFallback(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(c),'NONE','NOT_REQUIRED')).sourceUrl,'');
+ });
 });

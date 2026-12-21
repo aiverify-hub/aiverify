@@ -51,7 +51,10 @@ function preserve(text,quotes,fn){
  s=s.replace(/https?:\/\/[^\s<>"']+/g,u=>'\uE000'+(saved.push(u)-1)+'\uE001');
  return fn(s).replace(/\uE000(\d+)\uE001/g,(_,i)=>saved[+i]);
 }
-function wording(text,quotes=[]){return preserve(text,quotes,s=>s
+const WORDS_NOT_FOUND='Those exact words were not found in the Scriptures we searched.';
+function wording(text,quotes=[]){return preserve(text,quotes.concat(WORDS_NOT_FOUND),s=>s
+ // Normalize the whole noun phrase before replacing its individual words.
+ .replace(/\bScriptures?\s+of\s+(?:the\s+)?(?:Scriptures?|Bible|KJV)\b/gi,'Scriptures')
  // Misspellings a model makes of this one word.
  .replace(/\b(?:Scriptsures?|Scripturess)\b/gi,'Scriptures')
  .replace(/\bScripts(?=\s+(?:also\s+)?(?:call|commend|command|teach|say|warn|permit|allow|forbid|require|condemn|show|recognize|treat)\b)/g,'Scriptures')
@@ -61,6 +64,7 @@ function wording(text,quotes=[]){return preserve(text,quotes,s=>s
  .replace(/\bthe\s+Scriptures?\b/gi,'Scriptures')
  .replace(/\bScripture\s+(shows|says|teaches|states|warns|calls|records|describes|tells|gives|invites|promises|forbids|commands)\b/gi,(_,v)=>'Scriptures '+({teaches:'teach'}[v.toLowerCase()]||v.slice(0,-1)))
  .replace(/\bScripture\b/gi,'Scriptures')
+ .replace(/\bScriptures\s+of\s+Scriptures\b/gi,'Scriptures')
  .replace(/\bScriptures\s+(repeatedly|clearly|plainly|often|also|consistently|simply|directly)\s+(shows|says|teaches|states|warns|calls|describes|tells|gives|invites|promises|forbids|commands|speaks|encourages|reminds|urges)\b/gi,(_,a,v)=>'Scriptures '+a+' '+({teaches:'teach'}[v.toLowerCase()]||v.slice(0,-1)))
  .replace(/\bScriptures\s+(is|was|has|does|shows|says|teaches|contains|includes|offers|describes)\b/gi,(_,v)=>'Scriptures '+({is:'are',was:'were',has:'have',does:'do',contains:'contain',includes:'include',offers:'offer',describes:'describe',shows:'show',says:'say',teaches:'teach'}[v.toLowerCase()])));}
 function homework(text){return /\b(?:(?:you\s+(?:can|should|could|need to)|please|try to)\s+)?(?:search\s+(?:online|the web|the internet|google|youtube)|search\s+for\s+(?:(?:a|an|the|some|reputable|reliable|how[- ]to)\s+)*(?:videos?|tutorials?|answers?|sources?|information)|search\s+for\s+["“‘']|search\s+(?:a|the|any)\s+(?:video|tutorial)\s+(?:site|website|platform)|search\s+(?:for\s+)?[^.!?]{1,80}\s+(?:there|on\s+(?:youtube|google)|online)|google\s+(?:it|this)|look\s+(?:it|this)\s+up|do\s+your\s+own\s+research)\b/i.test(text);}
@@ -143,7 +147,7 @@ function errors(c,raw,quotes=[]){
  const own=fields(c).map(t=>{let s=t;for(const q of quotes)s=s.split(q).join('');return s.replace(/https?:\/\/\S+/g,'');}).join('\n');
  if(!String(c.source||c.sourceBasis||'').trim()||c.showSource===false||c.hideSourceBasis===true||c.suppressSourceBasis===true||c.sourceRemovedV3700===true||!c.sourceDecisionV3700||c.sourceDecisionV3700.state!=='VISIBLE')out.push('SOURCE_LINE_MISSING');
  if(own.split(/(?<=[.!?;])\s+|\n/).some(t=>searchOnly(t)&&!answersToo(t))||isSearchUrl(c.actionLinkUrl))out.push('HOMEWORK_INSTEAD_OF_DELIVERY');
- if(/\b(?:Bible|KJV)\b|\bthe\s+Scriptures?\b/i.test(own))out.push('SCRIPTURES_WORDING');
+ if(/\b(?:Bible|KJV)\b|\bthe\s+Scriptures?\b/i.test(own.split(WORDS_NOT_FOUND).join('')))out.push('SCRIPTURES_WORDING');
  if(videoRequest(raw)&&!hasVideoLink(c)&&!prose.includes('AIVerify cannot provide a verified how-to video link for this request.'))out.push('REQUESTED_VIDEO_NOT_DELIVERED_OR_DECLINED');
  if(comfortBlame(raw,PROSE.filter(k=>k!=='supportingInformation'&&k!=='additionalInformation'&&typeof c[k]==='string').map(k=>{let t=c[k];for(const q of quotes)if(q)t=t.split(q).join(' ');return t;}).join('\n')))out.push('COMFORT_WORDS_IMPLY_BLAME');
  if(correctiveFirst(raw,c.policyScripturesT310))out.push('COMFORT_PASSAGE_IMPLIES_BLAME');
