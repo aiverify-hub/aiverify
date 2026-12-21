@@ -6,8 +6,8 @@ Object.assign(process.env,{PORT:'0',AIV_TEST_EXPORTS:'1',AIV_LOCAL_TEST_NO_GUEST
 for(const k of ['OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY'])delete process.env[k];
 const http=require('node:http'),listen=http.Server.prototype.listen;http.Server.prototype.listen=function(){return this;};
 let webFails=false,replies=[],calls=[],reader=null;const m={exports:{}};
-const B=vm.compileFunction(source+'\nopenaiApiRequestJson=stubAi;v5133ReadAdPicture=stubRead;return {server,last:v5134ScamSentence,make:v2665ContractText,shared:openAIStableQuestionEvaluation,plain:v2864PlainQuestionAttempt,recover:v2864RecoverOrdinaryQuestion,parse:v3279ContractFromBody,asks:v5134AsksScamVerdict,bare:v5133BareScamVerdict,empty:v5134EmptyScamAnswer,review:ANALYTICS_REVIEW_V2889};',['module','exports','require','__filename','__dirname','stubAi','stubRead'],{filename:file})(m,m.exports,require('node:module').createRequire(file),file,path.dirname(file),
-  async p=>{calls.push(p);if(webFails&&p.tools)return {ok:false};if(webFails&&!/Return plain text in exactly this form/.test(p.input))return {ok:false};const t=replies.shift();if(t&&t.answer)return {ok:true,json:{output_text:JSON.stringify(t),output:[]}};return t?{ok:true,json:{output_text:'ANSWER: '+t+'\nEXPLANATION: The ad asks for a gift card before the item can be seen.\nSOURCE: x',output:[]}}:{ok:false};},(...x)=>reader(...x));
+const B=vm.compileFunction(source+'\nopenaiApiRequestJson=stubAi;v5133ReadAdPicture=stubRead;return {server,last:v5134ScamSentence,make:v2665ContractText,shared:openAIStableQuestionEvaluation,plain:v2864PlainQuestionAttempt,recover:v2864RecoverOrdinaryQuestion,parse:v3279ContractFromBody,asks:v5134AsksScamVerdict,depends:v5102DependsNotVerdict,empty:v5134EmptyScamAnswer,supplied:v5134SuppliedScamCheck,speak:v5134SpeakScamAnswer,number:v2861NumericQuestion,prep:v3700FinalizePublicBody,review:ANALYTICS_REVIEW_V2889};',['module','exports','require','__filename','__dirname','stubAi','stubRead'],{filename:file})(m,m.exports,require('node:module').createRequire(file),file,path.dirname(file),
+  async p=>{calls.push(p);if(webFails&&p.tools)return {ok:false};if(webFails&&!/Return plain text in exactly this form/.test(p.input))return {ok:false};const t=replies.shift();if(t&&t.text)return {ok:true,json:{output_text:t.text,output:[{type:'message',content:[{type:'output_text',text:t.text,annotations:[{type:'url_citation',url:'https://example.org/alert',title:'Breeder fraud alert'}]}]}]}};if(t&&t.answer)return {ok:true,json:{output_text:JSON.stringify(t),output:[]}};return t?{ok:true,json:{output_text:'ANSWER: '+t+'\nEXPLANATION: The ad asks for a gift card before the item can be seen.\nSOURCE: x',output:[]}}:{ok:false};},(...x)=>reader(...x));
 const {request}=require('./route-harness.cjs');
 test.after(()=>{B.server.close();http.Server.prototype.listen=listen;});
 // ---- the page's own code, with a store and a reply we can hold back
@@ -51,31 +51,48 @@ test('a refused save drops the pass; a different error, a typed token or a newer
 // ---- the second draft
 const answer=async(q,...r)=>{replies=r;calls=[];process.env.OPENAI_API_KEY='offline-placeholder';let out;try{out=await B.plain(q,false);}finally{delete process.env.OPENAI_API_KEY;}return {answer:out?B.parse(out).answer:'',calls:calls.length};};
 const gift='Is this ad a scam? "Pay by gift card today."',useful='AIVerify cannot provide a definitive answer, but the request for a gift card is a warning sign. Do not pay.';
-test('useful advice is kept, and an empty second draft never replaces the first',async()=>{
+const because='The ad asks for a gift card before the item can be seen.';
+test('useful advice is kept; a label is spoken from its own reasons, with no second draft that could change it',async()=>{
   a.deepEqual(await answer(gift,useful,'Scam'),{answer:useful,calls:1});
-  a.deepEqual(await answer(gift,'Likely scam','AIVerify cannot provide an answer.'),{answer:'Likely scam',calls:2});
-  a.deepEqual(await answer(gift,'Likely scam','Scam'),{answer:'Likely scam',calls:2});
-  a.equal((await answer(gift,'Likely scam')).answer,'Likely scam');
-  const better='Likely a scam: it demands a gift card, so do not pay.';a.deepEqual(await answer(gift,'Scam',better),{answer:better,calls:2});
-  a.deepEqual(await answer(gift,'AIVerify cannot provide a verified answer for this request.',better),{answer:better,calls:2});
+  a.deepEqual(await answer(gift,'Likely scam','This looks like an ordinary offer.'),{answer:'Likely scam. '+because,calls:1});
+  a.deepEqual(await answer(gift,'AIVerify cannot provide a verified answer for this request.','This looks ordinary.'),{answer:because,calls:1});
+  a.equal(B.speak(gift,'Not enough evidence','One. Two is here. Three is here. Do not send money.'),'Not enough evidence. One. Two is here. Do not send money.');
+  a.match(B.speak(gift,'Likely scam',''),/^Likely scam\. Do not pay or share/);a.equal(B.speak(gift,'We cannot provide an answer.',''),'');
+  a.equal(B.speak('Is a tomato a fruit?','Yes','x'),'Yes');
+  const legit='Is this Etsy ad legit? "Walnut boards. Not a scam!"',scam='Is this ad a scam? "Walnut boards, 100% legit."',both='Is this legit or a scam? "Walnut boards for sale."',why='The ad names Etsy.',first=(q,l)=>B.speak(q,l,why).replace(' '+why,'');
+  for(const [q,l] of [[legit,'Yes'],[scam,'No'],[scam,'Yes'],[legit,'No'],[legit,'It looks legit'],[scam,'Not a scam.'],[scam,'No, this is not a scam'],[both,'Yes']])a.equal(first(q,l),'AIVerify cannot confirm it from the wording alone.',q+l);
+  for(const [q,l] of [[both,'Likely scam'],[legit,'Not legit'],[legit,'No, likely a scam'],[legit,'Not enough evidence']])a.equal(first(q,l),l+'.',q+l);
+  a.equal(B.speak(legit,'Yes','The ad alone cannot confirm it is legit.'),'The ad alone cannot confirm it is legit.');
+  const plain='The ad alone cannot confirm it is legitimate, but it shows none of the common scam signs.';
+  for(const q of [legit,scam,both])for(const l of ['Yes. ','No. ','Yes \u2014 '])a.equal(B.speak(q,l+plain,why),plain);
+  for(const x of ['Yes. It asks for a gift card, so do not pay.','No. It is likely a scam: there is no way to see the item.','Yes, this is likely a scam because it cannot be verified.'])a.equal(B.speak(scam,x,why),x);
+  a.equal(B.speak('Is a tomato a fruit?','Yes. '+plain,why),'Yes. '+plain);
+  // Real answers from the Dec 21 ad runs: honest Walmart and Chewy ads that were called a scam, and two real scams.
+  const walmart='A free trial and cancel-anytime terms are common for membership programs, and the web address named is Walmart\'s own. Scam messages can copy real offers and use look-alike links, so never give card numbers to someone who contacted you.',chewy='The ad shows no gift card, wire, crypto or payment-app request, no price far below normal and no pressure or deadline. A first-order discount is a common retail promotion.';
+  for(const l of ['No','Yes']){const c={status:'ANSWERED',answer:l,why:walmart};B.depends(c,'Is this a scam? "Try Walmart+ free for 30 days. walmart.com/plus"');a.match(c.answer,/^AIVerify cannot confirm it from the wording alone\. A free trial/);}
+  a.equal(B.speak(scam,'Yes. '+chewy,chewy),'AIVerify cannot confirm it from the wording alone. '+chewy);
+  a.equal(B.speak(scam,'No, nothing in this listing is a common scam sign, though it cannot be proven safe.',why),'Nothing in this listing is a common scam sign, though it cannot be proven safe.');
+  const boots='The ad has multiple FTC-identified scam warning signs: an unfamiliar seller and an unusually steep discount. Do not click or purchase through this link.',prize='The FTC says legitimate sweepstakes do not require you to pay a fee. Scammers may impersonate Publishers Clearing House; requesting payment by a prepaid card is a clear scam warning sign. Do not pay.';
+  for(const t of [boots,prize])for(const l of ['No','Yes'])a.equal(B.speak(scam,l,t),'This shows warning signs of a scam. '+t);
+  for(const x of ['No \u2014 this is very likely a tech-support scam; do not call that number.','Yes, this is very likely a scam. There is no way to see it.'])a.equal(B.speak(both,x,why),x);
 });
 test('a word question or a plain fact keeps its short answer; a scam check does not',async()=>{
   a.deepEqual(await answer('Which word means genuine, legitimate or fraudulent?','Legitimate.','Scam'),{answer:'Legitimate.',calls:1});
-  for(const q of ['Which word means genuine, legitimate or fraudulent?','What is another word for fraud?','Is theft worse than fraud?','What is phishing?','Did Enron commit fraud?','Is insurance fraud a crime?','What is worse, theft or fraud?','Is fraud a felony in Ohio?','Is fraud a synonym for scam?','Can dogs see color?'])a.equal(B.asks(q),false,q);
+  for(const q of ['Which word means genuine, legitimate or fraudulent?','What is another word for fraud?','Is theft worse than fraud?','What is phishing?','Did Enron commit fraud?','Is insurance fraud a crime?','What is worse, theft or fraud?','Is fraud a felony in Ohio?','Is fraud a synonym for scam?','Can dogs see color?','How many years can you get for check fraud under current law in Tennessee?','How much is the current price of a credit check with fraud monitoring?','How do I check for fraud on my credit report?','Can you check fraud?','Is this quote real? "The only thing we have to fear is fear itself."'])a.equal(B.asks(q),false,q);
   for(const q of ['Is this a scam?','Scam or legit? free iPhone','is temu legit','Does this look like a scam','Is this email from Amazon phishing?','Tell me if this is a scam','Check this ad for scam signs: win big','Is it a legit company','This legit?','I got a text about a toll. Is it real or a scam?','Is www.shoes-deal.shop a legit site?','How likely is it that this is a scam?','Does this message show signs of fraud?',"I can't tell if it\u2019s a scam"])a.equal(B.asks(q),true,q);
 });
 test('two empty drafts pass the question on; a failed live lookup still judges the ad by its own words',async()=>{
-  a.equal((await answer(gift,'AIVerify cannot provide a verified answer for this request.','We cannot provide an answer.')).answer,'');
   const live='Is this a scam? "Bob Moore Ford: 0% APR for 60 months on select 2026 F-150 models today, current price in store."',good='The ad alone cannot confirm it, but it shows no common scam sign, so call the dealer on a number you find yourself.';
   const recover=async(q,...r)=>{replies=r;calls=[];webFails=true;process.env.OPENAI_API_KEY='offline-placeholder';try{return B.parse(await B.recover(q,'',{})).answer;}finally{webFails=false;delete process.env.OPENAI_API_KEY;}};
   a.equal(await recover(live,good),good);a.ok(calls.some(p=>p.tools),'the live lookup is tried first');
   a.match(await recover('What is the weather forecast for Tulsa?','72'),/could not be completed/);
+  for(const x of ['How many years can you get for check fraud under current law in Tennessee?','How much is the current price of a credit check with fraud monitoring?','Is the current price of Lifelock legit?'])a.match(await recover(x,'Up to $20.'),/could not be completed/,x);
+  a.equal(B.number(live),false);a.equal(B.number('How much is the current price of a credit check with fraud monitoring?'),true);
 });
 test('the shared step does not accept a bare No for a scam check, but does for an ordinary question',async()=>{
   const run=async(q,...r)=>{replies=r.map(x=>({answer:x,explanation:'You can see the couch first.',responseType:'question',requiresLiveVerification:false,confidence:'High confidence'}));calls=[];process.env.OPENAI_API_KEY='offline-placeholder';try{return await B.shared(q);}finally{delete process.env.OPENAI_API_KEY;}};
   const q='Is this Marketplace listing a scam? "Gray sectional couch, $300. You are welcome to come see it first; cash on pickup."',good='No scam sign appears, but see the couch before you pay.';
-  let r=await run(q,'No',good);a.equal(r.answer,good);a.equal(calls.length,2);a.match(calls[0].input,/Never answer with only Yes or No/);
-  r=await run(q,'No','No');a.notEqual(r&&r.ok,true);
+  let r=await run(q,'No',good);a.equal(r.answer,'AIVerify cannot confirm it from the wording alone. You can see the couch first.');a.equal(calls.length,1);a.match(calls[0].input,/Never answer with only Yes or No/);
   r=await run('Is a tomato a fruit?','Yes');a.equal(r.answer,'Yes');a.equal(calls.length,1);a.doesNotMatch(calls[0].input,/scam sign/);
 });
 test('the one publish step: a label from any answer path becomes a sentence; other answers pass through untouched',async()=>{
@@ -83,22 +100,28 @@ test('the one publish step: a label from any answer path becomes a sentence; oth
   const body=(ask,ans,why)=>B.make(ask,{route:'x/any',classification:'FACTUAL',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',answer:ans,why,evidence:why,source:'OpenAI model knowledge',sourceBasis:'OpenAI model knowledge',confidence:'High confidence'});
   const last=async(ask,b,...r)=>{replies=r;calls=[];process.env.OPENAI_API_KEY='offline-placeholder';try{const o=await B.last(ask,b);return {o,answer:B.parse(o).answer,calls:calls.length};}finally{delete process.env.OPENAI_API_KEY;}};
   const why='The ad lets you visit and meet the parents before paying. Check the breeder yourself first. More text.',good='No scam sign appears, but meet the breeder before you pay.';
-  a.deepEqual((({answer,calls})=>({answer,calls}))(await last(q,body(q,'No',why),good)),{answer:good,calls:1});
-  a.equal((await last(q,body(q,'No',why),'No')).answer,'The ad lets you visit and meet the parents before paying. Check the breeder yourself first.');
-  a.equal((await last(q,body(q,'Likely scam',why))).answer,'The ad lets you visit and meet the parents before paying. Check the breeder yourself first.');
+  for(const label of ['No','Likely scam','Not enough evidence']){const r=await last(q,body(q,label,why),good);a.equal(r.answer,(label==='No'?'AIVerify cannot confirm it from the wording alone':label)+'. The ad lets you visit and meet the parents before paying. Check the breeder yourself first.');a.equal(r.calls,0);}
   for(const [ask,ans] of [[q,good],['Is a tomato a fruit?','Yes']]){const b=body(ask,ans,why),r=await last(ask,b,'x');a.equal(r.o,b);a.equal(r.calls,0);}
-  a.match(source,/body=await v5134ScamSentence\(input,body\);/);
+  a.match(source,/body=v5134ScamSentence\(input,body\);/);
   for(const x of ['Is this puppy ad real? "Teacup Yorkie, $400"','Is this real? Post: "WALMART is giving away air fryers"','Is this a real deal? "Save $200"'])a.equal(B.asks(x),true,x);
   for(const x of ['Is this ring real gold?','Is it real that sharks can smell blood?','Are dinosaurs real?'])a.equal(B.asks(x),false,x);
 });
-test('an answer that also says "search for it" keeps its answer part; one with nothing else uses its explanation',()=>{
-  const P=require('../modules/answer-publication.cjs'),run=(answer,explanation='The ad describes an ordinary product. More detail.')=>{const c={answer,explanation};P.prepare(c,'Is this Etsy ad legit? "Walnut boards. Shop on Etsy."');return c.answer;};
-  a.equal(run('The ad alone cannot confirm it is legit, but it shows no common scam sign, so type etsy.com yourself and search for the shop there.'),'The ad alone cannot confirm it is legit, but it shows no common scam sign.');
+test("a sourced warning keeps its verdict, its warning and its source when it is published",async()=>{
+  const q='Is this puppy ad a scam? "AKC Labrador puppies, $1,800. Visit us and meet the parents."';
+  replies=[{text:'ANSWER: Likely scam.\nEXPLANATION: The listing uses a real breeder name. The photographs match its website. The breeder warns this is an impersonator. Do not send money.\nSOURCE: Breeder fraud alert'},'This looks like an ordinary offer because you can visit before paying.'];calls=[];
+  process.env.OPENAI_API_KEY='offline-placeholder';let out;try{out=await B.last(q,await B.plain(q,true));}finally{delete process.env.OPENAI_API_KEY;}
+  const c=B.parse(out);a.equal(calls.length,1);a.match(c.answer,/^Likely scam\. The listing.*impersonator\. Do not send money\.$/);a.match(c.source,/Breeder fraud alert/);a.match(String(c.sourceUrl),/example\.org\/alert/);
+});
+test('search advice is left out, but never a warning, a condition or half a sentence',()=>{
+  const P=require('../modules/answer-publication.cjs'),run=(answer,explanation='The ad describes an ordinary product. More detail.',q='Is this Etsy ad legit? "Walnut boards. Shop on Etsy."')=>{const c={answer,explanation};P.prepare(c,q);a.ok(!P.errors(c,q).includes('HOMEWORK_INSTEAD_OF_DELIVERY'),c.answer);return c.answer;};
+  for(const whole of ['The ad alone cannot confirm it is legit, but it shows no common scam sign, so type etsy.com yourself and search for the shop there.','You can send a deposit, but do not pay until you search online for the owner and verify the lease.','It is an ordinary offer.'])a.equal(run(whole),whole);
+  a.equal(run('Meet the breeder first. Never send a deposit before you meet, and search online for the kennel.'),'Meet the breeder first. Never send a deposit before you meet, and search online for the kennel.');
   a.equal(run('No scam sign appears in this ad; search online for the shop.'),'No scam sign appears in this ad.');
+  a.equal(run('If your car was made before 2020, then search online for its recall number.','A recall applies by model and year.'),'A recall applies by model and year.');
   a.equal(run('Search online for the shop.'),'The ad describes an ordinary product. More detail.');
   a.equal(run('Search online for the shop.',''),'AIVerify cannot provide a verified answer for this request.');
   a.equal(run('It is an ordinary offer. Search online for the shop.'),'It is an ordinary offer.');
-  a.equal(run('It is an ordinary offer.'),'It is an ordinary offer.');
+  a.equal(run('Avoid contact with the blue water in the tank.','Turn off the valve first.','How should I replace a toilet tank cleaner?'),'Turn off the valve first.');
 });
 // ---- the picture
 test('everyone who waited on a failed or wordless read is recorded as a failure; a good read is not',async()=>{

@@ -4797,8 +4797,8 @@ async function openAILiveSourceEvaluation(primary, diagnostics){
   const evidence=capitalizeUserFacingChunk(removeFollowUpOfferWording(completeEvidenceOrFallback(parsed.evidence || why, 'LIVE SOURCE FACTUAL', claim)));
   const sourceBasis=compactPrimarySourceName(primaryTitle, primaryUrl) || capitalizeUserFacingChunk(clean(parsed.sourceBasis || ((primaryTitle||primaryDomain) ? (primaryTitle||primaryDomain) : 'Primary source')));
   const supporting=capitalizeUserFacingChunk(removeFollowUpOfferWording(parsed.supportingInformation || ''));
-  const parsedAnswer=clean(removeFollowUpOfferWording(parsed.answer || ''));
-  if(v5134EmptyScamAnswer(primary,parsedAnswer))return {ok:false,errorType:'scam_check_label_only',sources:sources};
+  const givenAnswer=clean(removeFollowUpOfferWording(parsed.answer || '')),parsedAnswer=v5134SpeakScamAnswer(primary,givenAnswer,parsed.why||parsed.evidence);
+  if(givenAnswer&&!parsedAnswer)return {ok:false,errorType:'scam_check_label_only',sources:sources};
   const parsedAnswerList=Array.isArray(parsed.answerList)?parsed.answerList.map(function(x){return clean(removeFollowUpOfferWording(x));}).filter(Boolean).slice(0,10):[];
   const live={ok:true,model:model,analysisResult:analysis,claim:clean(parsed.claim || claim).replace(/[?]+$/,'').trim(),answer:parsedAnswer,answerList:parsedAnswerList,why:why,confidence:confidenceForLiveResult(parsed,sourceCount,primaryDomain),evidence:evidence,sourceBasis:sourceBasis,primarySourceTitle:primaryTitle,primarySourceUrl:primaryUrl,supportingInformation:supporting,sourceCount:sourceCount,primaryDomain:primaryDomain,sources:sources};
   return polishLiveSourceResultForDisplay(primary, live);
@@ -5338,8 +5338,9 @@ async function openAIStableQuestionEvaluation(primary){
     const parsed=outputText
       ? extractJsonObjectFromText(outputText)
       : null;
-    // V5134: a scam check answered with only Yes, No or a label is not an answer here either: try again, then the next answer step.
-    const drafted=normalizeParsed(parsed),normalized=drafted&&drafted.answer&&v5134EmptyScamAnswer(raw,drafted.answer)?null:drafted;
+    // V5134: here too a label for a scam check is spoken in full; "cannot provide an answer" with no reasons is no answer.
+    const drafted=normalizeParsed(parsed),spoken=drafted&&drafted.answer?v5134SpeakScamAnswer(raw,drafted.answer,String(drafted.verdict||'').replace('The input was evaluated as stable general knowledge.','')):'';
+    const normalized=drafted&&drafted.answer?(spoken?Object.assign(drafted,{answer:spoken}):null):drafted;
 
     diagnostics[prefix+'ParseResult']=normalized
       ? (normalized.currentVerificationRequired ? 'current_verification_required' : 'parsed')
@@ -26716,7 +26717,8 @@ async function v2760SinglePassStableEvaluation(raw){
     'Explanation must add only useful supporting facts and must not repeat or rephrase answer. Leave explanation empty when no distinct fact is useful. It must never identify a different item/value/name/term as actually correct, proper, more accurate, or more standard than answer.',
     'Never use unexplained placeholders such as N, X, or Y in user-facing text.',
     'For comparisons, answer the requested comparison directly. For Who, Which, or other direct-entity questions, answer with only the complete role-bearing name, agency, organization, branch, organ, person, place, blood type, item, or category that actually performs the requested action or relationship; never return only a jurisdiction, modifier, abbreviation, or word copied from the question, and never substitute a definition or background sentence. Use the complete official name for agencies, departments, offices, and organizations. For paired questions label each target.',
-    'For how-many questions, answer must be the number only. The explanation or evidence must explicitly name the complete requested entity, body part, quantity type, unit, and scope qualifiers so the number can be validated against the exact question. For yes/no questions, answer must begin Yes or No.',
+    'For how-many questions, answer must be the number only. The explanation or evidence must explicitly name the complete requested entity, body part, quantity type, unit, and scope qualifiers so the number can be validated against the exact question.',
+    v5134AsksScamVerdict(raw)?'For a scam check, answer is one or two full sentences and never begins with Yes or No.':'For yes/no questions, answer must begin Yes or No.',
     'Source basis must name a specific authority when appropriate or use neutral wording such as Established references. Never use General, Common, knowledge, or source-specific wording.',
     'For a declarative claim, leave answer empty and use analysisResult as Accurate, Inaccurate, Mixed / Partly Accurate, Misleading, Unsupported / Not verified, or Needs more evidence.',
     'Input: '+raw
@@ -30284,7 +30286,7 @@ function v2861OrdinaryQuestion(raw){
   return true;
 }
 function v2861NumericQuestion(raw){
-  if(v5134AsksScamVerdict(raw))return false; // V5134: "price" or "cost" inside a pasted ad does not make the scam check a number question
+  if(v5134SuppliedScamCheck(raw))return false; // V5134: "price" or "cost" inside a pasted ad does not make the scam check a number question
   const s=v2856Normalized(raw);
   if(/^(?:how many|how much|how long|when|what year|what date|what age)\b/.test(s))return true;
   if(/^(?:what|which|who)\b/.test(s)&&/\b(?:deadliest|oldest|youngest|fastest|largest|smallest|highest|lowest|most|least)\b/.test(s))return false;
@@ -30549,14 +30551,11 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
     v2864DiagnosticLog(useWeb?'plain-live':'plain-stable',{model:model,http:response&&response.statusCode||response&&response.errorType||'failed',parse:output?'plain-output-rejected':'no-output',validation:'FAIL'},started);
     return '';
   }
-  // V5134: a scam question answered with only a label, or with "cannot provide an answer", gets one more no-search try (no search fee).
-  // The second draft is used only if it says something. If it is empty too, a first label stands, but "cannot provide an answer"
-  // is passed on as no answer, so the next answer step gets its turn.
-  if(!useWeb&&v5134EmptyScamAnswer(raw,parts.answer)){
-    if(secondTry)return '';
-    const again=await v2864PlainQuestionAttempt(raw,false,true);
-    if(again||!v5133BareScamVerdict(raw,parts.answer))return again;
-  }
+  // V5134: a label is spoken in full from its own reasons. "Cannot provide an answer" with no reasons gets one more no-search try,
+  // then is passed on as no answer, so the next answer step gets its turn.
+  const spoken=v5134SpeakScamAnswer(raw,parts.answer,parts.explanation);
+  if(!spoken)return useWeb||secondTry?'':v2864PlainQuestionAttempt(raw,false,true);
+  parts.answer=spoken;
   const sourceName=useWeb?(clean(parts.source)||clean(sources[0]&&sources[0].title)||v2864SourceNameFromUrl(sourceUrl)||'Current reliable sources'):'OpenAI model knowledge';
   if(typeof v3476ExplanationContradictsAnswer==='function'&&v3476ExplanationContradictsAnswer(raw,parts.answer,parts.explanation)){
     v2864DiagnosticLog(useWeb?'plain-live':'plain-stable',{model:model,http:response&&response.statusCode||200,parse:'plain-answer-explanation-conflict',validation:'FAIL'},started);
@@ -30608,7 +30607,7 @@ async function v2864RecoverOrdinaryQuestion(raw,serialized,requestState){
     if(requestState&&requestState.aborted)return '';
     if(live)return live;
     // V5134: a scam check can still judge the ad's own words when every live lookup failed; it never claims to have looked.
-    const scamCheck=v5134AsksScamVerdict(raw);
+    const scamCheck=v5134SuppliedScamCheck(raw);
     if(!scamCheck&&(sourceBoundSpecial||v2864RequiresVerifiedLiveOnly(raw)))return v2864NonfinalCurrentRetry(raw,'verified_live_only_routes_failed');
     const qualifiedStable=await v2864PlainQuestionAttempt(raw,false)||(scamCheck&&!(requestState&&requestState.aborted)?await v2864StructuredQuestionAttempt(raw,false):'');
     if(requestState&&requestState.aborted)return '';
@@ -47967,7 +47966,8 @@ const V5134_ASKS_VERDICT=[
   new RegExp("\\b(?:is|are|be|being|'s|isn't|aren't|looks?|seems?|sounds?|appears?|feels?)\\b(?:[^?.!\\n]|\\.(?=\\S))*?(?<!\\b(?:than|as|for|of|with|word|term|mean|means|called))\\s+(?:legit|legitimate|fraudulent)(?:\\s+"+V5134_THING+"\\b)?(?=\\s*(?:[^\\w\\s]|$|or\\b|and\\b|to\\b|from\\b|if\\b|because\\b|before\\b))",'i'),
   /\b(?:is|are)\s+(?:this|that|it|these|those)\b(?:[^?.!\n]|\.(?=\S))*(?<!\b(?:than|as|for|of|with|called))\s(?:scams?|fraud|phishing)\s*\?/i,
   /\b(?:any|signs?|risk|chance|odds)\s+(?:of\s+)?(?:it\s+being\s+)?(?:an?\s+)?(?:scams?|fraud|phishing)\b/i,
-  /\b(?:check|judge|evaluate|assess|verify|screen)\b[^?.!\n]*\b(?:scams?|fraud|legit|legitimate|legitimacy|phishing)\b/i,
+  // The verb, not the noun: "check this ad for scam signs", never "check fraud" or "a credit check with fraud monitoring".
+  /(?:^\W*|\b(?:please|you|to|me|and)\s+)(?:check|judge|evaluate|assess|verify|screen)\s+(?:this|that|these|those|it|if|whether|my|the|for\s+me|out)\b[^?.!\n]*\b(?:scams?|fraud|legit|legitimate|legitimacy|phishing)\b/i,
   /\b(?:this|that|these|it|they)\s+(?:an?\s+)?(?:scams?|fraud|legit|legitimate|phishing)\s*\?/i,
   /^\W*(?:an?\s+)?(?:scam|fraud|legit|legitimate|phishing)(?:\s+or\s+(?:not|an?\s+)?\s*\w*)?\s*[?:]/i,
   /\b(?:real|genuine|true|safe|honest)\s+or\s+(?:an?\s+)?(?:scam|fraud|phishing)\b/i
@@ -47975,28 +47975,72 @@ const V5134_ASKS_VERDICT=[
 function v5134AsksScamVerdict(raw){
   // "Is this ad real?" and "Is this real? Post: "..."" ask the same thing without a scam word.
   const real=String(raw||'').match(/\b(?:is|are)\s+(?:this|that|it|these|those)\b([^?!\n]{0,80}?)\b(?:real|genuine|fake|trustworthy|for real)\b([^?!\n]{0,20})\?([^"\u201C]{0,60}["\u201C])?/i);
-  if(real&&(real[3]||new RegExp('\\b'+V5134_THING+'\\b','i').test(real[1]+' '+real[2])))return true;
+  if(real&&((real[3]&&!/\b(?:quote|quotation|saying|line|verse|poem|photo|picture|image|video|story|news|headline|fact|word)\b/i.test(real[1]+' '+real[2]))||new RegExp('\\b'+V5134_THING+'\\b','i').test(real[1]+' '+real[2])))return true;
   if(!v5133ScamQuestion(raw))return false;
   return String(raw||'').replace(/[\u2018\u2019]/g,"'").split(/(?<=[?.!])\s+|\n+/).some(function(part){
     const t=part.trim();
+    if(/^\W*how\s+(?:many|much|long|often|old|far|to|do|does|did)\b/i.test(t))return false;
     if(/^\W*(?:what|which|who|whose|where|when|why)\b/i.test(t)&&!/\b(?:odds|chances?|likelihood|risk)\b/i.test(t))return false;
     if(/\b(?:synonym|antonym|opposite of|definition|another word|other word|word for|word that|term for|mean the same|same meaning|spell(?:ed|ing)?|rhymes?)\b/i.test(t))return false;
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
+}
+// The visitor gave the words of an ad, offer or message to be judged. Only then may "price" or "today" inside them be ignored, or an
+// answer be given from the wording alone. A question about the law, a price or any current fact keeps its live check.
+function v5134SuppliedScamCheck(raw){
+  const t=String(raw||'');
+  if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||!v5134AsksScamVerdict(t))return false;
+  return /["\u201C][^"\u201D]{15,}/.test(t)||/:\s*\S[^?]{25,}/.test(t)||splitSentences(t).filter(function(x){return !/\?\s*$/.test(x);}).join(' ').split(/\s+/).filter(Boolean).length>=8;
 }
 const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
 function v5134OnlyVerdictWords(text){
   // Judged by its words, not its exact shape, so a curly apostrophe or a new word order cannot slip through.
   return clean(text).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^\w']+/g,' ').trim().split(' ').filter(Boolean).every(function(w){return V5134_VERDICT_ONLY_WORDS.has(w);});
 }
-function v5133BareScamVerdict(raw,answer){
-  return !!clean(answer)&&v5134AsksScamVerdict(raw)&&v5134OnlyVerdictWords(answer);
-}
 // Nothing useful at all: a bare label, or "cannot provide an answer" with nothing (or only a label) after it. Advice after it counts.
 function v5134EmptyScamAnswer(raw,answer){
   if(!clean(answer)||!v5134AsksScamVerdict(raw))return false;
   const rest=clean(answer).replace(/[\u2018\u2019]/g,"'").replace(/^(?:sorry,?\s+)?(?:AIVerify|we|i)\s+(?:cannot|can't|could not|couldn't|is unable to|are unable to|am unable to)\s+(?:provide|give|supply|offer)\s+(?:a|an|any)\s+(?:(?:verified|reliable|definitive|definite|clear)\s+)?answer(?:\s+(?:for|to|about|on)\s+(?:this|that|the|your)\s+(?:request|question|ad|offer|message))?(?:\s+(?:right now|at this time))?/i,'');
   return v5134OnlyVerdictWords(rest);
+}
+// Does a label warn, stay unsure, or give an all-clear? A bare "Yes" depends on whether the visitor asked "a scam?" or "legit?".
+function v5134LabelClears(raw,label){
+  const t=clean(label).toLowerCase().replace(/[\u2018\u2019]/g,"'");
+  if(/\b(?:unclear|uncertain|unknown|inconclusive|insufficient|unverified|maybe|perhaps|evidence|information|not (?:proven|confirmed))\b/.test(t))return false;
+  const bad=/\b(?:scams?|fraud|fraudulent|phishing|fake)\b/.test(t),fine=/\b(?:legit|legitimate|real|genuine|trustworthy|proven|confirmed)\b/.test(t);
+  if(bad)return /\b(?:no|not|isn't|aren't)\s+(?:(?:a|an|likely|probably|potential)\s+)*(?:scams?|fraud|fraudulent|phishing|fake)\b/.test(t);
+  if(fine)return !/\b(?:not|isn't|aren't)\b/.test(t);
+  const asked=String(raw||'').replace(/["\u201C][^"\u201D]*["\u201D]?/g,' ').replace(/:[\s\S]*$/,' '),askedBad=/\b(?:scams?|fraud|fraudulent|phishing|fake)\b/i.test(asked),askedFine=/\b(?:legit|legitimate|legitimacy|real|genuine|trustworthy|safe|honest)\b/i.test(asked);
+  return askedBad===askedFine||(askedBad?/^no\b/.test(t):/^yes\b/.test(t)); // "legit or a scam?" "Yes" says nothing, so it is not kept either
+}
+// Do these words say that THIS offer is or looks like a scam? "Scam messages can copy real offers" and "nothing here is a scam sign" do not.
+const V5134_SAYS_SCAM=/\b(?:is|are|looks?|looks?\s+like|appears?\s+to\s+be|seems?\s+like|likely|has|have|shows?|contains?|includes?|matches|fits)\s+(?:(?:a|an|the|very|highly|likely|almost|certainly|probably|clear|clearly|strong|major|common|classic|typical|known|obvious|several|multiple|many|some|warning|\w+-\w+)\s+){0,6}(?:scams?|fraud|fraudulent|phishing|impersonat\w+)\b/i;
+function v5134SaysScam(text){
+  return splitSentences(clean(text)).some(function(x){const m=x.match(V5134_SAYS_SCAM);return !!m&&!/\b(?:no|none|nothing|not|never|without|cannot|if|whether)\b|n['\u2019]t\b/i.test(x.slice(0,m.index+m[0].length));});
+}
+// V5134: a scam check is spoken in full from its OWN reasons: a verdict in words ("Likely scam") stays first, then the first two
+// reasons and every warning. Nothing is asked again, so no later draft can lose or reverse the finding. A lone Yes or No is never
+// kept: drafts use it both ways ("Yes" for a scam, "Yes" for a good offer). The reasons decide the opening words instead, and an
+// all-clear is never given, because wording alone cannot prove an offer honest.
+function v5134SpeakScamAnswer(raw,answer,explanation){
+  const said=clean(answer);
+  if(!said||!v5134AsksScamVerdict(raw))return said;
+  const opening=function(t){
+    if(v5134SaysScam(t)&&/\b(?:do\s+not|don['\u2019]t|never|avoid)\b/i.test(t))return 'This shows warning signs of a scam.';
+    return /\b(?:cannot|can['\u2019]t|could not)\s+(?:be\s+)?(?:confirm|verif|prove|prov|establish)|\bscam\s+signs?\b/i.test(t)?'':'AIVerify cannot confirm it from the wording alone.';
+  };
+  if(!v5134EmptyScamAnswer(raw,said)){
+    const m=said.match(/^(yes|no)\s*[.!,:;\u2013\u2014-]+\s*(\S.*)$/i);
+    if(!m||v5134SaysScam(m[2]))return said;
+    const fine=/\b(?:no|none\s+of\s+the|nothing)\b[^.!?]*\bscam\s+signs?\b|\bshows?\s+no\b|\bnothing\s+in\b|\bordinary\b|\b(?:cannot|can['\u2019]t|could not)\s+(?:be\s+)?(?:confirm|verif|prove|prov|establish)/i.test(m[2]);
+    return v5134LabelClears(raw,m[1])||fine?clean(opening(m[2])+' '+m[2].charAt(0).toUpperCase()+m[2].slice(1)):said;
+  }
+  const reasons=splitSentences(clean(explanation||'')).map(clean).filter(Boolean).filter(function(x,i){return i<2||/\b(?:do not|don['\u2019]t|never|avoid|warns?|warning|scam\w*|fraud\w*|fake|imperson\w*|report)\b/i.test(x);}).join(' ');
+  const useful=!!reasons&&!v5134OnlyVerdictWords(reasons);
+  let label=v5134OnlyVerdictWords(said)?said.replace(/[\s.,;:!?-]*$/,'.'):'';
+  if(label&&v5134LabelClears(raw,label)||/^(?:yes|no)\.$/i.test(label))label=opening(reasons);
+  if(useful)return clean(label+' '+reasons);
+  return label?label+' Do not pay or share personal details until you reach the company or seller through contact details you found yourself.':'';
 }
 async function v3579SharedDynamicFactResponse(raw,requestState){
   if(!v3579SharedDynamicFactIntent(raw)||!envSecret('OPENAI_API_KEY'))return '';
@@ -48021,13 +48065,13 @@ async function v3579SharedDynamicFactResponse(raw,requestState){
     let c=(typeof v3279ContractFromBody==='function'?v3279ContractFromBody(serialized):null);
     if(!c||typeof c!=='object')continue;
     c=v3582NormalizeLiveCompletionFieldShape(c);
-    const answer=clean(c.answer||c.summary||'');
+    const answer=v5134SpeakScamAnswer(raw,c.answer||c.summary||'',c.explanation||c.why);
+    if(answer!==clean(c.answer||c.summary||'')){c.answer=answer;if(c.summary)c.summary=answer;}
     const sourceUrl=validHttpUrl(c.sourceUrl||c.primarySourceUrl||'');
     if(!answer||!sourceUrl)continue;
     if(/\b(?:could not|cannot|unable to|needs more evidence|not verified|being updated|try again later|no reliable answer)\b/i.test(answer))continue;
     if(typeof v3279ExplicitSourceBound==='function'&&!v3279ExplicitSourceBound(c))continue;
 
-    if(v5133BareScamVerdict(raw,answer))continue;
     c.route='shared-current-factual/source-backed/v3583';
     c.status='ANSWERED';
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{}, {
@@ -52702,20 +52746,17 @@ function v3700FinalizePublicBody(raw,body,preview){
   });
   const finalized=parsed.lines.join('\n');v3700AssertFinalBody(finalized,input);return finalized;
 }
-// V5134: every answer is published through one step, so this is where a scam check that arrives with only a label ("No", "Likely
-// scam") is caught, whichever step wrote it. It gets one full-sentence draft; if that fails, the answer's own explanation speaks.
-async function v5134ScamSentence(input,body){
+// V5134: every answer is published through one step, so a label from any other answer step is spoken in full here, from its own
+// reasons and with its own source. Only that one answer changes; finished answers and clarifications are never touched.
+function v5134ScamSentence(input,body){
   let first;try{first=v3700ContractLines(body).entries;}catch(_e){return body;}
-  if(!first.length||first.some(function(e){return e.contract.finalAnswerIntegrityV3700||e.contract.status==='CLARIFICATION REQUIRED';})||!v5134EmptyScamAnswer(input,first[0].contract.answer))return body;
-  const usable=function(b){try{v3700FinalizePublicBody(input,b,true);return true;}catch(_e){return false;}};
-  let again='';try{again=await v2864PlainQuestionAttempt(input,false,true);}catch(_e){}
-  if(again&&usable(again))return again;
-  const own=v3002RewriteSerializedContracts(body,function(c){
-    const said=splitSentences(clean(c.explanation||c.why||'')).map(clean).filter(Boolean).slice(0,2).join(' ');
-    if(said&&!v5134EmptyScamAnswer(input,said)){c.answer=said;if(c.summary)c.summary=said;}
+  if(!first.length||first.some(function(e){return e.contract.finalAnswerIntegrityV3700||e.contract.status==='CLARIFICATION REQUIRED';})||v5134SpeakScamAnswer(input,first[0].contract.answer,first[0].contract.explanation||first[0].contract.why)===clean(first[0].contract.answer))return body;
+  let n=0;const own=v3002RewriteSerializedContracts(body,function(c){
+    const said=n++?'':v5134SpeakScamAnswer(input,c.answer,c.explanation||c.why);
+    if(said){c.answer=said;if(c.summary)c.summary=said;}
     return c;
   });
-  return usable(own)?own:body;
+  try{v3700FinalizePublicBody(input,own,true);return own;}catch(_e){return body;}
 }
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
@@ -52728,8 +52769,7 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
     if(scope.state.aborted||res.destroyed||res.writableEnded)return;
   }
   if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!v5124HurtFixed(input)&&v5134AsksScamVerdict(input)){
-    body=await v5134ScamSentence(input,body);
-    if(scope&&(scope.state.aborted||res.destroyed||res.writableEnded))return;
+    body=v5134ScamSentence(input,body);
   }
   // BE_AIV_v5105: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
@@ -55077,11 +55117,10 @@ function v5102WetPhoneRiceSource(c,raw){
 // "Should I refinance my mortgage?" showed "No." and then "It depends." A bare Yes/No that the answer itself says
 // depends on circumstances is replaced by "It depends."
 function v5102DependsNotVerdict(c,raw){
-  if(c&&typeof c==='object'&&/\b(?:is|could)\s+(?:this|it|that)\s+(?:a\s+)?scam\b|\bis\s+(?:this|it)\s+(?:real|legit|legitimate)\b/i.test(String(raw||''))&&/^\s*no\b/i.test(String(c.answer||''))&&/\bscam\b/i.test(String(raw||''))){
-    const why=clean(String(c.why||c.explanation||''));
-    if(/\b(?:do not|don't|never)\s+(?:pay|send|give|share|click|call)|\bscam(?:mer)?s?\b|\bimpersonat/i.test(why)){
-      c.answer='Yes, this is very likely a scam. Do not pay; contact the company at a number you look up yourself.';c.summary='';
-      c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScamPolarity:'YES'});return c;}
+  // V5134: this used to turn every "No" whose explanation held the word "scam" into "Yes, this is very likely a scam", honest ads too.
+  if(c&&typeof c==='object'&&v5134AsksScamVerdict(raw)){
+    const spoken=v5134SpeakScamAnswer(raw,c.answer,c.why||c.explanation);
+    if(spoken&&spoken!==clean(c.answer)){c.answer=spoken;c.summary='';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ScamPolarity:'YES'});return c;}
   }
   if(!c||typeof c!=='object'||c.status!=='ANSWERED'||!/^\s*(?:yes|no)[.!]?\s*$/i.test(String(c.answer||'')))return c;
   const list=Array.isArray(c.answerList)?c.answerList:[];

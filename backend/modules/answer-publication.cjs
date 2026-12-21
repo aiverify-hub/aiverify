@@ -70,13 +70,13 @@ function hasVideoLink(c){const d=c.actionDecisionV3700,u=String(c.actionLinkUrl|
 function trimVideoAdvice(text,quotes){return preserve(text,quotes,s=>s
  .replace(/[,;]?\s+(?:and|or|then)\s+(?:(?:you can|also|then)\s+)?(?:watch|look|search|find|check|see)\b[^.!?]*\b(?:videos?|youtube|tutorials?)\b[^.!?]*/gi,'')
  .split(/(?<=[.!?])\s+/).filter(x=>!/\b(?:videos?|youtube|tutorials?)\b/i.test(x)).join(' ').trim());}
-// The part of the answer before its "go and search" part, when that part is a whole statement by itself.
-function keepAnswerPart(text,quotes){return preserve(text,quotes,s=>{
- const parts=s.split(/((?:,\s+(?:so|and|but|then)|[;:\u2014]|\s+-)\s+)/),kept=[];
- for(let i=0;i<parts.length;i+=2){if(homework(parts[i]))break;kept.push(i?parts[i-1]:'',parts[i]);}
- const t=kept.join('').replace(/[\s,;:\u2014-]+$/,'').trim();
- return t.split(/\s+/).length<5?'':/[.!?]$/.test(t)?t:t+'.';
-});}
+// V5134: "search for it" is left out, but never at the price of a warning or of the whole answer. A sentence that also says what
+// NOT to do ("do not pay until you search online for the owner") stays whole: half a warning can read as permission.
+function warns(text){return /(?<!\b(?:you|we|they|i|who|that|if)\s+)\b(?:do\s+not|don['’]t|never|avoid|must\s+not|should\s+not|shouldn['’]t)\b/i.test(text);}
+// Does a sentence with search advice also answer by itself? One of its parts must be a full statement that is not search advice
+// and not a condition ("If your car was made before 2020").
+function answersToo(text){return String(text).split(/,\s+(?:so|and|but|then)\s+|[;:\u2014]\s+/).some(x=>x.trim().split(/\s+/).length>=5&&!homework(x)&&!/^\W*(?:if|when|once|after|before|unless|until|while|to)\b/i.test(x));}
+function searchOnly(text){return homework(text)&&!warns(text);}
 function prepare(c,raw,quotes=[]){
  const cleanValue=v=>wording(v,quotes);
  for(const k of PROSE)if(typeof c[k]==='string')c[k]=cleanValue(c[k]);
@@ -84,13 +84,14 @@ function prepare(c,raw,quotes=[]){
  for(const key of ['actionLinkUrl','howToVideoUrl','howToVideoSearchUrl'])if(c[key]&&isSearchUrl(c[key])){c[key]='';if(key==='actionLinkUrl'){c.actionLinkLabel='';c.actionDecisionV3700={...(c.actionDecisionV3700||{}),eligible:false,url:'',label:'',reason:'SEARCH_IS_NOT_A_DELIVERED_RESOURCE'};}}
  const routineWater=/\b(?:cleaner|cleaning product|treated water|blue water)\b/i.test(raw)&&!/\b(?:burn\w*|caustic|corrosive|eyes?|swallow\w*|drank|fumes?|spill\w*|bleach|ammonia|acid|label says)\b/i.test(raw);
  const wantsVideo=videoRequest(raw)&&!hasVideoLink(c);
- // V5134: a one-sentence answer that ends in "so search for it there" loses only that part, never the whole answer.
- const given=typeof c.answer==='string'?c.answer:'';
  for(const k of PROSE){if(typeof c[k]!=='string')continue;
   if(wantsVideo)c[k]=trimVideoAdvice(c[k],quotes);
-  c[k]=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!homework(sentence)&&!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch|contact|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' ').trim().replace(/;$/,'.'));
+  const parts=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch|contact|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' '));
+  const kept=preserve(parts,quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!searchOnly(sentence)).join(' ').trim().replace(/;$/,'.'));
+  // An answer made of one sentence keeps that sentence whole when it also answers; it is never cut in the middle.
+  c[k]=!kept&&k==='answer'&&!wantsVideo&&answersToo(parts)?parts.trim():kept;
  }
- if(!wantsVideo&&!String(c.answer||'').trim()&&given.trim())c.answer=keepAnswerPart(given,quotes)||String(c.explanation||c.why||'').split(/(?<=[.!?])\s+/).slice(0,2).join(' ').trim();
+ if(!wantsVideo&&!String(c.answer||'').trim())c.answer=String(c.explanation||c.why||'').split(/(?<=[.!?])\s+/).slice(0,2).join(' ').trim();
  if(!wantsVideo&&!String(c.answer||'').trim())c.answer='AIVerify cannot provide a verified answer for this request.';
  if(wantsVideo){
   if(!c.answer){const lead=String(c.explanation||c.why||'').split(/(?<=[.!?])\s+/);c.answer=c.summary=lead[0]||'';c.explanation=c.why=lead.slice(1).join(' ');}
@@ -136,7 +137,7 @@ function errors(c,raw,quotes=[]){
  // Mask immutable quotations and addresses when checking our own wording.
  const own=fields(c).map(t=>{let s=t;for(const q of quotes)s=s.split(q).join('');return s.replace(/https?:\/\/\S+/g,'');}).join('\n');
  if(!String(c.source||c.sourceBasis||'').trim()||c.showSource===false||c.hideSourceBasis===true||c.suppressSourceBasis===true||c.sourceRemovedV3700===true||!c.sourceDecisionV3700||c.sourceDecisionV3700.state!=='VISIBLE')out.push('SOURCE_LINE_MISSING');
- if(homework(own)||isSearchUrl(c.actionLinkUrl))out.push('HOMEWORK_INSTEAD_OF_DELIVERY');
+ if(own.split(/(?<=[.!?;])\s+|\n/).some(t=>searchOnly(t)&&!answersToo(t))||isSearchUrl(c.actionLinkUrl))out.push('HOMEWORK_INSTEAD_OF_DELIVERY');
  if(/\b(?:Bible|KJV)\b|\bthe\s+Scriptures?\b/i.test(own))out.push('SCRIPTURES_WORDING');
  if(videoRequest(raw)&&!hasVideoLink(c)&&!prose.includes('AIVerify cannot provide a verified how-to video link for this request.'))out.push('REQUESTED_VIDEO_NOT_DELIVERED_OR_DECLINED');
  if(comfortBlame(raw,PROSE.filter(k=>k!=='supportingInformation'&&k!=='additionalInformation'&&typeof c[k]==='string').map(k=>{let t=c[k];for(const q of quotes)if(q)t=t.split(q).join(' ');return t;}).join('\n')))out.push('COMFORT_WORDS_IMPLY_BLAME');
