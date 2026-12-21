@@ -47989,19 +47989,22 @@ function v5134AsksScamVerdict(raw){
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
 }
-// A plain scam check: one scam question, then one quoted ad, offer or message, and nothing else. Only then may "price" or "today" inside the
-// quotes be ignored, or an answer be given from the wording alone. Quotes do not prove whose words they are, so ANY other shape (a second
-// question or request, a second quote, a quoted question or law term) sets nothing aside and keeps its live check. The site's own picture
-// question quotes the words and the description of one picture; it too must end there.
-const V5134_AD_SHAPE=/^[^?"\u201C\u201D]{1,160}\?\s*(?:(?:(?:the|this|my)\s+)?(?:ad|advert|message|text|email|post|listing|letter|offer|it)(?:\s+(?:message|says|said|reads))*\s*:?\s*)?("[^"]*"|\u201C[^\u201C\u201D]*\u201D)[\s.!]*$/i;
+// A plain scam check: a scam question in everyday words, then one quoted ad, offer or message, and nothing else. Only then may "price" or
+// "today" inside the quotes be ignored, or an answer be given from the wording alone. Quotes do not prove whose words they are, and a second
+// request can hide anywhere, so every word before the quote must be on this short list; none of them can ask for a price, number, law or
+// fact. ANY other wording or shape sets nothing aside and keeps its live check. The site's own picture question must match exactly.
+const V5134_ASK_WORDS=new Set('is are does do would could be this that the it these a an i you think look looks seem seems sound sounds like got ad ads advert advertisement message text email post listing letter offer deal job seller buyer breeder store shop website site business company page facebook instagram etsy craigslist marketplace online real fake legit legitimate genuine scam scams scammer fraud fraudulent trustworthy or not says said reads good item product rental house apartment ticket tickets puppy dog kitten cat car truck pop-up popup'.split(' '));
+const V5134_AD_SHAPE=/^([^"\u201C\u201D]{1,160})("[^"]*"|\u201C[^\u201C\u201D]*\u201D)[\s.!]*$/;
 const V5134_PICTURE_SHAPE=/ Words copied from the picture: ("[^"]*")(?: Unchecked description of the picture: "[^"]*")?(?: \(The ad has more words than were copied\.\))?$/;
 function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
 function v5134SuppliedScamCheck(raw){
   const t=clean(raw),head=v5133AdQuestion({words:'',shows:''}).split(' Words copied')[0],picture=t.startsWith(head+' Words copied');
   const m=picture?t.slice(head.length).match(V5134_PICTURE_SHAPE):t.match(V5134_AD_SHAPE),law=/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i;
-  if(!m||picture&&m.index!==0||m[1].length<17||m[1].split(/\s+/).length<4||!v5134AsksScamVerdict(t))return false;
-  if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||law.test(t))return false;
-  if(/(?:^|[.!?:;]\s+|["\u201C]\s*)(?:can|could|may|must|should|do|does|did|is|are|was|will|would|what|which|who|when|where|why|how)\b[^.!?]*\?/i.test(m[1]))return false;
+  const ad=m?m[picture?1:2]:'';
+  if(!m||picture&&m.index!==0||ad.length<17||ad.split(/\s+/).length<4||!v5134AsksScamVerdict(t))return false;
+  if(!picture&&!(m[1].toLowerCase().match(/[^\s,.:?!]+/g)||[]).every(function(w){return V5134_ASK_WORDS.has(w);}))return false;
+  if(law.test(t))return false;
+  if(/(?:^|[.!?:;]\s+|["\u201C]\s*)(?:can|could|may|must|should|do|does|did|is|are|was|will|would|what|which|who|when|where|why|how)\b[^.!?]*\?/i.test(ad))return false;
   return !v2864RequiresVerifiedLiveOnly(v5134OutsideQuotes(t));
 }
 const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
