@@ -72,10 +72,11 @@ function trimVideoAdvice(text,quotes){return preserve(text,quotes,s=>s
  .split(/(?<=[.!?])\s+/).filter(x=>!/\b(?:videos?|youtube|tutorials?)\b/i.test(x)).join(' ').trim());}
 // V5134: "search for it" is left out, but never at the price of a warning or of the whole answer. A sentence that also says what
 // NOT to do ("do not pay until you search online for the owner") stays whole: half a warning can read as permission.
-function warns(text){return /(?<!\b(?:you|we|they|i|who|that|if)\s+)\b(?:do\s+not|don['’]t|never|avoid|must\s+not|should\s+not|shouldn['’]t)\b/i.test(text);}
+function warns(text){return /(?<!\b(?:you|we|they|i|who|that|if)\s+)\b(?:do\s+not|don['’]t|never|avoid)\b|\b(?:must|should|can)\s*not\b|\b(?:must|should|can)(?:n['’]t|['’]t)\b/i.test(text)
+ || /\b(?:until|unless|before|only\s+(?:after|if|when|once))\b/i.test(text)&&/\b(?:pay\w*|send\w*|sign\w*|shar(?:e|ing)|deposit\w*|click\w*|buy\w*|wir(?:e|ing)|transfer\w*|giv(?:e|ing)|invest\w*|tak(?:e|ing)|us(?:e|ing))\b/i.test(text);}
 // Does a sentence with search advice also answer by itself? One of its parts must be a full statement that is not search advice
 // and not a condition ("If your car was made before 2020").
-function answersToo(text){return String(text).split(/,\s+(?:so|and|but|then)\s+|[;:\u2014]\s+/).some(x=>x.trim().split(/\s+/).length>=5&&!homework(x)&&!/^\W*(?:if|when|once|after|before|unless|until|while|to)\b/i.test(x));}
+function answersToo(text){return String(text).split(/,\s+(?:so|and|but|then)\s+|[;:\u2014]\s+/).some(x=>x.trim().split(/\s+/).length>=5&&!homework(x)&&!/^\W*(?:(?:and|then|please|you\s+can|next)\s+)*(?:open|go|visit|read|click|type|enter|check|look|use|choose|select|pick|scroll|browse|compare|find|see|watch|search)\b/i.test(x)&&!/^\W*(?:if|when|once|after|before|unless|until|while|to)\b/i.test(x));}
 function searchOnly(text){return homework(text)&&!warns(text);}
 function prepare(c,raw,quotes=[]){
  const cleanValue=v=>wording(v,quotes);
@@ -86,7 +87,7 @@ function prepare(c,raw,quotes=[]){
  const wantsVideo=videoRequest(raw)&&!hasVideoLink(c);
  for(const k of PROSE){if(typeof c[k]!=='string')continue;
   if(wantsVideo)c[k]=trimVideoAdvice(c[k],quotes);
-  const parts=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch|contact|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' '));
+  const parts=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch\w*|contact\w*|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' '));
   const kept=preserve(parts,quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!searchOnly(sentence)).join(' ').trim().replace(/;$/,'.'));
   // An answer made of one sentence keeps that sentence whole when it also answers; it is never cut in the middle.
   c[k]=!kept&&k==='answer'&&!wantsVideo&&answersToo(parts)?parts.trim():kept;

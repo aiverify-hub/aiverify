@@ -4703,8 +4703,10 @@ function polishLiveSourceResultForDisplay(primary, live){
   out.supportingInformation=removeFollowUpOfferWording(mergeLiveAdditionalInformation(out, raw));
   if(isAnyQuestionInputText(raw)){
     out.displayTarget=raw;
-    out.answer=questionAnswerFromAnalysis(out.analysisResult, [out.why,out.evidence,out.supportingInformation].join(' '), raw);
-    const visibleProfile=visibleInformationalAnswerProfile(raw,out) || genericVisibleQuestionProfile(raw,out);
+    // V5134: a scam check that already has its answer keeps it; rebuilding it from the reasons lost "Do not pay by gift card."
+    const spokenScam=!!clean(out.answer)&&v5134AsksScamVerdict(raw);
+    if(!spokenScam)out.answer=questionAnswerFromAnalysis(out.analysisResult, [out.why,out.evidence,out.supportingInformation].join(' '), raw);
+    const visibleProfile=spokenScam?null:visibleInformationalAnswerProfile(raw,out) || genericVisibleQuestionProfile(raw,out);
     if(visibleProfile){
       out.answer=visibleProfile.answer;
       out.answerList=visibleProfile.answerList;
@@ -47986,11 +47988,18 @@ function v5134AsksScamVerdict(raw){
   });
 }
 // The visitor gave the words of an ad, offer or message to be judged. Only then may "price" or "today" inside them be ignored, or an
-// answer be given from the wording alone. A question about the law, a price or any current fact keeps its live check.
+// answer be given from the wording alone. A question about the law, a practice, a price or any current fact keeps its live check, and
+// neither a quoted term nor the visitor's own background counts as an ad.
 function v5134SuppliedScamCheck(raw){
   const t=String(raw||'');
   if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||!v5134AsksScamVerdict(t))return false;
-  return /["\u201C][^"\u201D]{15,}/.test(t)||/:\s*\S[^?]{25,}/.test(t)||splitSentences(t).filter(function(x){return !/\?\s*$/.test(x);}).join(' ').split(/\s+/).filter(Boolean).length>=8;
+  const asked=t.replace(/["\u201C][^"\u201D]*["\u201D]?/g,' ').replace(/:(?!\/\/)[\s\S]*$/,' ');
+  if(/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i.test(asked)||/\bis\s+it\s+(?:(?:a|an|considered|ever|always)\s+)*(?:scam|fraud|fraudulent|legit|legitimate)\s+(?:to|when|for)\b/i.test(asked))return false;
+  const words=function(x){return x.split(/\s+/).filter(function(w){return /\w/.test(w);}).length;};
+  if((t.match(/["\u201C][^"\u201D]{15,}/g)||[]).some(function(x){return words(x)>=4||/[$!\d]/.test(x);}))return true;
+  const after=t.match(/:(?!\/\/)\s*(\S[\s\S]{25,})$/);
+  if(after&&!/\?\s*$/.test(after[1]))return true;
+  return words(splitSentences(t).filter(function(x){return !/\?\s*$/.test(x)&&(!/^\W*(?:i|i['\u2019]m|my|we|we['\u2019]re|our)\b/i.test(x)||/\b(?:ads?|texts?|emails?|messages?|calls?|called|letters?|offer(?:s|ed|ing)?|seller|website|says?|said|asks?|asked|asking|wants?|told)\b/i.test(x));}).join(' '))>=8;
 }
 const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
 function v5134OnlyVerdictWords(text){
@@ -48018,29 +48027,41 @@ const V5134_SAYS_SCAM=/\b(?:is|are|looks?|looks?\s+like|appears?\s+to\s+be|seems
 function v5134SaysScam(text){
   return splitSentences(clean(text)).some(function(x){const m=x.match(V5134_SAYS_SCAM);return !!m&&!/\b(?:no|none|nothing|not|never|without|cannot|if|whether)\b|n['\u2019]t\b/i.test(x.slice(0,m.index+m[0].length));});
 }
-// V5134: a scam check is spoken in full from its OWN reasons: a verdict in words ("Likely scam") stays first, then the first two
-// reasons and every warning. Nothing is asked again, so no later draft can lose or reverse the finding. A lone Yes or No is never
-// kept: drafts use it both ways ("Yes" for a scam, "Yes" for a good offer). The reasons decide the opening words instead, and an
-// all-clear is never given, because wording alone cannot prove an offer honest.
+// V5134: a scam check is spoken in full from its OWN reasons. A verdict in words ("Likely scam") stays first. A lone Yes or No is never
+// kept, because drafts use it both ways ("Yes" for a scam, "Yes" for a good offer). Nothing here guesses what the reasons mean: the
+// opening is true of any offer, every reason follows in its own words, and nothing is asked again, so no warning can be lost,
+// reversed or invented. Only an all-clear is left out, because wording alone cannot prove an offer honest.
+const V5134_OPENING='Check this carefully before you act.';
+const V5134_SAFE_STEP='Do not pay or share personal details until you reach the company or seller through contact details you found yourself.';
+const V5134_WARNS_ACT=/\b(?:do\s+not|don['\u2019]t|never|avoid|must\s+not|should\s+not|shouldn['\u2019]t|stop|block|report)\s+(?:\w+\s+){0,2}?(?:pay\w*|payments?|send\w*|shar\w*|click\w*|call\w*|repl\w*|respond\w*|buy\w*|giv\w*|open\w*|wir\w*|provid\w*|enter\w*|download\w*|proceed\w*|transfer\w*|sign\w*|deposit\w*|contact\w*|sender|seller|number)\b/i;
+const V5134_CLEARS=[
+  /\b(?:not|isn['\u2019]t|aren['\u2019]t)\s+(?:(?:a|an|any|likely|probably|actually|kind\s+of|type\s+of)\s+)*(?:scams?|fraud|fraudulent|phishing|fake)\b(?!\s+(?:signs?|warnings?|indicators?|patterns?))/i,
+  new RegExp("\\b(?:(?:it|this|that|these|they|"+V5134_THING+")\\s+(?:is|are|looks?|seems?|sounds?|appears?)|(?:it|this|that)['\\u2019]s)\\s+(?:(?:to\\s+be|completely|totally|perfectly|likely|probably|very|quite|a|an)\\s+)*(?:safe|legit|legitimate|genuine|trustworthy|real|honest)\\b",'i'),
+  /\b(?:safe|fine|okay|ok)\s+(?:for\s+\w+\s+)?to\s+(?:pay|send|buy|share|click|proceed|order|give|deposit)\b|\bsafely\s+(?:pay|send|buy|share|click|proceed|order|give|deposit)\b|\b(?:there\s+is|carries|has)\s+no\s+risk\b|\byou\s+(?:can|should)\s+trust\b/i
+];
+function v5134WithoutAllClear(text){
+  return splitSentences(clean(text)).map(clean).filter(function(x){
+    return !!x&&(V5134_WARNS_ACT.test(x)||!V5134_CLEARS.some(function(p){const m=x.match(p);return !!m&&(p===V5134_CLEARS[0]||!/\b(?:scams?|scammers?|fraud\w*|hacked|stolen|fake|imperson\w*)\b/i.test(x))&&!/\b(?:no|not|never|cannot|if|whether|unless|until|before|confirm\w*|check|verify|mak(?:e|es|ing)|prov\w*|claims?|says?)\b|n['\u2019]t\b/i.test(x.slice(0,m.index));}));
+  }).join(' ');
+}
 function v5134SpeakScamAnswer(raw,answer,explanation){
   const said=clean(answer);
   if(!said||!v5134AsksScamVerdict(raw))return said;
-  const opening=function(t){
-    if(v5134SaysScam(t)&&/\b(?:do\s+not|don['\u2019]t|never|avoid)\b/i.test(t))return 'This shows warning signs of a scam.';
-    return /\b(?:cannot|can['\u2019]t|could not)\s+(?:be\s+)?(?:confirm|verif|prove|prov|establish)|\bscam\s+signs?\b/i.test(t)?'':'AIVerify cannot confirm it from the wording alone.';
+  // Short reasons count too: "The seller is not trustworthy." is a finding. With nothing but a verdict to go on, the safe step is added.
+  const told=function(text){return text.split(' ').length<3?'':text+(v5134OnlyVerdictWords(text)?' '+V5134_SAFE_STEP:'');};
+  const checked=function(text){
+    const all=clean(text||''),kept=v5134WithoutAllClear(all),reasons=told(kept);
+    return V5134_OPENING+' '+(reasons?reasons+(kept===all||reasons!==kept?'':' '+V5134_SAFE_STEP):V5134_SAFE_STEP);
   };
   if(!v5134EmptyScamAnswer(raw,said)){
-    const m=said.match(/^(yes|no)\s*[.!,:;\u2013\u2014-]+\s*(\S.*)$/i);
-    if(!m||v5134SaysScam(m[2]))return said;
-    const fine=/\b(?:no|none\s+of\s+the|nothing)\b[^.!?]*\bscam\s+signs?\b|\bshows?\s+no\b|\bnothing\s+in\b|\bordinary\b|\b(?:cannot|can['\u2019]t|could not)\s+(?:be\s+)?(?:confirm|verif|prove|prov|establish)/i.test(m[2]);
-    return v5134LabelClears(raw,m[1])||fine?clean(opening(m[2])+' '+m[2].charAt(0).toUpperCase()+m[2].slice(1)):said;
+    const m=said.match(/^(?:yes|no)\s*([.!,:;\u2013\u2014-]+)\s*(\S.*)$/i);
+    // "Yes, this is likely a scam because..." is a whole sentence of its own and stays as written.
+    if(!m||!/[.!]/.test(m[1])&&v5134SaysScam(splitSentences(m[2])[0]))return said;
+    return checked(m[2].charAt(0).toUpperCase()+m[2].slice(1));
   }
-  const reasons=splitSentences(clean(explanation||'')).map(clean).filter(Boolean).filter(function(x,i){return i<2||/\b(?:do not|don['\u2019]t|never|avoid|warns?|warning|scam\w*|fraud\w*|fake|imperson\w*|report)\b/i.test(x);}).join(' ');
-  const useful=!!reasons&&!v5134OnlyVerdictWords(reasons);
-  let label=v5134OnlyVerdictWords(said)?said.replace(/[\s.,;:!?-]*$/,'.'):'';
-  if(label&&v5134LabelClears(raw,label)||/^(?:yes|no)\.$/i.test(label))label=opening(reasons);
-  if(useful)return clean(label+' '+reasons);
-  return label?label+' Do not pay or share personal details until you reach the company or seller through contact details you found yourself.':'';
+  const label=v5134OnlyVerdictWords(said)?said.replace(/[\s.,;:!?-]*$/,'.'):'';
+  if(label&&!v5134LabelClears(raw,label)&&!/^(?:yes|no)\.$/i.test(label))return label+' '+(told(clean(explanation||''))||V5134_SAFE_STEP);
+  return label?checked(explanation):told(v5134WithoutAllClear(explanation));
 }
 async function v3579SharedDynamicFactResponse(raw,requestState){
   if(!v3579SharedDynamicFactIntent(raw)||!envSecret('OPENAI_API_KEY'))return '';
@@ -48065,11 +48086,14 @@ async function v3579SharedDynamicFactResponse(raw,requestState){
     let c=(typeof v3279ContractFromBody==='function'?v3279ContractFromBody(serialized):null);
     if(!c||typeof c!=='object')continue;
     c=v3582NormalizeLiveCompletionFieldShape(c);
-    const answer=v5134SpeakScamAnswer(raw,c.answer||c.summary||'',c.explanation||c.why);
-    if(answer!==clean(c.answer||c.summary||'')){c.answer=answer;if(c.summary)c.summary=answer;}
+    const given=clean(c.answer||c.summary||''),answer=v5134SpeakScamAnswer(raw,given,c.explanation||c.why);
+    if(answer!==given){c.answer=answer;if(c.summary)c.summary=answer;}
     const sourceUrl=validHttpUrl(c.sourceUrl||c.primarySourceUrl||'');
     if(!answer||!sourceUrl)continue;
-    if(/\b(?:could not|cannot|unable to|needs more evidence|not verified|being updated|try again later|no reliable answer)\b/i.test(answer))continue;
+    // V5134: "cannot" marks a failed lookup, but not inside a scam warning ("the seller cannot be verified, so do not pay") or in the
+    // reasons behind a label: those are the finding, and a later draft may not replace them.
+    const finding=v5134AsksScamVerdict(raw)&&(V5134_WARNS_ACT.test(answer)||answer!==given&&/^(?:yes|no)\b/i.test(given)||v5134OnlyVerdictWords(given));
+    if(!finding&&/\b(?:could not|cannot|unable to|needs more evidence|not verified|being updated|try again later|no reliable answer)\b/i.test(answer))continue;
     if(typeof v3279ExplicitSourceBound==='function'&&!v3279ExplicitSourceBound(c))continue;
 
     c.route='shared-current-factual/source-backed/v3583';
@@ -52750,12 +52774,16 @@ function v3700FinalizePublicBody(raw,body,preview){
 // reasons and with its own source. Only that one answer changes; finished answers and clarifications are never touched.
 function v5134ScamSentence(input,body){
   let first;try{first=v3700ContractLines(body).entries;}catch(_e){return body;}
-  if(!first.length||first.some(function(e){return e.contract.finalAnswerIntegrityV3700||e.contract.status==='CLARIFICATION REQUIRED';})||v5134SpeakScamAnswer(input,first[0].contract.answer,first[0].contract.explanation||first[0].contract.why)===clean(first[0].contract.answer))return body;
-  let n=0;const own=v3002RewriteSerializedContracts(body,function(c){
-    const said=n++?'':v5134SpeakScamAnswer(input,c.answer,c.explanation||c.why);
-    if(said){c.answer=said;if(c.summary)c.summary=said;}
-    return c;
-  });
+  if(!first.length||first.some(function(e){return e.contract.finalAnswerIntegrityV3700||e.contract.status==='CLARIFICATION REQUIRED';}))return body;
+  const change=function(c){
+    const said=v5134SpeakScamAnswer(input,c.answer,c.explanation||c.why),out={};
+    if(said&&said!==clean(c.answer)){out.answer=said;if(c.summary)out.summary=said;}
+    // The explanation under it may not give the all-clear that the answer leaves out.
+    if((said||'').startsWith(V5134_OPENING))for(const k of ['explanation','why','evidence'])if(typeof c[k]==='string'&&c[k]){const kept=v5134WithoutAllClear(c[k]);if(kept!==clean(c[k]))out[k]=kept||V5134_SAFE_STEP;}
+    return out;
+  };
+  if(!Object.keys(change(first[0].contract)).length)return body;
+  let n=0;const own=v3002RewriteSerializedContracts(body,function(c){return n++?c:Object.assign(c,change(c));});
   try{v3700FinalizePublicBody(input,own,true);return own;}catch(_e){return body;}
 }
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
