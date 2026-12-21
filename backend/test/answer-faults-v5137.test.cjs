@@ -7,6 +7,78 @@ const http=require('node:http'),listen=http.Server.prototype.listen;http.Server.
 const B=require('../index.js'),F=require('../modules/answer-faults.cjs'),P=require('../modules/answer-publication.cjs');
 test.after(()=>{B.server.close();http.Server.prototype.listen=listen;});
 const row=reference=>({reference,text:B.v5021ReviewLocalPassage(reference).text});
+test('v5138 A: ordinary amount and date claims pass both admission checks without changing their text',async()=>{
+ const claims=['Social Security benefits rise 2.8 percent in 2026.','Ticket prices fall 5 percent.','Prices drop tomorrow.','Tickets cost 5 dollars.','Workers pay five dollars.','Batteries last eight hours.','Rent rises 5%.','Prices fell in June.','Admission costs $7.','My annual membership expires in 2027.','The company paid 40 dollars.','The queue takes two hours.'];
+ for(const q of claims){
+  a.equal(B.looksLikeQuantifiedDeclarativeClaimInput(q),true,q);
+  a.equal(B.looksLikeGibberishInput(q),false,q);
+  a.notEqual(B.gibberishAuditDecision(q).action,'INVALID_INPUT',q);
+  const gate=B.classifyRequest(q);a.equal(gate.type,'CLAIM',q);a.equal(gate.acceptability,'ACCEPTABLE',q);
+  a.equal(await B.v2885PreflightUnclearInput(q,{}),'',q);
+ }
+});
+test('v5138 A: keyboard noise, lone words, fragments, questions and commands gain no claim exemption',()=>{
+ for(const q of ['asdf','asdf qwer 123','asdf costs 5 dollars.','qwerty rises 5%.','rise','cost','banana','5 dollars','Tickets cost','Prices fall','Pay 5 dollars.','Please pay five dollars.','How much do tickets cost?','https://example.org/prices/2026'])a.equal(B.looksLikeQuantifiedDeclarativeClaimInput(q),false,q);
+ for(const q of ['asdf','asdf qwer 123','qwerty rises 5%.'])a.equal(B.classifyRequest(q).acceptability,'CANNOT_ANALYZE',q);
+ for(const q of ['banana','rise','cost'])a.notEqual(B.classifyRequest(q).acceptability,'ACCEPTABLE',q);
+ for(const q of ['Water boils at 100 degrees Celsius.','The Earth orbits the Sun.'])a.equal(B.classifyRequest(q).acceptability,'ACCEPTABLE',q);
+ a.equal(B.classifyRequest('How much do tickets cost?').type,'QUESTION');
+});
+test('v5138 B: a price search compares effective dates; other searches keep the short rule',()=>{
+ const now=new Date('2026-12-22T02:00:00Z');
+ for(const words of ['open the official current schedule','latest official change notice','Compare the effective dates','not search rank','State the amount plainly','is not the date the price began','For a historical date','For a future date','cannot be verified'])a.ok(F.PRICE_FRESHNESS_RULE.includes(words),words);
+ a.match(F.liveRule(now),/Today is December 21, 2026/);
+ for(const type of ['web_search','web_search_preview'])for(const [raw,want] of [['How much does it cost to mail a postcard?',true],['How much is postage for a postcard?',true],['A postage stamp costs 82 cents.',true],['Is this ad a scam? PS5 for $99, pay by Zelle.',false],['Who is the governor of Florida?',false],[undefined,true]])for(const input of ['Q',[{role:'user',content:'Q'}]]){
+  const out=F.withLiveRule({tools:[{type}],input},now,raw);
+  a.ok(JSON.stringify(out.input).includes('LIVE SEARCH RULE'));a.equal(JSON.stringify(out.input).includes(F.PRICE_FRESHNESS_RULE),want,raw);a.equal(F.withLiveRule(out,now,raw),out);
+ }
+ const noSearch={input:'How much flour do I need?',tools:[]};a.equal(F.withLiveRule(noSearch),noSearch);
+});
+test('v5138: an ad is never called accurate, and a warning about it stays whole',()=>{
+ const ad='Is this a real ad? "Shop holiday deals on Echo devices. amazon.com"',safe='Check this carefully before you act. Do not pay, click, reply or share personal details until you reach the company or seller through contact details you found yourself.';
+ for(const said of ['Accurate','Accurate.','Mostly accurate','True','Inaccurate','Correct'])a.equal(B.v5134SpeakScamAnswer(ad,said,'It matches current deals on the site.'),safe,said);
+ for(const said of ['Likely a scam: do not pay.','The ad alone cannot confirm it is real.'])a.equal(B.v5134SpeakScamAnswer(ad,said,'Reasons here for this.'),said);
+ a.equal(B.v5134SpeakScamAnswer('A postage stamp costs 82 cents.','Accurate',''),'Accurate');
+});
+test('v5138 C: all three faith writers receive the complete-sentence plain paraphrase instruction',()=>{
+ a.match(F.FAITH_RULES,/Never quote Scripture.*fragment embedded inside a sentence.*quoted name for God/);
+ a.match(F.FAITH_RULES,/rewrite the entire sentence as a complete plain paraphrase/);
+ a.match(B.v3044MoralPrompt('My dog died and I feel foolish for grieving. Is that wrong?'),/rewrite the entire sentence as a complete plain paraphrase/);
+ const src=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8');
+ for(const start of ['async function v5116VerseQuestionLead','You are AIVerify\u2019s KJV-first Bible evaluator']){
+  const at=src.lastIndexOf(start);a.ok(at>=0);a.ok(src.slice(at,at+6500).includes("require('./modules/answer-faults.cjs').FAITH_RULES"));
+ }
+ for(const [q,answer,ref] of [
+  ['My dog died and I feel foolish for grieving. Is that wrong?','Scriptures make room for sorrow and mourning; grieving does not make you foolish.','Ecclesiastes 3:4'],
+  ['I feel unseen even in my own family. What does the Bible say that might comfort me?','Scriptures describe God seeing and caring for people who feel overlooked.','Genesis 16:13']
+ ]){const c=contract(answer,[ref]);B.v5115PreparePublication(c,q);a.equal(c.answer,answer);a.equal(c.policyScripturesT310[0].text,row(ref).text);}
+});
+test('v5138 C: a request for passages still returns complete passages, and quoted example words survive',()=>{
+ const r=row('Psalms 34:18'),c=contract(r.reference+' \u2014 '+r.text,['Psalms 34:18']);
+ B.v5115PreparePublication(c,'What Scriptures offer comfort?');a.ok(c.answer.includes(r.text));
+ a.equal(F.withoutVerses('The phrase "four corners" is an image.',[row('Isaiah 11:12')]),'The phrase "four corners" is an image.');
+});
+test('v5138 D: saved doubt answer survives quote rejection with a kind complete fallback',()=>{
+ const q='Is it wrong to feel doubt when my prayers seem unanswered?';
+ const answer='No, Scriptures do not call it wrong to bring your doubt and your cry of "how long?" to God; they record honest laments and a father who said, "I believe; help my unbelief."';
+ const refs=['Mark 9:21-24','Psalms 13:1-6','Psalms 22:1-5','Jude 1:22','Hebrews 4:15-16','Psalms 77:7-10'];
+ const c=contract(answer,refs),passages=JSON.stringify(c.policyScripturesT310);
+ B.v5115PreparePublication(c,q);a.equal(c.answer,P.COMFORT_FALLBACK);a.equal(c.summary,c.answer);a.equal(JSON.stringify(c.policyScripturesT310),passages);a.doesNotMatch(c.answer,/["\u201c\u201d]|\d+:\d+/);
+ B.v5115AssertPublication(c,q);
+});
+test('v5138 D: the bound plain answer wins, a foreign lead does not, and non-comfort errors stay errors',()=>{
+ const q='Is it wrong to feel doubt when my prayers seem unanswered?',bad='Scriptures say: "A made up sentence that appears in no passage."';
+ const answer='Scriptures describe people bringing honest questions to God during difficult waiting.';
+ const run=hash=>{const c=contract(bad,['Psalms 13:1-6']);B.V5003_POLICY_CONTEXT.run({raw:q,state:{},verseLeadV5116:{inputHash:hash,answer}},()=>B.v5115PreparePublication(c,q));return c;};
+ a.equal(run(B.v3700IntegrityHash(q)).answer,answer);a.equal(run(B.v3700IntegrityHash('another question')).answer,P.COMFORT_FALLBACK);
+ a.throws(()=>B.v5115PreparePublication(contract(bad,['John 3:16']),'What did Jesus say?'),/NO_ANSWER_LEFT_AFTER_QUOTE_CHECK/);
+ const secular=contract(bad,[]);secular.route='stable-fast/single-evaluator-pass-v2782';a.throws(()=>B.v5115PreparePublication(secular,q),/NO_ANSWER_LEFT_AFTER_QUOTE_CHECK/);
+ const ordinary=contract('Yes, Scriptures forbid stealing.',['Exodus 20:15']);B.v5115PreparePublication(ordinary,'Is it a sin to steal?');a.equal(ordinary.answer,'Yes, Scriptures forbid stealing.');
+});
+test('v5138 cache: faith-lib-11 entries are stale and retained on disk',()=>{
+ const q='I feel unseen. What Scriptures offer comfort?',dir=path.join(process.env.AIV_ANALYTICS_STORAGE_DIR,'faith-library');fs.mkdirSync(dir,{recursive:true});const f=path.join(dir,B.v5107FaithLibraryKey(q)+'.json');
+ fs.writeFileSync(f,JSON.stringify({policy:'faith-lib-11 2026-12-21',body:'previous wording'}));a.equal(B.v5107FaithLibraryGet(q),'');a.ok(fs.existsSync(f));
+});
 function contract(answer,refs){return {answer,summary:answer,explanation:'Please read the Supporting Scriptures and decide for yourself.',why:'Please read the Supporting Scriptures and decide for yourself.',status:'ANSWERED',analysisResult:'Answer',route:'controlled-contract/faith/kjv-v2826',policyScripturesT310:refs.map(row),scripturePresentationV5013:'collapsed',answerList:[],bullets:[],technicalDiagnostics:{}};}
 test('A: every range spelling retains both endpoints and units across measure questions',()=>{
  for(const join of [' to ','-','–',' or '])for(const [q,lo,hi,unit] of [
@@ -103,7 +175,7 @@ test('F: both practical generation and shared-provider instructions require real
 });
 test('faith library invalidates old wording without deleting the old saved file',()=>{
  const q='Is it a sin to smoke?',dir=path.join(process.env.AIV_ANALYTICS_STORAGE_DIR,'faith-library');fs.mkdirSync(dir,{recursive:true});const f=path.join(dir,B.v5107FaithLibraryKey(q)+'.json');
- fs.writeFileSync(f,JSON.stringify({policy:'faith-lib-9 2026-12-19',body:'old answer'}));a.equal(B.v5107FaithLibraryGet(q),'');a.equal(B.FAITH_LIBRARY_POLICY_V5107,'faith-lib-11 2026-12-21');a.ok(fs.existsSync(f));
+ fs.writeFileSync(f,JSON.stringify({policy:'faith-lib-9 2026-12-19',body:'old answer'}));a.equal(B.v5107FaithLibraryGet(q),'');a.equal(B.FAITH_LIBRARY_POLICY_V5107,'faith-lib-12 2026-12-21');a.ok(fs.existsSync(f));
 });
 test('saved December 21 answers replay through publication; pork and tithing keep their conflicting-interpretation answer',()=>{
  for(const saved of require('./fixtures/answer-faults-v5137.json')){
@@ -196,7 +268,7 @@ test('round 3: places without a/an count, and a miss names related passages',()=
 test('round 3: every live lookup is told the date and that the newest amount wins; a sentence keeps its capital',()=>{
   const F3=require('../modules/answer-faults.cjs'),src=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8');
   a.match(F3.liveRule(new Date('2026-12-22T02:00:00Z')),/Today is December 21, 2026\..*newest one that has already taken effect/);
-  a.match(src,/payload=require\('\.\/modules\/answer-faults\.cjs'\)\.withLiveRule\(payload\);[^\n]*\n\s*const searchPayload=v5135SearchJsonRequest\(payload\)/);
+  a.match(src,/payload=require\('\.\/modules\/answer-faults\.cjs'\)\.withLiveRule\(payload,undefined,\(v5137Scope\(\)\|\|\{\}\)\.raw\);[^\n]*\n\s*const searchPayload=v5135SearchJsonRequest\(payload\)/);
   const web={tools:[{type:'web_search'}],input:'Q'},once=F3.withLiveRule(web);a.match(once.input,/^Q\nLIVE SEARCH RULE: Today is /);a.equal(F3.withLiveRule(once),once);a.equal(web.input,'Q');
   a.equal(F3.withLiveRule({...web,input:[{role:'user',content:'Q'}]}).input.length,2);const plain={input:'Q'};a.equal(F3.withLiveRule(plain),plain);
   a.equal(F3.withoutVerses('Scriptures do not name tattoos. Leviticus 19:28 forbids marks for the dead.',[]),'Scriptures do not name tattoos. A passage forbids marks for the dead.');
@@ -286,4 +358,31 @@ test('round 12: fractions, rates and the right amount stay as they were, and a c
  a.equal(scope.liveSourcesV5137[0].url,'https://www.nasa.gov/moon');a.equal((scope.searchReportsV5137||[]).length,0);
  const none={raw:'x'};LP.capture(res,{answer:'',analysisResult:''},none);a.equal(none.liveSourcesV5137,undefined);
  const other={raw:scope.raw};LP.capture(res,{answer:'',analysisResult:'Accurate',sourceUrl:'https://example.com/made-up'},other);a.equal(other.liveSourcesV5137,undefined);
+});
+test('v5138: an amount that changes gets a live search, and a statement gets a verdict',()=>{
+ const now=new Date('2026-12-21T17:00:00Z'),A=(q,claim)=>F.changingAmount(q,claim,now);
+ for(const q of ['How much is postage for a postcard?','What is the Medicare Part B premium?','What is the passport fee?','What are the mortgage rates?'])a.equal(A(q,false),true,q);
+ for(const q of ['What is a deductible?','What is postage?','How much is 5 plus 5?','How much was postage in 1950?','What is a normal heart rate?'])a.equal(A(q,false),false,q);
+ for(const [q,want] of [['A postage stamp costs 82 cents.',true],['Social Security benefits rise 2.8 percent in 2026.',true],['Inflation rose 8 percent in 2022.',false],['An elephant weighs 12,000 pounds.',false],['World War II ended in 1945.',false],['My rent rises 5 percent in January.',false],['Your bill costs 20 dollars today.',false]])a.equal(A(q,B.looksLikeQuantifiedDeclarativeClaimInput(q)),want,q);
+ a.ok(B.v2939CurrentInformationIntent('A postage stamp costs 82 cents.'));a.equal(B.v2942StableGeneralClaimEligible('A postage stamp costs 82 cents.'),false);a.equal(B.v2942StableGeneralClaimEligible('World War II ended in 1945.'),true);
+ const out=(q,answer)=>B.v3279VerifiedFactContract(q,{answer,explanation:'USPS lists 82 cents.',source:{title:'USPS',url:'https://www.usps.com/x'}},Date.now(),1).answer;
+ a.equal(out('A postage stamp costs 82 cents.','Yes'),'Accurate');a.equal(out('A postage stamp costs 61 cents.','No'),'Inaccurate');
+ a.match(out('Does a postage stamp cost 82 cents?','Yes'),/^Yes/);a.match(out('A stamp does not cost 82 cents.','No'),/^No/);
+});
+test('v5138 Fred check: four faults stay fixed',()=>{
+ const now=new Date('2026-12-21T17:00:00Z'),C=q=>F.changingAmount(q,B.looksLikeQuantifiedDeclarativeClaimInput(q),now);
+ const ad='Is this ad a scam? "Buy the new phone for $49. Send your payment now."';
+ for(const said of ['This is a scam. The offer is misleading.','Scam, misleading.','This is fake and misleading.'])a.ok(B.v5134SpeakScamAnswer(ad,said,'Reasons for this.').startsWith(said),said);
+ for(const q of ["An adult's height grows 5 percent.",'The rent on my apartment rises 5 percent.','Our taxes rose 3 percent.','The baby weighs 9 pounds.','He took 20 pills today.','Water covers 71 percent of Earth.'])a.equal(C(q),false,q);
+ for(const q of ['A passport costs 1300 dollars.','A passport costs $1300.','A passport costs $1,300.','Rent rises 5 percent.','Bus fares rose 10 percent.'])a.equal(C(q),true,q);
+ a.equal(C('Postage cost 3 cents in 1932.'),false);
+ for(const input of ['How much is postage for a postcard?',[{role:'user',content:'How much is postage for a postcard?'}]])a.ok(JSON.stringify(F.withLiveRule({tools:[{type:'web_search'}],input},now).input).includes(F.PRICE_FRESHNESS_RULE));
+});
+test('v5138 Fred check round 2: four more stay fixed',()=>{
+ const now=new Date('2026-12-21T17:00:00Z'),C=q=>F.changingAmount(q,B.looksLikeQuantifiedDeclarativeClaimInput(q),now);
+ const ad='Is this ad a scam? "Buy the new phone for $49. Send your payment now."';
+ for(const said of ['This is a scam, not phishing.','Fraud, not a fake listing.'])a.ok(B.v5134SpeakScamAnswer(ad,said,'Reasons for this.').startsWith(said),said);
+ for(const said of ['Not a scam.','No, not a scam and not phishing.'])a.ok(B.v5134SpeakScamAnswer(ad,said,'Reasons for this.').startsWith('Check this carefully'),said);
+ for(const q of ['The rent charged to him rises 5 percent.','The rent charged to them rises 5 percent.','Rent for us rises 5 percent.',"An adult's breathing rate rises 5 percent.",'Heart rates rise 10 percent during exercise.'])a.equal(C(q),false,q);
+ for(const q of ['A passport costs $ 1999.','A passport costs 1999 US dollars.','Mortgage rates rose 5 percent.'])a.equal(C(q),true,q);
 });

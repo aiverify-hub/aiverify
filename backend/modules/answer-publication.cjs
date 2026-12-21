@@ -1,4 +1,5 @@
 'use strict';
+const COMFORT_FALLBACK='I’m sorry you are carrying this. Feeling this way is not proof that you did something wrong.';
 // One publication policy for server-authored prose. Local Scripture quotations and URLs are immutable.
 const PROSE=['answer','summary','why','explanation','evidence','supportingInformation','additionalInformation','uncertainty','actionLinkLabel'];
 const normal=v=>String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -119,7 +120,7 @@ function prepare(c,raw,quotes=[]){
  for(const k of ['answer','summary','explanation','why','evidence'])if(typeof c[k]==='string'&&comfortFault(raw,ours(c[k]))){
   const kept=c[k].split(/\n\s*\n/).map(par=>quotes.some(q=>q&&par.includes(q))&&!comfortFault(raw,ours(par))?par:par.split(/(?<=[.!?;])\s+|,\s+(?:and|but)\s+(?=(?:they|the lord|god|he)\b)/i).filter(x=>!comfortFault(raw,ours(x))).join(' ').replace(/[;,]\s*$/,'').trim()).filter(Boolean).join('\n\n');
   const enough=ours(kept).split(/\s+/).filter(Boolean).length>=5;
-  c[k]=enough?(/[.!?”"]$/.test(kept)?kept:kept+'.'):k==='answer'?'I’m sorry you are carrying this. Feeling this way is not proof that you did something wrong.'+(kept?'\n\n'+kept:''):'';
+  c[k]=enough?(/[.!?”"]$/.test(kept)?kept:kept+'.'):k==='answer'?COMFORT_FALLBACK+(kept?'\n\n'+kept:''):'';
  }
  // Nobody knows for certain what a verse means, so our words say what it could mean.
  for(const k of ['answer','summary','explanation','why'])if(typeof c[k]==='string')c[k]=preserve(c[k],quotes,require('./answer-safety.cjs').soften);
@@ -153,4 +154,4 @@ function errors(c,raw,quotes=[]){
  if(correctiveFirst(raw,c.policyScripturesT310))out.push('COMFORT_PASSAGE_IMPLIES_BLAME');
  return [...new Set(out)];
 }
-module.exports={PROSE,normal,sourceKey,isSearchUrl,videoRequest,comfortRequest,comfortBlame,comfortFault,unsuitableComfortPassage,comfortOrder,correctiveFirst,wording,homework,prepare,suggestReading,errors};
+module.exports={COMFORT_FALLBACK,PROSE,normal,sourceKey,isSearchUrl,videoRequest,comfortRequest,comfortBlame,comfortFault,unsuitableComfortPassage,comfortOrder,correctiveFirst,wording,homework,prepare,suggestReading,errors};
