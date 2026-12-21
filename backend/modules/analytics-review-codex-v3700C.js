@@ -1465,10 +1465,11 @@ function createAnalyticsReviewFoundation(options) {
       const body = text(data.body || '');
       const contracts = Array.isArray(data.contracts) ? data.contracts : parseContracts(body);
       const primary = contracts[0] || (data.contract && typeof data.contract === 'object' ? data.contract : {});
-      const resultOutcome = outcome(body, contracts.length ? contracts : (primary && Object.keys(primary).length ? [primary] : []), data.errorType, data.aborted);
+      // V5134: a finished step that has no answer of its own (reading an ad picture) says so, instead of looking like a failure.
+      const resultOutcome = data.stepDone === true && !contracts.length && !body && !data.errorType && !data.aborted ? { outcome: 'ANSWERED', failureCategory: '' } : outcome(body, contracts.length ? contracts : (primary && Object.keys(primary).length ? [primary] : []), data.errorType, data.aborted);
       const route = clean(primary.route || headerRoute(body) || data.route || '');
       const directAnswer = clean(primary.answer || primary.summary || primary.why || data.answer || '');
-      const flags = resultOutcome.outcome === 'ANSWERED' ? qualityFlags(data.input, primary, directAnswer) : [];
+      const flags = resultOutcome.outcome === 'ANSWERED' && data.stepDone !== true ? qualityFlags(data.input, primary, directAnswer) : [];
       const reviewRequired = !!resultOutcome.failureCategory || flags.length > 0;
       const duplicate = findDuplicate(data.input, clean(data.testerId || store.testerId), clean(data.mediaSha256 || ''), clean(data.mediaFilename || ''));
       // Dec 19: a caller may hand over its own paid steps (Check a Video keeps its own cost list).
