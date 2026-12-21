@@ -1,0 +1,114 @@
+'use strict';
+// Fred's six findings on v5134 (Dec 21): late replies, visitor mode, refused saves, worse second drafts, word questions, waiting picture reads.
+const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
+const file=path.resolve(__dirname,'../index.js'),source=fs.readFileSync(file,'utf8'),html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8').replace(/\r/g,'');
+Object.assign(process.env,{PORT:'0',AIV_TEST_EXPORTS:'1',AIV_LOCAL_TEST_NO_GUEST_LIMIT:'1',AIV_ANALYTICS_STORAGE_DIR:fs.mkdtempSync(path.join(os.tmpdir(),'fred34-'))});
+for(const k of ['OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY'])delete process.env[k];
+const http=require('node:http'),listen=http.Server.prototype.listen;http.Server.prototype.listen=function(){return this;};
+let webFails=false,replies=[],calls=[],reader=null;const m={exports:{}};
+const B=vm.compileFunction(source+'\nopenaiApiRequestJson=stubAi;v5133ReadAdPicture=stubRead;return {server,last:v5134ScamSentence,make:v2665ContractText,shared:openAIStableQuestionEvaluation,plain:v2864PlainQuestionAttempt,recover:v2864RecoverOrdinaryQuestion,parse:v3279ContractFromBody,asks:v5134AsksScamVerdict,bare:v5133BareScamVerdict,empty:v5134EmptyScamAnswer,review:ANALYTICS_REVIEW_V2889};',['module','exports','require','__filename','__dirname','stubAi','stubRead'],{filename:file})(m,m.exports,require('node:module').createRequire(file),file,path.dirname(file),
+  async p=>{calls.push(p);if(webFails&&p.tools)return {ok:false};if(webFails&&!/Return plain text in exactly this form/.test(p.input))return {ok:false};const t=replies.shift();if(t&&t.answer)return {ok:true,json:{output_text:JSON.stringify(t),output:[]}};return t?{ok:true,json:{output_text:'ANSWER: '+t+'\nEXPLANATION: The ad asks for a gift card before the item can be seen.\nSOURCE: x',output:[]}}:{ok:false};},(...x)=>reader(...x));
+const {request}=require('./route-harness.cjs');
+test.after(()=>{B.server.close();http.Server.prototype.listen=listen;});
+// ---- the page's own code, with a store and a reply we can hold back
+function page(ours='1'){
+  const store={},session={},box=v=>({getItem:k=>k in v?v[k]:null,setItem:(k,x)=>{v[k]=String(x);},removeItem:k=>{delete v[k];}});store.aiv_ours_device=ours;
+  const nodes={betaReviewToken:{value:'typed-token'},aivOursStatus:{textContent:''}},held=[];let sess='s1';
+  const c={localStorage:box(store),sessionStorage:box(session),el:id=>nodes[id]||(nodes[id]={}),document:{getElementById:id=>nodes[id]||null},Date,JSON,String,Promise,BACKEND_BASE_URL:'',T494_VIEW:'scans',T494_LOAD:0,T494_EXPORT:{},AIV_REVIEW_WAIT:null,
+    aivReviewStopWaiting(){},aivSessionHeaders:()=>({}),aivStoredSessionToken:()=>sess,aivClearStoredSession(){sess='';},aivPrivateAdminPage:()=>true,aivShowSignIn(){},aivAuthNode:id=>nodes[id]||null,aivLoadBetaReview:async()=>{},confirm:()=>true,
+    fetch:(u,o)=>new Promise(r=>held.push({u,o,go:(status,d)=>r({ok:status===200,status,json:async()=>d})}))};
+  const take=(from,to)=>{const i=html.indexOf(from),j=html.indexOf(to,i);a.ok(i>0&&j>i,from);return html.slice(i,j);};
+  vm.createContext(c);vm.runInContext([take("  const AIV_OURS_KEY=",'  function aivShowOursDevice'),take('  function aivCloseReview(){','  function aivHandleUnauthorized'),take('  function aivReviewAdminToken(){','  function aivReviewSetMessage'),take('  async function aivSaveSimpleReviewed(','  // V5128: marks only')].join('\n'),c);
+  return {c,store,session,nodes,held,pass:()=>store.aiv_scan_review_pass};
+}
+const good={ok:true,pass:'new-pass',expiresAt:new Date(Date.now()+864e5).toISOString()},save=p=>{p.store.aiv_scan_review_pass=JSON.stringify(good);};
+test('a normal reply is remembered',async()=>{const p=page(),w=p.c.aivRememberThisComputer();p.held[0].go(200,good);await w;a.ok(p.pass());});
+test('a late reply cannot bring the pass back after the mark is taken off, even if it is put on again',async()=>{
+  for(const back of [false,true]){const p=page(),w=p.c.aivRememberThisComputer();p.c.aivSetOursDevice(false);if(back)p.c.aivSetOursDevice(true);p.held[0].go(200,good);await w;a.equal(p.pass(),undefined);}
+});
+test('a late reply cannot bring the pass back after Sign Out, and the typed token is gone',async()=>{
+  const p=page();save(p);p.nodes.betaReviewToken.value='';a.equal(p.c.aivReviewPass(),'new-pass');delete p.store.aiv_scan_review_pass;p.nodes.betaReviewToken.value='typed-token';p.session.aiv_beta_review_token='typed-token';
+  const w=p.c.aivRememberThisComputer(),loads=p.c.T494_LOAD,out=p.c.aivSignOut();
+  a.equal(p.nodes.betaReviewToken.value,'');a.equal(p.session.aiv_beta_review_token,undefined);a.ok(p.c.T494_LOAD>loads,'a list still loading is dropped');
+  p.held[0].go(200,good);await w;a.equal(p.pass(),undefined);p.held.find(h=>/sign-out/.test(h.u)).go(200,{ok:true});await out;a.equal(p.pass(),undefined);
+});
+test('a late reply after signing out in another tab, or after the token was changed, is not kept',async()=>{
+  let p=page(),w=p.c.aivRememberThisComputer();p.c.aivClearStoredSession();p.held[0].go(200,good);await w;a.equal(p.pass(),undefined);
+  p=page();w=p.c.aivRememberThisComputer();p.nodes.betaReviewToken.value='other';p.held[0].go(200,good);await w;a.equal(p.pass(),undefined);
+});
+test('visitor mode, by the box or the ?ours=0 link, drops the pass and never sends it',()=>{
+  const p=page();save(p);p.nodes.betaReviewToken.value='';a.equal(p.c.aivReviewAdminHeaders()['x-aiv-review-pass'],'new-pass');
+  p.c.aivSetOursDevice(false);a.equal(p.pass(),undefined);save(p);a.equal(p.c.aivReviewAdminHeaders()['x-aiv-review-pass'],undefined);
+  a.match(html.slice(html.indexOf('function aivOursLink'),html.indexOf('  aivOursLink();')),/aivSetOursDevice\(on\)/);
+  a.ok(html.indexOf('let AIV_REVIEW_PASS_TURN')<html.indexOf('  aivOursLink();'),'ready before the link is read');
+});
+test('a refused save drops the pass; a different error, a typed token or a newer pass does not',async()=>{
+  const run=async(status,typed,swap)=>{const p=page();save(p);p.nodes.betaReviewToken.value=typed||'';const status1={},item={dataset:{reviewEvents:'e1'},querySelector:()=>status1},box={checked:true,closest:()=>item};
+    const w=p.c.aivSaveSimpleReviewed({currentTarget:box});if(swap)p.store.aiv_scan_review_pass=JSON.stringify({...good,pass:'newer'});p.held[0].go(status,{ok:false,error:'no'});await w;a.equal(status1.textContent,'no');return !!p.pass();};
+  a.equal(await run(403),false);a.equal(await run(500),true);a.equal(await run(403,'typed'),true);a.equal(await run(403,'',true),true);
+  a.equal((html.match(/aivReviewRefused\((?:r|response),headers\)/g)||[]).length,4,'the helper, the list, one save and the bulk save');
+});
+// ---- the second draft
+const answer=async(q,...r)=>{replies=r;calls=[];process.env.OPENAI_API_KEY='offline-placeholder';let out;try{out=await B.plain(q,false);}finally{delete process.env.OPENAI_API_KEY;}return {answer:out?B.parse(out).answer:'',calls:calls.length};};
+const gift='Is this ad a scam? "Pay by gift card today."',useful='AIVerify cannot provide a definitive answer, but the request for a gift card is a warning sign. Do not pay.';
+test('useful advice is kept, and an empty second draft never replaces the first',async()=>{
+  a.deepEqual(await answer(gift,useful,'Scam'),{answer:useful,calls:1});
+  a.deepEqual(await answer(gift,'Likely scam','AIVerify cannot provide an answer.'),{answer:'Likely scam',calls:2});
+  a.deepEqual(await answer(gift,'Likely scam','Scam'),{answer:'Likely scam',calls:2});
+  a.equal((await answer(gift,'Likely scam')).answer,'Likely scam');
+  const better='Likely a scam: it demands a gift card, so do not pay.';a.deepEqual(await answer(gift,'Scam',better),{answer:better,calls:2});
+  a.deepEqual(await answer(gift,'AIVerify cannot provide a verified answer for this request.',better),{answer:better,calls:2});
+});
+test('a word question or a plain fact keeps its short answer; a scam check does not',async()=>{
+  a.deepEqual(await answer('Which word means genuine, legitimate or fraudulent?','Legitimate.','Scam'),{answer:'Legitimate.',calls:1});
+  for(const q of ['Which word means genuine, legitimate or fraudulent?','What is another word for fraud?','Is theft worse than fraud?','What is phishing?','Did Enron commit fraud?','Is insurance fraud a crime?','What is worse, theft or fraud?','Is fraud a felony in Ohio?','Is fraud a synonym for scam?','Can dogs see color?'])a.equal(B.asks(q),false,q);
+  for(const q of ['Is this a scam?','Scam or legit? free iPhone','is temu legit','Does this look like a scam','Is this email from Amazon phishing?','Tell me if this is a scam','Check this ad for scam signs: win big','Is it a legit company','This legit?','I got a text about a toll. Is it real or a scam?','Is www.shoes-deal.shop a legit site?','How likely is it that this is a scam?','Does this message show signs of fraud?',"I can't tell if it\u2019s a scam"])a.equal(B.asks(q),true,q);
+});
+test('two empty drafts pass the question on; a failed live lookup still judges the ad by its own words',async()=>{
+  a.equal((await answer(gift,'AIVerify cannot provide a verified answer for this request.','We cannot provide an answer.')).answer,'');
+  const live='Is this a scam? "Bob Moore Ford: 0% APR for 60 months on select 2026 F-150 models today, current price in store."',good='The ad alone cannot confirm it, but it shows no common scam sign, so call the dealer on a number you find yourself.';
+  const recover=async(q,...r)=>{replies=r;calls=[];webFails=true;process.env.OPENAI_API_KEY='offline-placeholder';try{return B.parse(await B.recover(q,'',{})).answer;}finally{webFails=false;delete process.env.OPENAI_API_KEY;}};
+  a.equal(await recover(live,good),good);a.ok(calls.some(p=>p.tools),'the live lookup is tried first');
+  a.match(await recover('What is the weather forecast for Tulsa?','72'),/could not be completed/);
+});
+test('the shared step does not accept a bare No for a scam check, but does for an ordinary question',async()=>{
+  const run=async(q,...r)=>{replies=r.map(x=>({answer:x,explanation:'You can see the couch first.',responseType:'question',requiresLiveVerification:false,confidence:'High confidence'}));calls=[];process.env.OPENAI_API_KEY='offline-placeholder';try{return await B.shared(q);}finally{delete process.env.OPENAI_API_KEY;}};
+  const q='Is this Marketplace listing a scam? "Gray sectional couch, $300. You are welcome to come see it first; cash on pickup."',good='No scam sign appears, but see the couch before you pay.';
+  let r=await run(q,'No',good);a.equal(r.answer,good);a.equal(calls.length,2);a.match(calls[0].input,/Never answer with only Yes or No/);
+  r=await run(q,'No','No');a.notEqual(r&&r.ok,true);
+  r=await run('Is a tomato a fruit?','Yes');a.equal(r.answer,'Yes');a.equal(calls.length,1);a.doesNotMatch(calls[0].input,/scam sign/);
+});
+test('the one publish step: a label from any answer path becomes a sentence; other answers pass through untouched',async()=>{
+  const q='Is this puppy ad a scam? "AKC Labrador puppies, $1,800. Visit us and meet the parents. Deposit by credit card after your visit."';
+  const body=(ask,ans,why)=>B.make(ask,{route:'x/any',classification:'FACTUAL',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',answer:ans,why,evidence:why,source:'OpenAI model knowledge',sourceBasis:'OpenAI model knowledge',confidence:'High confidence'});
+  const last=async(ask,b,...r)=>{replies=r;calls=[];process.env.OPENAI_API_KEY='offline-placeholder';try{const o=await B.last(ask,b);return {o,answer:B.parse(o).answer,calls:calls.length};}finally{delete process.env.OPENAI_API_KEY;}};
+  const why='The ad lets you visit and meet the parents before paying. Check the breeder yourself first. More text.',good='No scam sign appears, but meet the breeder before you pay.';
+  a.deepEqual((({answer,calls})=>({answer,calls}))(await last(q,body(q,'No',why),good)),{answer:good,calls:1});
+  a.equal((await last(q,body(q,'No',why),'No')).answer,'The ad lets you visit and meet the parents before paying. Check the breeder yourself first.');
+  a.equal((await last(q,body(q,'Likely scam',why))).answer,'The ad lets you visit and meet the parents before paying. Check the breeder yourself first.');
+  for(const [ask,ans] of [[q,good],['Is a tomato a fruit?','Yes']]){const b=body(ask,ans,why),r=await last(ask,b,'x');a.equal(r.o,b);a.equal(r.calls,0);}
+  a.match(source,/body=await v5134ScamSentence\(input,body\);/);
+  for(const x of ['Is this puppy ad real? "Teacup Yorkie, $400"','Is this real? Post: "WALMART is giving away air fryers"','Is this a real deal? "Save $200"'])a.equal(B.asks(x),true,x);
+  for(const x of ['Is this ring real gold?','Is it real that sharks can smell blood?','Are dinosaurs real?'])a.equal(B.asks(x),false,x);
+});
+test('an answer that also says "search for it" keeps its answer part; one with nothing else uses its explanation',()=>{
+  const P=require('../modules/answer-publication.cjs'),run=(answer,explanation='The ad describes an ordinary product. More detail.')=>{const c={answer,explanation};P.prepare(c,'Is this Etsy ad legit? "Walnut boards. Shop on Etsy."');return c.answer;};
+  a.equal(run('The ad alone cannot confirm it is legit, but it shows no common scam sign, so type etsy.com yourself and search for the shop there.'),'The ad alone cannot confirm it is legit, but it shows no common scam sign.');
+  a.equal(run('No scam sign appears in this ad; search online for the shop.'),'No scam sign appears in this ad.');
+  a.equal(run('Search online for the shop.'),'The ad describes an ordinary product. More detail.');
+  a.equal(run('Search online for the shop.',''),'AIVerify cannot provide a verified answer for this request.');
+  a.equal(run('It is an ordinary offer. Search online for the shop.'),'It is an ordinary offer.');
+  a.equal(run('It is an ordinary offer.'),'It is an ordinary offer.');
+});
+// ---- the picture
+test('everyone who waited on a failed or wordless read is recorded as a failure; a good read is not',async()=>{
+  const g=JSON.parse((await request(B,'/auth/guest',{})).body).sessionToken;let n=0;
+  const two=async r=>{let go;reader=()=>new Promise(x=>go=x);const png=Buffer.alloc(80,++n);Buffer.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,9,0,0,0,9]).copy(png);
+    const send=()=>request(B,'/scan-ad-picture',{base64:png.toString('base64'),sessionToken:g},{'x-aiv-session':g,'content-type':'text/plain'}),one=send(),other=send();
+    for(let i=0;i<200&&!go;i++)await new Promise(x=>setTimeout(x,5));await new Promise(x=>setTimeout(x,30));go(r);const res=[await one,await other];
+    return {codes:res.map(x=>x.statusCode),rows:B.review.recent({limit:2}).events.map(e=>[e.outcome,e.failureCategory||''])};};
+  const bad=['ERROR','AD_PICTURE_NOT_READ'],fine=['ANSWERED',''];
+  a.deepEqual(await two({ok:false,usage:null}),{codes:[502,502],rows:[bad,bad]});
+  a.deepEqual((await two({ok:true,isAd:true,words:'',shows:'',usage:null})).rows,[bad,bad]);
+  a.deepEqual(await two({ok:true,isAd:true,words:'free bottle',shows:'',usage:null}),{codes:[200,200],rows:[fine,fine]});
+});

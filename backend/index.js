@@ -4770,7 +4770,7 @@ async function openAILiveSourceEvaluation(primary, diagnostics){
     'Use web search. Prefer primary/official sources first; then reputable wire/local/topical reporting. For definitions, statistics, rules, scientific facts, technical specifications, or educational reference questions, prefer the relevant governing body, standards body, government/academic source, manufacturer documentation, or other primary reference when available, and always return the best real URL in primarySourceUrl. Downweight opinion, copied clickbait, Reddit, social posts, and Wikipedia as truth evidence.',
     'Return ONLY valid JSON with these keys: analysisResult, claim, answer, answerList, why, confidence, evidence, sourceBasis, primarySourceTitle, primarySourceUrl, supportingInformation.',
     'Choose the output shape before writing: number-only for How many; one value for single measurements; one labeled line per target for paired questions; direct comparison first for comparison questions; Yes, No, Generally yes, or Generally no for direct yes/no; requested names for Which; one complete plain-language cause for Why/How; Depends bullets only when context truly changes the answer; no extra main-card facts that were not asked.',
-    'Keep answer short enough for the main result line. For Yes/No questions, answer must be only Yes, No, Generally yes, Generally no, Yes — with considerations, No — with considerations, or Depends. Put all explanation in why, evidence, supportingInformation, or complete answerList bullets. Every answerList item must be a complete standalone sentence or complete standalone clause; never split one sentence into fragment bullets.',
+    v5134AsksScamVerdict(primary)?v5132ScamAndVoiceGuidance()+' For this scam check, answer is one or two full sentences; the Yes/No shape above does not apply.':'Keep answer short enough for the main result line. For Yes/No questions, answer must be only Yes, No, Generally yes, Generally no, Yes — with considerations, No — with considerations, or Depends. Put all explanation in why, evidence, supportingInformation, or complete answerList bullets. Every answerList item must be a complete standalone sentence or complete standalone clause; never split one sentence into fragment bullets.',
     'analysisResult must be one of: Accurate, Mostly Accurate, Mixed / Partly Accurate, Misleading, Inaccurate, Unsupported / Not verified, Needs more evidence.',
     v3001UnifiedAnswerGuidance(primary),
     'For informational what/how/which/why/when/where questions and command-style requests such as give me/show me/tell me/list/provide, put the concise direct response in answer and use answerList for short visible bullets when useful. For Who, Which, or identification questions, answer with the complete role-bearing entity that performs the requested action or relationship. Never return only a jurisdiction, modifier, abbreviation, or word copied from the question, such as U.S., federal, agency, branch, or organ. Use the complete official name when the question asks for an agency, department, office, or organization. For paired questions, answer every requested target separately in answerList. For comparisons, state the winner or condition-dependent comparison directly before context. Do not hide the main response only in supportingInformation and do not mark an answerable question as a verification failure merely because there is no single universal answer.',
@@ -4798,6 +4798,7 @@ async function openAILiveSourceEvaluation(primary, diagnostics){
   const sourceBasis=compactPrimarySourceName(primaryTitle, primaryUrl) || capitalizeUserFacingChunk(clean(parsed.sourceBasis || ((primaryTitle||primaryDomain) ? (primaryTitle||primaryDomain) : 'Primary source')));
   const supporting=capitalizeUserFacingChunk(removeFollowUpOfferWording(parsed.supportingInformation || ''));
   const parsedAnswer=clean(removeFollowUpOfferWording(parsed.answer || ''));
+  if(v5134EmptyScamAnswer(primary,parsedAnswer))return {ok:false,errorType:'scam_check_label_only',sources:sources};
   const parsedAnswerList=Array.isArray(parsed.answerList)?parsed.answerList.map(function(x){return clean(removeFollowUpOfferWording(x));}).filter(Boolean).slice(0,10):[];
   const live={ok:true,model:model,analysisResult:analysis,claim:clean(parsed.claim || claim).replace(/[?]+$/,'').trim(),answer:parsedAnswer,answerList:parsedAnswerList,why:why,confidence:confidenceForLiveResult(parsed,sourceCount,primaryDomain),evidence:evidence,sourceBasis:sourceBasis,primarySourceTitle:primaryTitle,primarySourceUrl:primaryUrl,supportingInformation:supporting,sourceCount:sourceCount,primaryDomain:primaryDomain,sources:sources};
   return polishLiveSourceResultForDisplay(primary, live);
@@ -5294,7 +5295,7 @@ async function openAIStableQuestionEvaluation(primary){
           'Match the exact request intent: duration returns time; distance returns distance; size returns size; location returns where; inventor names the inventor of the exact item; authorship names the author of the exact work.',
           'For how-many questions, answer must contain the complete number only. Preserve commas in large values.',
           'For who or which questions, answer must contain only the requested name or item.',
-          'For yes/no questions, answer must begin with Yes or No.',
+          v5134AsksScamVerdict(raw)?'For a scam check, answer is one or two full sentences.':'For yes/no questions, answer must begin with Yes or No.',
           'For a declarative claim, leave answer empty and use verdict.',
           'Use requiresLiveVerification=true only when the answer materially changes over time.',
           'Do not invent URLs.',
@@ -5303,7 +5304,7 @@ async function openAIStableQuestionEvaluation(primary){
 
     const payload={
       model:model,
-      input:[v5043PracticalInstruction(raw),v5116VideoHelpInstruction(raw),prompt].filter(Boolean).join('\n'),
+      input:[v5043PracticalInstruction(raw),v5116VideoHelpInstruction(raw),v5133ScamQuestion(raw)?v5132ScamAndVoiceGuidance():'',prompt].filter(Boolean).join('\n'),
       max_output_tokens:700,
       text:{
         format:isRetry
@@ -5337,7 +5338,8 @@ async function openAIStableQuestionEvaluation(primary){
     const parsed=outputText
       ? extractJsonObjectFromText(outputText)
       : null;
-    const normalized=normalizeParsed(parsed);
+    // V5134: a scam check answered with only Yes, No or a label is not an answer here either: try again, then the next answer step.
+    const drafted=normalizeParsed(parsed),normalized=drafted&&drafted.answer&&v5134EmptyScamAnswer(raw,drafted.answer)?null:drafted;
 
     diagnostics[prefix+'ParseResult']=normalized
       ? (normalized.currentVerificationRequired ? 'current_verification_required' : 'parsed')
@@ -30282,6 +30284,7 @@ function v2861OrdinaryQuestion(raw){
   return true;
 }
 function v2861NumericQuestion(raw){
+  if(v5134AsksScamVerdict(raw))return false; // V5134: "price" or "cost" inside a pasted ad does not make the scam check a number question
   const s=v2856Normalized(raw);
   if(/^(?:how many|how much|how long|when|what year|what date|what age)\b/.test(s))return true;
   if(/^(?:what|which|who)\b/.test(s)&&/\b(?:deadliest|oldest|youngest|fastest|largest|smallest|highest|lowest|most|least)\b/.test(s))return false;
@@ -30547,9 +30550,12 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
     return '';
   }
   // V5134: a scam question answered with only a label, or with "cannot provide an answer", gets one more no-search try (no search fee).
-  if(!useWeb&&!secondTry&&v5134EmptyScamAnswer(raw,parts.answer)){
+  // The second draft is used only if it says something. If it is empty too, a first label stands, but "cannot provide an answer"
+  // is passed on as no answer, so the next answer step gets its turn.
+  if(!useWeb&&v5134EmptyScamAnswer(raw,parts.answer)){
+    if(secondTry)return '';
     const again=await v2864PlainQuestionAttempt(raw,false,true);
-    if(again)return again;
+    if(again||!v5133BareScamVerdict(raw,parts.answer))return again;
   }
   const sourceName=useWeb?(clean(parts.source)||clean(sources[0]&&sources[0].title)||v2864SourceNameFromUrl(sourceUrl)||'Current reliable sources'):'OpenAI model knowledge';
   if(typeof v3476ExplanationContradictsAnswer==='function'&&v3476ExplanationContradictsAnswer(raw,parts.answer,parts.explanation)){
@@ -30601,8 +30607,10 @@ async function v2864RecoverOrdinaryQuestion(raw,serialized,requestState){
     live=await v2864PlainQuestionAttempt(raw,true);
     if(requestState&&requestState.aborted)return '';
     if(live)return live;
-    if(sourceBoundSpecial||v2864RequiresVerifiedLiveOnly(raw))return v2864NonfinalCurrentRetry(raw,'verified_live_only_routes_failed');
-    const qualifiedStable=await v2864PlainQuestionAttempt(raw,false);
+    // V5134: a scam check can still judge the ad's own words when every live lookup failed; it never claims to have looked.
+    const scamCheck=v5134AsksScamVerdict(raw);
+    if(!scamCheck&&(sourceBoundSpecial||v2864RequiresVerifiedLiveOnly(raw)))return v2864NonfinalCurrentRetry(raw,'verified_live_only_routes_failed');
+    const qualifiedStable=await v2864PlainQuestionAttempt(raw,false)||(scamCheck&&!(requestState&&requestState.aborted)?await v2864StructuredQuestionAttempt(raw,false):'');
     if(requestState&&requestState.aborted)return '';
     if(qualifiedStable)return qualifiedStable;
   }else{
@@ -47950,15 +47958,45 @@ function v3582NormalizeLiveCompletionFieldShape(contract){
 function v5133ScamQuestion(raw){
   return /\b(?:scams?|scammers?|fraud|fraudulent|legit|legitimate|legitimacy|phishing)\b/i.test(raw);
 }
-const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate".split(' '));
-function v5133BareScamVerdict(raw,answer){
+// V5134: does the visitor ask whether something IS a scam? A scam word alone does not say so ("Which word means fraudulent?",
+// "Is theft worse than fraud?"), and there a short answer such as "Legitimate." is the right answer, not a bare label.
+const V5134_THING="(?:ad|ads|advert|offer|deal|listing|job|company|business|store|shop|seller|site|website|page|link|email|e-mail|message|text|call|letter|check|post|charity|giveaway|event|product|service|app)";
+const V5134_ASKS_VERDICT=[
+  // "is this a scam", "looks like fraud", "is it a legit company", "are these scams"
+  new RegExp("\\b(?:is|are|be|being|'s|isn't|aren't|looks?|seems?|sounds?|appears?|feels?)\\b(?:[^?.!\\n]|\\.(?=\\S))*?\\b(?:a|an|the|this|that|these|those|it|they|like|or|not|just|likely|probably|possibly|really|actually|another|some|obvious|possible|potential|common|known|"+V5134_THING+")\\s+(?:scams?|scammers?|fraud|phishing)(?:\\s+"+V5134_THING+"\\b)?(?=\\s*(?:[^\\w\\s]|$|or\\b|and\\b|to\\b|from\\b|if\\b|because\\b|before\\b))",'i'),
+  new RegExp("\\b(?:is|are|be|being|'s|isn't|aren't|looks?|seems?|sounds?|appears?|feels?)\\b(?:[^?.!\\n]|\\.(?=\\S))*?(?<!\\b(?:than|as|for|of|with|word|term|mean|means|called))\\s+(?:legit|legitimate|fraudulent)(?:\\s+"+V5134_THING+"\\b)?(?=\\s*(?:[^\\w\\s]|$|or\\b|and\\b|to\\b|from\\b|if\\b|because\\b|before\\b))",'i'),
+  /\b(?:is|are)\s+(?:this|that|it|these|those)\b(?:[^?.!\n]|\.(?=\S))*(?<!\b(?:than|as|for|of|with|called))\s(?:scams?|fraud|phishing)\s*\?/i,
+  /\b(?:any|signs?|risk|chance|odds)\s+(?:of\s+)?(?:it\s+being\s+)?(?:an?\s+)?(?:scams?|fraud|phishing)\b/i,
+  /\b(?:check|judge|evaluate|assess|verify|screen)\b[^?.!\n]*\b(?:scams?|fraud|legit|legitimate|legitimacy|phishing)\b/i,
+  /\b(?:this|that|these|it|they)\s+(?:an?\s+)?(?:scams?|fraud|legit|legitimate|phishing)\s*\?/i,
+  /^\W*(?:an?\s+)?(?:scam|fraud|legit|legitimate|phishing)(?:\s+or\s+(?:not|an?\s+)?\s*\w*)?\s*[?:]/i,
+  /\b(?:real|genuine|true|safe|honest)\s+or\s+(?:an?\s+)?(?:scam|fraud|phishing)\b/i
+];
+function v5134AsksScamVerdict(raw){
+  // "Is this ad real?" and "Is this real? Post: "..."" ask the same thing without a scam word.
+  const real=String(raw||'').match(/\b(?:is|are)\s+(?:this|that|it|these|those)\b([^?!\n]{0,80}?)\b(?:real|genuine|fake|trustworthy|for real)\b([^?!\n]{0,20})\?([^"\u201C]{0,60}["\u201C])?/i);
+  if(real&&(real[3]||new RegExp('\\b'+V5134_THING+'\\b','i').test(real[1]+' '+real[2])))return true;
   if(!v5133ScamQuestion(raw))return false;
-  // V5134: the label is judged by its words, not its exact shape, so a curly apostrophe or a new word order cannot slip through.
-  const words=clean(answer).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^\w']+/g,' ').trim().split(' ').filter(Boolean);
-  return words.length>0&&words.every(function(w){return V5134_VERDICT_ONLY_WORDS.has(w);});
+  return String(raw||'').replace(/[\u2018\u2019]/g,"'").split(/(?<=[?.!])\s+|\n+/).some(function(part){
+    const t=part.trim();
+    if(/^\W*(?:what|which|who|whose|where|when|why)\b/i.test(t)&&!/\b(?:odds|chances?|likelihood|risk)\b/i.test(t))return false;
+    if(/\b(?:synonym|antonym|opposite of|definition|another word|other word|word for|word that|term for|mean the same|same meaning|spell(?:ed|ing)?|rhymes?)\b/i.test(t))return false;
+    return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
+  });
 }
+const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or".split(' '));
+function v5134OnlyVerdictWords(text){
+  // Judged by its words, not its exact shape, so a curly apostrophe or a new word order cannot slip through.
+  return clean(text).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^\w']+/g,' ').trim().split(' ').filter(Boolean).every(function(w){return V5134_VERDICT_ONLY_WORDS.has(w);});
+}
+function v5133BareScamVerdict(raw,answer){
+  return !!clean(answer)&&v5134AsksScamVerdict(raw)&&v5134OnlyVerdictWords(answer);
+}
+// Nothing useful at all: a bare label, or "cannot provide an answer" with nothing (or only a label) after it. Advice after it counts.
 function v5134EmptyScamAnswer(raw,answer){
-  return v5133BareScamVerdict(raw,answer)||(v5133ScamQuestion(raw)&&/^(?:AIVerify|we|i)\s+(?:cannot|can't|could not|is unable to|are unable to)\s+(?:provide|give|supply|offer)\s+(?:a|an|any)\s+(?:verified\s+|reliable\s+|definitive\s+)?answer\b/i.test(clean(answer).replace(/\u2019/g,"'")));
+  if(!clean(answer)||!v5134AsksScamVerdict(raw))return false;
+  const rest=clean(answer).replace(/[\u2018\u2019]/g,"'").replace(/^(?:sorry,?\s+)?(?:AIVerify|we|i)\s+(?:cannot|can't|could not|couldn't|is unable to|are unable to|am unable to)\s+(?:provide|give|supply|offer)\s+(?:a|an|any)\s+(?:(?:verified|reliable|definitive|definite|clear)\s+)?answer(?:\s+(?:for|to|about|on)\s+(?:this|that|the|your)\s+(?:request|question|ad|offer|message))?(?:\s+(?:right now|at this time))?/i,'');
+  return v5134OnlyVerdictWords(rest);
 }
 async function v3579SharedDynamicFactResponse(raw,requestState){
   if(!v3579SharedDynamicFactIntent(raw)||!envSecret('OPENAI_API_KEY'))return '';
@@ -52664,6 +52702,21 @@ function v3700FinalizePublicBody(raw,body,preview){
   });
   const finalized=parsed.lines.join('\n');v3700AssertFinalBody(finalized,input);return finalized;
 }
+// V5134: every answer is published through one step, so this is where a scam check that arrives with only a label ("No", "Likely
+// scam") is caught, whichever step wrote it. It gets one full-sentence draft; if that fails, the answer's own explanation speaks.
+async function v5134ScamSentence(input,body){
+  let first;try{first=v3700ContractLines(body).entries;}catch(_e){return body;}
+  if(!first.length||first.some(function(e){return e.contract.finalAnswerIntegrityV3700||e.contract.status==='CLARIFICATION REQUIRED';})||!v5134EmptyScamAnswer(input,first[0].contract.answer))return body;
+  const usable=function(b){try{v3700FinalizePublicBody(input,b,true);return true;}catch(_e){return false;}};
+  let again='';try{again=await v2864PlainQuestionAttempt(input,false,true);}catch(_e){}
+  if(again&&usable(again))return again;
+  const own=v3002RewriteSerializedContracts(body,function(c){
+    const said=splitSentences(clean(c.explanation||c.why||'')).map(clean).filter(Boolean).slice(0,2).join(' ');
+    if(said&&!v5134EmptyScamAnswer(input,said)){c.answer=said;if(c.summary)c.summary=said;}
+    return c;
+  });
+  return usable(own)?own:body;
+}
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
   if(scope&&scope.state.aborted)return;
@@ -52673,6 +52726,10 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
     if(!v5007RequestFrame(input).immediateSafety&&!v5016PersonalThreatIntent(input))scope.biblicalSupportV5016=await scope.biblicalSupportPromiseV5016;
     else if(!scope.biblicalSupportV5016)scope.biblicalSupportV5016={status:'unavailable',input:String(input),references:[]};
     if(scope.state.aborted||res.destroyed||res.writableEnded)return;
+  }
+  if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!v5124HurtFixed(input)&&v5134AsksScamVerdict(input)){
+    body=await v5134ScamSentence(input,body);
+    if(scope&&(scope.state.aborted||res.destroyed||res.writableEnded))return;
   }
   // BE_AIV_v5105: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
@@ -53903,6 +53960,9 @@ async function v5133HandleAdPicture(req,res){
   let r=V5133_AD_PIC_READS.get(hash);
   if(r&&Date.now()-r.at>86400000){V5133_AD_PIC_READS.delete(hash);r=null;}
   let reused=!!r;
+  // V5134: what the visitor got decides the label, for the first reader and for anyone who waited on the same read.
+  const failed=function(){return !r.ok||!r.words;},outcomeOf=function(){return !r.ok?'Ad picture could not be read.':!r.words?'Ad picture had no readable words.':!r.isAd?'Picture was not an ad; nothing checked or kept.':'Ad picture read; its words were sent to the scam check.';};
+  const again=function(when){v5133Record(req,tester,frontendVersion,startedAt,'Same ad picture read '+when+'; reused. '+outcomeOf(),{provider:'aiverify-saved-answer',operation:'same ad picture read before',actualRequest:false,estimatedCostUsd:0,costKnown:true},failed());};
   if(!r){
     let pending=V5133_AD_PIC_INFLIGHT.get(hash);
     if(pending){reused=true;r=await pending;}
@@ -53912,12 +53972,11 @@ async function v5133HandleAdPicture(req,res){
       if(slot.stop)return sendJson(res,slot.fault?503:429,{ok:false,error:slot.stop});
       pending=v5133ReadAdPicture(b64,mime);V5133_AD_PIC_INFLIGHT.set(hash,pending);
       try{r=await pending;}finally{V5133_AD_PIC_INFLIGHT.delete(hash);}
-      const outcome=!r.ok?'Ad picture could not be read.':!r.words?'Ad picture had no readable words.':!r.isAd?'Picture was not an ad; nothing checked or kept.':'Ad picture read; its words were sent to the scam check.';
-      v5133Record(req,tester,frontendVersion,startedAt,outcome,r.usage,!r.ok);
+      v5133Record(req,tester,frontendVersion,startedAt,outcomeOf(),r.usage,failed());
       if(r.ok&&r.isAd&&r.words){if(V5133_AD_PIC_READS.size>=500)V5133_AD_PIC_READS.delete(V5133_AD_PIC_READS.keys().next().value);V5133_AD_PIC_READS.set(hash,{at:Date.now(),ok:true,isAd:true,words:r.words,shows:r.shows,cut:r.cut});}
     }
-    if(reused)v5133Record(req,tester,frontendVersion,startedAt,'Same ad picture read moments before; reused.',{provider:'aiverify-saved-answer',operation:'same ad picture read before',actualRequest:false,estimatedCostUsd:0,costKnown:true});
-  }else v5133Record(req,tester,frontendVersion,startedAt,'Same ad picture read before; reused.',{provider:'aiverify-saved-answer',operation:'same ad picture read before',actualRequest:false,estimatedCostUsd:0,costKnown:true});
+    if(reused)again('moments before');
+  }else again('before');
   if(!r.ok)return sendJson(res,502,{ok:false,error:'The picture could not be read just now. Please try again in a minute, or type the ad\u2019s words into the box.'});
   if(!r.words)return sendJson(res,200,{ok:false,error:'No words could be read from this picture. Please type the ad\u2019s words into the box instead.'});
   if(!r.isAd)return sendJson(res,200,{ok:false,notAd:true,error:'This picture does not look like an ad, offer or message asking for money or details, so there is nothing to check for scam signs. If it is one, type its words into the box above.'});

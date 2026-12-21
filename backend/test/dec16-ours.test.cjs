@@ -25,7 +25,7 @@ test('Mark All touches only the scans on the list being shown',()=>{const o=g=>[
 // The real button code, with a list that can change while it is being loaded again.
 function bulk({start,later,group='visitors',during,answer=true,search=''}){
   const nodes={},node=id=>nodes[id]||(nodes[id]={textContent:'',value:id==='t508Search'?search:'',disabled:false}),asked=[],sent=[];let loads=0;
-  const c={el:node,JSON,Set,Error,AIVReviewT508:R,BACKEND_BASE_URL:'',AIV_BETA_REVIEW_FILTER:'unreviewed',AIV_REVIEW_GROUP:group,T494_EXPORT:start&&{events:start},aivReviewAdminHeaders:()=>({}),window:{confirm:m=>{asked.push(m);return answer;}},
+  const c={el:node,JSON,Set,Error,AIVReviewT508:R,BACKEND_BASE_URL:'',AIV_BETA_REVIEW_FILTER:'unreviewed',AIV_REVIEW_GROUP:group,T494_EXPORT:start&&{events:start},aivReviewAdminHeaders:()=>({}),aivReviewRefused(){},window:{confirm:m=>{asked.push(m);return answer;}},
     t494Projection:()=>R.project(c.T494_EXPORT,{round:'all',filter:c.AIV_BETA_REVIEW_FILTER,group:c.AIV_REVIEW_GROUP,query:node('t508Search').value}),
     async aivLoadBetaReview(){if(++loads===1){await null;if(during)during(c,node);c.T494_EXPORT=later===null?null:{events:later||start};}},
     async fetch(_u,o){const b=JSON.parse(o.body);sent.push(b.eventIds.slice().sort().join());return {ok:true,json:async()=>({ok:true,eventIds:b.eventIds})};}};

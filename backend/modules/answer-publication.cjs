@@ -70,6 +70,13 @@ function hasVideoLink(c){const d=c.actionDecisionV3700,u=String(c.actionLinkUrl|
 function trimVideoAdvice(text,quotes){return preserve(text,quotes,s=>s
  .replace(/[,;]?\s+(?:and|or|then)\s+(?:(?:you can|also|then)\s+)?(?:watch|look|search|find|check|see)\b[^.!?]*\b(?:videos?|youtube|tutorials?)\b[^.!?]*/gi,'')
  .split(/(?<=[.!?])\s+/).filter(x=>!/\b(?:videos?|youtube|tutorials?)\b/i.test(x)).join(' ').trim());}
+// The part of the answer before its "go and search" part, when that part is a whole statement by itself.
+function keepAnswerPart(text,quotes){return preserve(text,quotes,s=>{
+ const parts=s.split(/((?:,\s+(?:so|and|but|then)|[;:\u2014]|\s+-)\s+)/),kept=[];
+ for(let i=0;i<parts.length;i+=2){if(homework(parts[i]))break;kept.push(i?parts[i-1]:'',parts[i]);}
+ const t=kept.join('').replace(/[\s,;:\u2014-]+$/,'').trim();
+ return t.split(/\s+/).length<5?'':/[.!?]$/.test(t)?t:t+'.';
+});}
 function prepare(c,raw,quotes=[]){
  const cleanValue=v=>wording(v,quotes);
  for(const k of PROSE)if(typeof c[k]==='string')c[k]=cleanValue(c[k]);
@@ -77,10 +84,13 @@ function prepare(c,raw,quotes=[]){
  for(const key of ['actionLinkUrl','howToVideoUrl','howToVideoSearchUrl'])if(c[key]&&isSearchUrl(c[key])){c[key]='';if(key==='actionLinkUrl'){c.actionLinkLabel='';c.actionDecisionV3700={...(c.actionDecisionV3700||{}),eligible:false,url:'',label:'',reason:'SEARCH_IS_NOT_A_DELIVERED_RESOURCE'};}}
  const routineWater=/\b(?:cleaner|cleaning product|treated water|blue water)\b/i.test(raw)&&!/\b(?:burn\w*|caustic|corrosive|eyes?|swallow\w*|drank|fumes?|spill\w*|bleach|ammonia|acid|label says)\b/i.test(raw);
  const wantsVideo=videoRequest(raw)&&!hasVideoLink(c);
+ // V5134: a one-sentence answer that ends in "so search for it there" loses only that part, never the whole answer.
+ const given=typeof c.answer==='string'?c.answer:'';
  for(const k of PROSE){if(typeof c[k]!=='string')continue;
   if(wantsVideo)c[k]=trimVideoAdvice(c[k],quotes);
-  c[k]=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!homework(sentence)&&!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch|contact|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' ').trim());
+  c[k]=preserve(c[k],quotes,s=>s.split(/(?<=[.!?;])\s+/).filter(sentence=>!homework(sentence)&&!(routineWater&&/\b(?:do not|don't|avoid|never)\b[^.!?;]{0,35}\b(?:touch|contact|reach\w*)\b[^.!?;]{0,50}\b(?:treated|tank|blue)\s+water\b/i.test(sentence))).join(' ').trim().replace(/;$/,'.'));
  }
+ if(!wantsVideo&&!String(c.answer||'').trim()&&given.trim())c.answer=keepAnswerPart(given,quotes)||String(c.explanation||c.why||'').split(/(?<=[.!?])\s+/).slice(0,2).join(' ').trim();
  if(!wantsVideo&&!String(c.answer||'').trim())c.answer='AIVerify cannot provide a verified answer for this request.';
  if(wantsVideo){
   if(!c.answer){const lead=String(c.explanation||c.why||'').split(/(?<=[.!?])\s+/);c.answer=c.summary=lead[0]||'';c.explanation=c.why=lead.slice(1).join(' ');}
