@@ -21,7 +21,7 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 <p>Have some words in mind? Check them here, free. The answer comes from the text itself.</p>
 <form id="wordsForm">
 <label for="words">Your words</label>
-<p id="hint" class="small">Enter 3 to 60 words.</p>
+<p id="hint" class="small">Enter 2 to 60 words.</p>
 <textarea id="words" name="words" maxlength="2000" required aria-describedby="hint"></textarea>
 <button id="check" type="submit">Check these words</button>
 </form>
@@ -29,7 +29,7 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 <section id="result" class="answer" tabindex="-1" aria-labelledby="answer" hidden>
 <h2 id="answer"></h2><p id="searched"></p><p id="count" class="small"></p><div id="passages"></div>
 <p id="invitation"></p><p id="scope" class="small"></p>
-<a class="ask" href="https://aiverify-tool.onrender.com/">Ask AIVerify what it could mean</a><br>
+<a id="ask" class="ask" href="https://aiverify-tool.onrender.com/">Ask AIVerify if the Scriptures say it another way</a><br>
 <button id="share" type="button">Make a picture to share</button><p id="shareStatus" role="status"></p>
 </section>
 <footer><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5133</p></footer>
@@ -41,8 +41,8 @@ const API=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||location.protoco
 const SESSION='aiv_beta_tester_session_v2',ADMIN='aiv_beta_admin_session_v1';
 let current=null,memoryToken='',turn=0,shareFile=null;
 const stored=(store,key)=>{try{return store.getItem(key)||'';}catch(_){return '';}};
-async function session(){
-  const token=stored(localStorage,ADMIN)||stored(sessionStorage,SESSION)||memoryToken;
+async function session(guestOnly=false){
+  const token=(!guestOnly&&stored(localStorage,ADMIN))||stored(sessionStorage,SESSION)||memoryToken;
   if(token)return token;
   const r=await fetch(API+'/auth/guest',{method:'POST',cache:'no-store'}),d=await r.json();
   if(!r.ok||!d.sessionToken)throw Error('Unable to start visitor access. Please try again.');
@@ -53,7 +53,7 @@ function showPassage(p,related){
   const card=document.createElement('div');card.className='verse';
   const h=document.createElement('h3');h.textContent=p.reference||p.ref;card.append(h);
   if(related)paragraph(card,'A related passage','small');
-  if(p.part)paragraph(card,'Part of a sentence. Read the whole verse.','part');
+  if(p.part&&!(current&&current.status==='EXACT'&&current.part))paragraph(card,'These words are there, as part of a longer sentence. Read the whole verse.','part');
   if(p.verses&&p.verses.length>1)p.verses.forEach(v=>paragraph(card,v.ref+' — '+v.text));else paragraph(card,p.text);
   if(p.differences&&p.differences.length){
     paragraph(card,'Words that differ:','small');const list=document.createElement('ul');list.className='differences';
@@ -64,17 +64,22 @@ function showPassage(p,related){
 $('wordsForm').addEventListener('submit',async e=>{
   e.preventDefault();const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;$('status').textContent='Checking the text…';
   try{
-    const token=await session();
-    const r=await fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':token,'x-aiv-frontend-version':'FE_AIV_v5133'},body:JSON.stringify({words:$('words').value,ours:stored(localStorage,'aiv_ours_device')==='1'})});
+    const body=JSON.stringify({words:$('words').value,ours:stored(localStorage,'aiv_ours_device')==='1'});
+    const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5133'},body});
+    let r=await send(false);
+    if(r.status===401&&mine===turn){
+      memoryToken='';try{sessionStorage.removeItem(SESSION);}catch(_){}
+      r=await send(true); // One automatic guest retry; preserve the administrator session.
+    }
     const data=await r.json();if(mine!==turn)return;
     if(!r.ok||!data.ok){
-      if(r.status===401){memoryToken='';try{sessionStorage.removeItem(SESSION);localStorage.removeItem(ADMIN);}catch(_){}throw Error('Visitor access expired. Please check these words again.');}
       throw Error(data.error||'The check could not finish. Please try again.');
     }
     current=data;$('answer').textContent=data.answer;$('searched').textContent='Your words: “'+data.words+'”';
     $('count').textContent=data.status==='EXACT'?'Found in '+data.count+' '+(data.count===1?'place.':'places.')+(data.count>5?' Showing the first 5.':''):'';
     $('passages').replaceChildren();data.places.forEach(p=>showPassage(p,false));(data.related||[]).forEach(p=>showPassage(p,true));
-    $('invitation').textContent=data.invitation;$('scope').textContent=data.scope;$('shareStatus').textContent='';$('share').disabled=true;
+    $('ask').textContent=data.places.length?'Ask AIVerify what it could mean':'Ask AIVerify if the Scriptures say it another way';$('invitation').textContent=data.invitation;$('scope').textContent=data.scope;$('shareStatus').textContent='';$('share').disabled=true;
+    $('ask').href='https://aiverify-tool.onrender.com/?ask='+encodeURIComponent('Do the Scriptures say "'+data.words+'" in other words, and what could it mean?');
     $('result').hidden=false;$('result').focus();$('status').textContent='';
     // Prepare before the share click so native file sharing retains the user's activation.
     makePicture(data).then(file=>{if(mine===turn){shareFile=file;$('share').disabled=false;}}).catch(()=>{if(mine===turn)$('shareStatus').textContent='The picture could not be made in this browser.';});
@@ -111,8 +116,8 @@ async function makePicture(data){
     const ref=(data.status==='NONE'?'A related passage: ':'')+(p.reference||p.ref);
     drawBlock(x,ref,530,64,32,26);
     x.fillStyle='#1a1a1a';drawBlock(x,p.text,610,250,34,24);
-    if(p.part&&data.status==='CLOSE')drawBlock(x,'Part of a sentence. Read the whole verse.',878,50,26,24);
-  }else drawBlock(x,'No passage shown.',560,100,34,28);
+    if(p.part&&data.status==='CLOSE')drawBlock(x,'These words are there, as part of a longer sentence. Read the whole verse.',870,65,24,20);
+  }else drawBlock(x,'Ask AIVerify about another wording.',560,100,34,28);
   x.fillStyle='#1d4e89';drawBlock(x,'Read it and decide for yourself.',938,45,27,24);
   drawBlock(x,'Check yours: aiverify-tool.onrender.com/words/',996,45,28,24);
   const blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('No picture')),'image/png'));

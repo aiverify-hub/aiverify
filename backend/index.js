@@ -56572,6 +56572,8 @@ for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{
   process.exit(current?0:1);
 });
 server.listen(PORT,CHECK_VIDEO_MODE_PH1==='local'||CHECK_VIDEO_PREVIEW_PH1?'127.0.0.1':'0.0.0.0',()=>{
+  // Build after listening, before a visitor's first Words check; never delay startup.
+  setTimeout(()=>{try{require('./modules/words-check.cjs').warmIndex();}catch(e){console.warn('Words index warmup failed:',e.message);}},50).unref();
   console.log(VERSION+' running');
   console.log(compactProviderReadinessLineV2951());
   if(process.env.AIV_LOCAL_TEST_NO_GUEST_LIMIT!=='1')HELP_CONTACTS_V5126.start();

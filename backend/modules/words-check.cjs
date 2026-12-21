@@ -2,10 +2,12 @@
 // Deterministic local text comparison. No AI, network, evaluation of input, or saved queries.
 const scriptures = require('./scriptures/scriptures.cjs');
 const sayings = require('./words-check-sayings.cjs');
+const modern = require('./words-check-modern.cjs');
 const ANSWERS = Object.freeze({
   EXACT: 'Yes. These words are in the Scriptures, word for word.',
-  PART: 'Part of a sentence. Read the whole verse.',
-  CLOSE: 'Close. The Scriptures say it a little differently.',
+  PART: 'These words are there, as part of a longer sentence. Read the whole verse.',
+  CLOSE: 'Yes, in other words. Here is how the Scriptures say it.',
+  NOTFOUND: 'Not found word for word. Another translation may say it differently.',
   NONE: 'No. These exact words are not in the Scriptures we searched.'
 });
 const SCOPE = 'Searched word for word in the 1769 English text with the Apocrypha, 1 Enoch and Jubilees. Other translations may use different words.';
@@ -13,6 +15,8 @@ const FORMS = Object.freeze({thou:'you',thee:'you',ye:'you',thy:'your',thine:'yo
 const MORE_FORMS=Object.freeze({leadeth:'leads',restoreth:'restores',turneth:'turns',stirreth:'stirs',sharpeneth:'sharpens',withereth:'withers',fadeth:'fades',receiveth:'receives',knocketh:'knocks',soweth:'sows',strengtheneth:'strengthens',careth:'cares',neighbour:'neighbor',neighbours:'neighbors',labour:'labor',labours:'labors',honour:'honor',honours:'honors',whosoever:'whoever',whatsoever:'whatever',hid:'hidden',nigh:'near'});
 const COMPOUNDS=new Set(['today','forever','everyone','everything']);
 const canonical = w => FORMS[w] || MORE_FORMS[w] || w;
+// Only grammatical words may vary freely; nouns, verbs, denials and numbers stay anchored.
+const SMALL = new Set('a an the and of to in on at for from with as by is are was were be been being i me my we us our you your he him his she her it its they them their this that these those who whom which so then there here has have had do does did'.split(' '));
 const STOP = new Set('a an the and or but of to in on at for from with as by is are was were be been being i me my we us our you your he him his she her it its they them their this that these those who whom which what when where how so then there here all any some will has have had do does did said says god lord man men'.split(' '));
 const SENSITIVE = new Set('no not never neither nor without only except unless nothing none nobody always every'.split(' '));
 // Apostrophes join a word; other punctuation and brackets separate words, never remove their contents.
@@ -21,13 +25,18 @@ function tokens(text) {
 }
 function normalize(text) { return tokens(text).map(t => t.word).join(' '); }
 function prepare(raw) {
-  if (typeof raw !== 'string' || raw.length > 2000) throw new RangeError('Enter 3 to 60 words (up to 2,000 characters).');
+  if (typeof raw !== 'string' || raw.length > 2000) throw new RangeError('Enter 2 to 60 words (up to 2,000 characters).');
+  // Only one quoted span with a Scripture-related wrapper is unambiguous.
+  const quoted=[...raw.matchAll(/"([^"]*)"|“([^”]*)”|‘([\s\S]*?)’(?!\p{L})|(?<!\p{L})'([\s\S]*?)'(?!\p{L})/gu)];
+  if(quoted.length===1){const q=quoted[0],rest=raw.slice(0,q.index)+raw.slice(q.index+q[0].length);if(/\b(?:bible|scriptures?|verses?)\b/i.test(rest))raw=q.slice(1).find(x=>x!==undefined);}
   let words = raw.trim().replace(/^["“”'‘’\s]+|["“”'‘’\s]+$/g, '');
   words = words.replace(/^(?:(?:is|are)\s+(?:(?:this|these|the following)\s+)?(?:words?|phrase|saying)\s+in\s+(?:the\s+)?(?:bible|scriptures)\s*[?:,–—-]*\s*)/i, '');
   words = words.replace(/^(?:is|are)\s+(.+?)\s+in\s+(?:the\s+)?(?:bible|scriptures)\s*\?*$/i, '$1');
+  words = words.replace(/^(?:where\s+in\s+(?:the\s+)?(?:bible|scriptures?)\s+does\s+it\s+say|does\s+(?:the\s+)?(?:bible|scriptures?)\s+say|what\s+verse\s+says|is\s+it\s+true\s+(?:the\s+)?(?:bible|scriptures?)\s+says)\s+(.+?)\s*\?*$/i,'$1');
+  words = words.replace(/^who\s+said\s+(.+?)\s+in\s+(?:the\s+)?(?:bible|scriptures?)\s*\?*$/i,'$1');
   words = words.replace(/^["“”'‘’\s]+|["“”'‘’\s]+$/g, '').trim();
   const ws = tokens(words).map(t => t.word);
-  if (ws.length < 3 || ws.length > 60) throw new RangeError('Enter 3 to 60 words (up to 2,000 characters).');
+  if (ws.length < 2 || ws.length > 60) throw new RangeError('Enter 2 to 60 words (up to 2,000 characters).');
   return {words, ws};
 }
 let INDEX;
@@ -72,7 +81,8 @@ function passage(ch,start,end) {
   const first=ch.ts[start],last=ch.ts[end-1],verses=ch.verses.slice(first.vi,last.vi+1);
   const before=ch.text.slice(start?ch.ts[start-1].end:0,first.start);
   const after=ch.text.slice(last.end,end<ch.ts.length?ch.ts[end].start:ch.text.length);
-  const part=!(start===0 || /[.!?]/.test(before)) || !/[.!?]/.test(after);
+  const wholeVerse=(start===0||ch.ts[start-1].vi!==first.vi)&&(end===ch.ts.length||ch.ts[end].vi!==last.vi);
+  const part=!wholeVerse&&(!(start===0 || /[.!?]/.test(before)) || !/[.!?]/.test(after));
   return {reference:verses[0].ref+(verses.length>1?'-'+verses.at(-1).verse:''),text:verses.map(v=>v.text).join(' '),verses,part};
 }
 // Levenshtein alignment also supplies every changed/added/omitted word for display.
@@ -99,10 +109,31 @@ function smallChange(d){
   const q=canonical(d.yours),s=canonical(d.scriptures);
   if(q===s)return true;
   if(COMPOUNDS.has(q.replace(/ /g,''))&&q.replace(/ /g,'')===s.replace(/ /g,''))return true;
-  if((!q||STOP.has(q))&&(!s||STOP.has(s)))return true;
+  if((!q||SMALL.has(q))&&(!s||SMALL.has(s)))return true;
   // Regular singular/plural spelling is a small lexical change. Unreviewed
   // content substitutions (life -> death, earth -> cheese) are not evidence.
   return q.length>4&&s.length>4&&(q+'s'===s||s+'s'===q);
+}
+function reviewedMatch(ws, list) {
+  const key=ws.join(' ');
+  const entries=Object.entries(list);
+  const exact=entries.find(([phrase])=>normalize(phrase)===key);
+  if(exact)return exact;
+  const matches=entries.filter(([phrase])=>{
+    const ts=tokens(phrase).map(t=>({...t,c:canonical(t.word)}));
+    if(Math.abs(ws.length-ts.length)>2)return false;
+    const a=align(ws,ts);
+    return a.distance<=2&&a.changes.every(d=>{
+      const q=canonical(d.yours),s=canonical(d.scriptures);
+      if(q===s)return true;
+      // These two reviewed saying variants do not change their meaning.
+      if((q==='goes'&&s==='comes')||(q==='comes'&&s==='goes'))return true;
+      if((q==='close'&&s==='next')||(q==='next'&&s==='close'))return true;
+      return (!q||SMALL.has(q))&&(!s||SMALL.has(s));
+    });
+  });
+  // Never choose between different reviewed references on a fuzzy tie.
+  return matches.length&&new Set(matches.map(m=>m[1])).size===1?matches[0]:null;
 }
 function closeMatch(ws, ix) {
   // Known grammatical forms alone may match short commands. Require either a
@@ -162,23 +193,25 @@ function closeMatch(ws, ix) {
 }
 function checkWords(raw) {
   const {words,ws}=prepare(raw),ix=index(),places=[],needle=' '+ws.join(' ')+' ';
-  let count=0,part=false;
+  let count=0;
   for(const ch of ix.chapters){
-    const seen=new Set();let pos=ch.normal.indexOf(needle);
+    const seen=new Map();let pos=ch.normal.indexOf(needle);
     while(pos>=0){
       const start=ch.starts.indexOf(pos+1),end=start+ws.length;
       const p=passage(ch,start,end),key=p.reference;
-      part=part||p.part;
-      if(!seen.has(key)){seen.add(key);count++;if(places.length<5)places.push(p);}
+      if(!seen.has(key)){seen.set(key,p);count++;places.push(p);}
+      else if(!p.part)seen.get(key).part=false;
       pos=ch.normal.indexOf(needle,pos+1);
     }
   }
-  const base={ok:true,words,status:'NONE',part:false,count:0,places:[],answer:ANSWERS.NONE,scope:SCOPE,invitation:'Read it and decide for yourself.'};
-  if(count)return {...base,status:'EXACT',part,count,places,answer:ANSWERS[part?'PART':'EXACT']};
-  const key=ws.join(' ');
-  if(Object.hasOwn(sayings,key))return {...base,related:sayings[key]?scriptures.lookup(sayings[key]):[]};
+  const base={ok:true,words,status:'NOTFOUND',part:false,count:0,places:[],answer:ANSWERS.NOTFOUND,scope:SCOPE,invitation:'Read it and decide for yourself.'};
+  if(count){places.sort((a,b)=>Number(a.part)-Number(b.part));const part=places.every(p=>p.part);return {...base,status:'EXACT',part,count,places:places.slice(0,5),answer:ANSWERS[part?'PART':'EXACT']};}
+  const saying=reviewedMatch(ws,sayings);
+  if(saying)return {...base,status:'NONE',answer:ANSWERS.NONE,related:saying[1]?scriptures.lookup(saying[1]):[]};
+  const known=reviewedMatch(ws,modern);
+  if(known){const verses=scriptures.lookup(known[1]);if(!verses.length)throw Error('Missing reviewed Scripture reference: '+known[1]);return {...base,status:'CLOSE',count:1,places:[{reference:known[1],text:verses.map(v=>v.text).join(' '),verses,part:false}],answer:ANSWERS.CLOSE};}
   const close=closeMatch(ws,ix);
   if(close)return {...base,status:'CLOSE',part:close.part,count:1,places:[close],answer:ANSWERS.CLOSE};
   return base;
 }
-module.exports={checkWords,prepare,normalize,ANSWERS,SCOPE};
+module.exports={checkWords,prepare,normalize,ANSWERS,SCOPE,warmIndex:index};

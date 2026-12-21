@@ -770,7 +770,8 @@ test('v7: a video outside the scope is declined before any search, with the appr
   const io = withClaims(fakeIo({ judge: SUP_NASA }), { in_scope: false, scope_reason: 'A gadget review with no claims that could harm or mislead.' });
   const r = await createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.equal(r.ok, true); assert.equal(r.outOfScope, true); assert.deepEqual(r.claims, []);
-  assert.match(r.summary, /^AIVerify checks videos to show whether they line up with the truth according to the Scriptures\. This video is outside what AIVerify checks\./);
+  // v5107 (Dec 9): Cary changed the purpose line to "Scriptures", without "the".
+  assert.match(r.summary, /^AIVerify checks videos to show whether they line up with the truth according to Scriptures\. This video is outside what AIVerify checks\./);
   assert.equal(io.calls.exa.length, 0, 'no paid search for a declined video');
   assert.doesNotMatch(r.summary, /Bible|KJV/);
   const inScope = await createCheckVideo({ io: fakeIo({ judge: SUP_NASA }), runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
@@ -876,8 +877,9 @@ function claimsIo(extra, opts) {
 const WEBB = { claim: 'NASA\'s James Webb Space Telescope launched on December 25, 2021.', video_quote: 'The James Webb telescope went up on Christmas Day 2021', search_query: 'Webb launch date', kind: 'fact', scripture_refs: [], corrections: [] };
 
 test('v10 beta: a web-checked factual claim lists its sources with no verdict and no judging cost', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const io = claimsIo({ main_point: 'Webb launched on Christmas Day 2021.', claims: [WEBB] }, { judge: SUP_NASA });
-  const r = await P0.createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   const c = r.claims[0];
   assert.equal(c.sourcesOnly, true); assert.equal(c.verdict, 'insufficient'); assert.equal(c.label, 'Sources found (no verdict in this beta)');
   assert.ok(c.sources.length > 0, 'sources are listed'); assert.equal(io.calls.exa.length, 1);
@@ -885,26 +887,28 @@ test('v10 beta: a web-checked factual claim lists its sources with no verdict an
   const calls = io.calls.anthropic.filter(x => x.p === '/v1/messages');
   assert.equal(calls.length, 1, 'only the source-reading call');
   assert.match(calls[0].body.messages[0].content, /For each numbered source below/);
-  const off = P0.createCheckVideo({ io: claimsIo({ main_point: 'x', claims: [WEBB] }, { judge: SUP_NASA }), runsDir: tmp(), config: { sourceStances: false } });
+  const off = P0.createCheckVideo({ io: claimsIo({ main_point: 'x', claims: [WEBB] }, { judge: SUP_NASA }), runsDir: tmp(), config: { scripturesOnly: false, sourceStances: false } });
   const r2 = await off.run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.ok(r2.claims[0].sources.every(x => !('stance' in x)), 'with readings off, sources carry no reading');
 });
 
 test('v10: a teaching main point is the headline with no verdict; its claims are not the main claim', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const io = claimsIo({ main_point: 'Burial is better than cremation as a witness to the resurrection.', main_point_kind: 'teaching', teachings: [{ teaching: 'Burial is better than cremation.', refs: ['Genesis 23:19', '1 Corinthians 15:42'] }], claims: [WEBB] }, { judge: SUP_NASA });
-  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false, rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.deepEqual(r.headline, { claim: 'Burial is better than cremation as a witness to the resurrection.', verdict: 'teaching', label: 'A teaching: see the Related Scriptures below.' });
   assert.equal(r.claims[0].central, false); assert.match(r.summary, /^Main point: a teaching/);
   assert.equal(r.teachings[0].verses[0].ref, 'Genesis 23:19');
 });
 
 test('v10: related passages are rated for relevance (not agreement), best first; top 3 shown, the rest folded, weak ones dropped', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const refs = ['Genesis 1:1', 'Genesis 1:2', 'Genesis 1:3', 'Genesis 1:4', 'Genesis 1:5', 'Genesis 1:6'];
   const scores = { 'Genesis 1:1': 2, 'Genesis 1:2': 0, 'Genesis 1:3': 3, 'Genesis 1:4': 1, 'Genesis 1:5': 3, 'Genesis 1:6': 2 };
   let prompt = '';
   const io = claimsIo({ main_point: 'God created the world in six days.', main_point_kind: 'teaching', teachings: [{ teaching: 'God created the world in six days.', refs }], claims: [] },
     { rate: c => { prompt = c; return { ratings: refs.map(r => ({ teaching: 1, ref: r, score: scores[r] })) }; } });
-  const r = await P0.createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   const t = r.teachings[0];
   assert.deepEqual(t.verses.map(v => v.ref), ['Genesis 1:3', 'Genesis 1:5', 'Genesis 1:1']);
   assert.deepEqual(t.moreVerses.map(v => v.ref), ['Genesis 1:6']);
@@ -973,20 +977,23 @@ test('AIVerify\'s own explanations say "the Scriptures", never "KJV" or "Bible"'
 });
 
 test('published claim statements follow the wording rule; the video quote stays as said', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const io = claimsIo({ main_point: 'x', claims: [{ claim: 'The Bible says money is the root of all evil.', video_quote: 'The Bible says money is the root of all evil', search_query: 'q', kind: 'scripture', scripture_refs: ['1 Timothy 6:10'], corrections: [] }] },
     { transcript: { ok: true, title: 'Money', source: 'fake', text: 'The Bible says money is the root of all evil, so stay poor.' } });
-  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false, rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.equal(r.claims[0].claim, 'The Scriptures say money is the root of all evil.');
   assert.doesNotMatch(r.claims[0].claim, /Bible/); assert.match(r.claims[0].videoQuote, /The Bible says/); assert.equal(r.claims[0].claimAsWritten, 'The Bible says money is the root of all evil.');
 });
 
 test('v10: the top line is the whole-video main point for fact videos too, not the first checkable detail', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const io = claimsIo({ main_point: 'Seed cycling balances hormones through the menstrual cycle.', main_point_kind: 'fact', claims: [WEBB] }, { judge: SUP_NASA });
-  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P0.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false, rateVerses: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.deepEqual(r.headline, { claim: 'Seed cycling balances hormones through the menstrual cycle.', verdict: 'point', label: 'See the claims checked below.' });
 });
 
 test('Fred v10 review: absence rule only for explicit absence; held-back answers show no confident reasoning or parts; huge verse numbers rejected; scope-preserving wording; failed rating shows no verses', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   assert.equal(_internal.ABSENCE_RE.test('The Bible says do not eat vegetables.'), false);
   assert.equal(_internal.ABSENCE_RE.test('That saying is not found in the Bible.'), true);
   const S = require('../../scriptures/scriptures.cjs');
@@ -996,12 +1003,12 @@ test('Fred v10 review: absence rule only for explicit absence; held-back answers
   // second judge disagrees -> published reason is the held-back reason only, parts hidden
   const io = fakeIo({ judge: SUP_NASA }), orig = io.anthropic;
   io.anthropic = async (p, body) => p === '/v1/messages' && body.model === 'claude-opus-5-5' ? { status: 200, body: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ video_says: 'yes', verdict: 'insufficient', parts: [{ part: 'x', status: 'not_established' }], quote: '', source: 0, reason: 'no', next_search: '' }) }] }) } : orig(p, body);
-  const r = await createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.equal(r.claims[0].verdict, 'insufficient'); assert.equal(r.claims[0].parts, null); assert.equal(r.claims[0].quote, null);
   assert.match(r.claims[0].reason, /^No firm answer is given: the second judge did not agree/); assert.doesNotMatch(r.claims[0].reason, /NASA states/);
   // failed rating -> no Related Scriptures
   const io2 = claimsIo({ main_point: 'x', main_point_kind: 'teaching', teachings: [{ teaching: 'x', refs: ['John 3:16'] }], claims: [] }, { rate: () => ({ nope: true }) });
-  const r2 = await P0.createCheckVideo({ io: io2, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r2 = await P0.createCheckVideo({ io: io2, runsDir: tmp(), config: { scripturesOnly: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   assert.deepEqual(r2.teachings, []);
 });
 
@@ -1037,6 +1044,7 @@ test('archive: maxRunFiles stops saving new runs; policy is stamped on the saved
 
 // Fred v5100 #4/#5: one reading per supplied source; conflicting duplicates, unknown numbers and missing ones are 'unavailable'.
 test('source readings: duplicates that disagree, foreign numbers and missing sources are unavailable, not judgments', async () => {
+  // Legacy-path contract: v5107 (Dec 9) defaults to Scriptures-only answers and hides uncertain quotes.
   const P = require('../pipeline.cjs');
   const io = claimsIo({ main_point: 'x', claims: [WEBB] }, { judge: SUP_NASA });
   const base = io.anthropic;
@@ -1044,8 +1052,62 @@ test('source readings: duplicates that disagree, foreign numbers and missing sou
     if (p === '/v1/messages' && /For each numbered source below/.test(body.messages[0].content)) return { status: 200, body: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 20 }, content: [{ type: 'text', text: JSON.stringify({ stances: [{ n: 1, stance: 'agrees' }, { n: 1, stance: 'disagrees' }, { n: 99, stance: 'agrees' }] }) }] }) };
     return base(p, body);
   };
-  const r = await P.createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
+  const r = await P.createCheckVideo({ io, runsDir: tmp(), config: { scripturesOnly: false } }).run({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' });
   const st = r.claims[0].sources.map(x => x.stance);
   assert.ok(st.length > 0);
   assert.ok(st.every(x => x === 'unavailable'), 'conflict, foreign and missing are all unavailable: ' + st.join(','));
+});
+
+// Today's path: no config overrides, fake services only, and no credentials or external calls.
+test('round 2 defaults: teachings receive each of the three answer forms from the shared engine',async()=>{
+  const S=require('../../scriptures/scriptures.cjs');
+  for(const [answer,form] of [
+    ['Scriptures say to love your neighbor.','says'],
+    ['Scriptures do not name a date for this event.','silent'],
+    ['Not settled: people read this passage differently.','differ']
+  ]){
+    const asked=[],io=claimsIo({main_point:'Love your neighbor.',main_point_kind:'teaching',teachings:[{teaching:'Love your neighbor.',question:'What do Scriptures say about loving your neighbor?',refs:['Matthew 22:39']}],claims:[]});
+    io.askFaith=async q=>{asked.push(q);return {ok:true,answer,scriptures:S.lookup('Matthew 22:39').map(v=>({ref:v.ref,text:v.text})),cache:'HIT'};};
+    const cv=P0.createCheckVideo({io,runsDir:tmp()}),r=await cv.run({url:'https://youtu.be/dQw4w9WgXcQ'});
+    assert.equal(cv.config.scripturesOnly,true);assert.equal(cv.config.rateVerses,true);
+    assert.equal(r.ok,true);assert.equal(asked.length,1);assert.equal(r.teachings[0].form,form);assert.equal(r.teachings[0].answer,answer);assert.equal(r.headline.verdict,'answer');assert.equal(r.headline.label,answer);
+    assert.equal(r.teachings[0].scriptures[0].text,S.lookup('Matthew 22:39')[0].text);assert.equal(io.calls.exa.length,0);assert.equal(io.calls.get.length,0);
+  }
+});
+
+test('round 2 defaults: Scripture quotations are published as matching or differing with local evidence',async()=>{
+  for(const matches of [true,false]){
+    const quote=matches?'The Bible says the love of money is the root of all evil':'The Bible says money is the root of all evil';
+    const verdict=matches?'supported':'contradicted',label=matches?'Matches Scriptures':'Differs from Scriptures';
+    const io=claimsIo({main_point:quote,claims:[{claim:quote+'.',video_quote:quote,search_query:'money',kind:'scripture',scripture_refs:['1 Timothy 6:10'],corrections:[]}]},{
+      transcript:{ok:true,title:'Scripture quotation',source:'fake captions',text:quote+'. Let us read the whole passage together.'},
+      judge:c=>/Role "scripture"/.test(c)?{verdict,quote:'For the love of money is the root of all evil',source:1,reason:matches?'The passage contains these words.':'The passage says the love of money.',parts:[{part:quote,status:matches?'backed':'shown_false'}]}:null,
+      verify:()=>({problem:'none',confirmed:true,video_words:quote,part_adds_detail:false,reason:'The words are in the caption passage.'})
+    });
+    const r=await P0.createCheckVideo({io,runsDir:tmp()}).run({url:'https://youtu.be/dQw4w9WgXcQ'}),c=r.claims[0];
+    assert.equal(r.ok,true);assert.equal(c.verdict,verdict,JSON.stringify(c.notes));assert.equal(c.label,label);assert.ok(!c.hidden);assert.equal(r.headline.label,label);
+    assert.equal(c.sources[0].publisher,'1 Timothy 6:10');assert.match(c.quote.text,/love of money/);assert.equal(c.videoQuote,quote);assert.match(c.claim,/^Scriptures say/);
+    assert.equal(io.calls.exa.length,0);assert.equal(io.calls.get.length,0);
+  }
+});
+
+test('round 2 defaults: a video without faith teaching or Scripture claims is declined without web searches',async()=>{
+  const io=claimsIo({video_kind:'factual',main_point:'Webb launched on Christmas Day 2021.',claims:[WEBB],teachings:[]});
+  io.askFaith=async()=>{throw Error('No faith answer should be requested');};
+  const r=await P0.createCheckVideo({io,runsDir:tmp()}).run({url:'https://youtu.be/dQw4w9WgXcQ'});
+  assert.equal(r.ok,true);assert.equal(r.outOfScope,true);assert.equal(r.noFaithClaims,true);assert.deepEqual(r.claims,[]);assert.match(r.summary,/this video makes no claim about Scriptures/);
+  assert.equal(io.calls.exa.length,0);assert.equal(io.calls.get.length,0);
+});
+
+test('round 2 defaults: no-faith video still reaches Is it real when the viewing service is available',async()=>{
+  const io=claimsIo({video_kind:'factual',main_point:'Webb launched on Christmas Day 2021.',claims:[WEBB],teachings:[]},{transcript:{ok:true,title:'An old launch',published:'2015-05-05',source:'fake',text:'The James Webb telescope went up on Christmas Day 2021.'}});
+  let watched=0,judged=0;const original=io.anthropic;
+  io.hasKeys=()=>({anthropic:true,exa:true,gemini:true});io.listing=async()=>({title:'An old launch',channel:'Test channel'});
+  io.watch=async()=>{watched++;return {status:200,body:JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:'A long enough description of a rocket lifting from its launch pad into the clear sky, with times.'}]}}],usageMetadata:{promptTokenCount:100,candidatesTokenCount:100}})};};
+  io.anthropic=async(p,body)=>{
+    if(p!=='/v1/messages'||/list the factual claims/.test(body.messages[0].content))return original(p,body);
+    judged++;return {status:200,body:JSON.stringify({stop_reason:'end_turn',content:[{type:'text',text:JSON.stringify({kind:'shows',shows:'A rocket launching.',real:'real',could:'yes',answer:'It is real.',why:'The launch is documented.',danger:'',sure:95,sources:[]})}],usage:{input_tokens:100,output_tokens:100}})};
+  };
+  const r=await P0.createCheckVideo({io,runsDir:tmp()}).run({url:'https://youtu.be/dQw4w9WgXcQ'});
+  assert.equal(r.ok,true,r.error);assert.equal(watched,1);assert.equal(judged,1);assert.equal(r.realCheck.real,'real');assert.match(r.summary,/^Is it real\? Real\. Could it happen\? Yes\./);assert.equal(io.calls.exa.length,0);
 });
