@@ -163,6 +163,8 @@ test('6. background or a quoted term does not count as an ad, so a law question 
   for(const q of ['Is this a scam? The message reads: "Send a $55 processing fee today." Can a landlord charge that under current law in Tennessee?','Is this a scam? I am asking about the current price of a passport for my child.','Is the current price of an "adult passport book renewal" legitimate?',
     // Fifth round: quoted words of the visitor's own question are not the ad.
     'Is this a scam? The message says "Send a $55 processing fee today." What does "current law" in Tennessee allow?','Is this a scam? "Send a $55 fee today." My question is "Can a landlord charge that under current law in Tennessee?"',
+    'Is this a scam? The message says \'Pay by gift card today.\' Please answer "What is the current price of a passport book".','Is this a scam? The message says \'Send a $55 processing fee today.\' Please explain "current price of a passport book".',
+    'Is this a scam? "Send a $55 processing fee today." Also tell me the current price of a passport book.',
     'Is this a scam? They want $55 today. What is the "current price of a passport book"?','Is this a scam? They want $55 today. Tell me the "current price of a passport book".','Is this a scam? They want $55 today. See "current law in Tennessee today".',
     'Is this a scam? "Can a landlord charge a $55 fee under current law in Tennessee?"','Is this a scam? \u201CSend a $55 fee today.\u201D What does \u201Ccurrent law\u201D in Tennessee allow?']){
     a.equal(B.supplied(q),false,q);replies=['The current price is $55.'];webFails=true;try{a.match(B.parse(await keyed(()=>B.recover(q,'',{}))).answer,/could not be completed/,q);}finally{webFails=false;}}

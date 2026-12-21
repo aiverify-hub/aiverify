@@ -47989,20 +47989,20 @@ function v5134AsksScamVerdict(raw){
     return V5134_ASKS_VERDICT.some(function(p){return p.test(t);});
   });
 }
-// The visitor quoted the words of an ad, offer or message to be judged. Only then may "price" or "today" inside the quotes be ignored,
-// or an answer be given from the wording alone. Everything the visitor wrote outside the quotes is judged as before, so a question about
-// the law, a price or any current fact beside the ad keeps its live check. Quotes do not prove whose words they are, so when that is not
-// clear (more than one quote, a quoted question or law term, a second question, or a phrase quoted mid-sentence) nothing is set aside and the live check stays. Only the site's own picture question,
-// which quotes the words and the description of one picture, may hold two.
+// A plain scam check: one scam question, then one quoted ad, offer or message, and nothing else. Only then may "price" or "today" inside the
+// quotes be ignored, or an answer be given from the wording alone. Quotes do not prove whose words they are, so ANY other shape (a second
+// question or request, a second quote, a quoted question or law term) sets nothing aside and keeps its live check. The site's own picture
+// question quotes the words and the description of one picture; it too must end there.
+const V5134_AD_SHAPE=/^[^?"\u201C\u201D]{1,160}\?\s*(?:(?:(?:the|this|my)\s+)?(?:ad|advert|message|text|email|post|listing|letter|offer|it)(?:\s+(?:message|says|said|reads))*\s*:?\s*)?("[^"]*"|\u201C[^\u201C\u201D]*\u201D)[\s.!]*$/i;
+const V5134_PICTURE_SHAPE=/ Words copied from the picture: ("[^"]*")(?: Unchecked description of the picture: "[^"]*")?(?: \(The ad has more words than were copied\.\))?$/;
 function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
 function v5134SuppliedScamCheck(raw){
-  const t=String(raw||''),outside=v5134OutsideQuotes(t);
-  if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||!v5134AsksScamVerdict(t))return false;
-  const quotes=t.match(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g)||[],picture=t.startsWith('Is this ad a scam? Everything in quotation marks below was copied from, or written about, a picture of the ad.');
-  if(!quotes.length||quotes.length>(picture?2:1)||!quotes.some(function(x){return x.length>=17&&x.split(/\s+/).length>=4;}))return false;
-  if(quotes.some(function(x){return /(?:^|[.!?:;]\s+|["\u201C]\s*)(?:can|could|may|must|should|do|does|did|is|are|was|will|would|what|which|who|when|where|why|how)\b[^.!?]*\?|\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i.test(x);}))return false;
-  if((outside.match(/\?/g)||[]).length>1||/\b(?:the|an?|of|about|for|my|your)\s+["\u201C]/i.test(t))return false;
-  return !v2864RequiresVerifiedLiveOnly(outside)&&!/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i.test(outside);
+  const t=clean(raw),head=v5133AdQuestion({words:'',shows:''}).split(' Words copied')[0],picture=t.startsWith(head+' Words copied');
+  const m=picture?t.slice(head.length).match(V5134_PICTURE_SHAPE):t.match(V5134_AD_SHAPE),law=/\b(?:laws?|legal(?:ly)?|illegal(?:ly)?|statutes?|regulations?)\b/i;
+  if(!m||picture&&m.index!==0||m[1].length<17||m[1].split(/\s+/).length<4||!v5134AsksScamVerdict(t))return false;
+  if(/^\W*(?:how\s+(?:many|much|long|old|far)|what|when|which|who|where)\b/i.test(t)||law.test(t))return false;
+  if(/(?:^|[.!?:;]\s+|["\u201C]\s*)(?:can|could|may|must|should|do|does|did|is|are|was|will|would|what|which|who|when|where|why|how)\b[^.!?]*\?/i.test(m[1]))return false;
+  return !v2864RequiresVerifiedLiveOnly(v5134OutsideQuotes(t));
 }
 const V5134_VERDICT_ONLY_WORDS=new Set("yes no not a an the it its it's this that these those they ad ads offer listing seller store site website message is are be looks look like seems seem appears appear to very highly most almost certainly likely probably possibly definitely clearly potential scam scams fraud fraudulent phishing legit legitimate real genuine fake trustworthy or enough evidence information unclear uncertain unknown inconclusive insufficient unverified maybe perhaps proven confirmed".split(' '));
 function v5134OnlyVerdictWords(text){
