@@ -128,6 +128,8 @@ function prepare(c,raw,quotes=[]){
  for(const k of ['answer','summary','explanation','why'])if(typeof c[k]==='string')c[k]=preserve(c[k],quotes,require('./answer-safety.cjs').soften);
  // Remove only punctuation outside a closing quote; quoted text remains byte-for-byte intact.
  for(const k of ['additionalInformation','supportingInformation','explanation','why'])if(typeof c[k]==='string')c[k]=c[k].replace(/([.!?]["\u201d])\.(?=\s|$)/g,'$1');
+ // One verdict, once: "Inaccurate. Yes - this ad is a scam" and "No. Not clearly stated" each say two things.
+ for(const k of ['answer','summary'])if(typeof c[k]==='string')c[k]=c[k].replace(/^(?:Inaccurate|Accurate|Supported|Unsupported|False|True)\.\s+(?=(?:Yes|No)\b)/,'').replace(/^(?:Yes|No)\.\s+(?=Not (?:clearly|directly) (?:stated|established)\b)/,'');
  // A model sometimes starts mid-sentence ("the likely cause is...").
  if(typeof c.answer==='string')c.answer=c.answer.replace(/^([a-z])(?=[a-z]*\s)/,x=>x.toUpperCase());
  return c;

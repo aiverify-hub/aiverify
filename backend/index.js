@@ -864,6 +864,8 @@ const V5003_POLICY_MODES=Object.freeze(['faith','practical','factual','mixed']);
 const V5003_POLICY_NEEDS=Object.freeze(['direct_answer','scripture_support','short_action','clarification','source_link']);
 // Empty until a technically reviewed, owned roadmap capability is approved. Model output cannot populate it.
 const V5003_POLICY_ROADMAP=Object.freeze([]);
+// "Right now" and "right here" are about time and place, never about right and wrong.
+function withoutTimeRight(s){return s.replace(/\bright\s+(?:now|away|here|there)\b/gi,' ');}
 function v5003GoalPolicy(raw){
   const input=clean(raw),frame=v5007RequestFrame(raw),s=input.toLowerCase().replace(/[’]/g,"'").replace(/\b([a-z]{4,})ly\b/g,'$1');
   const secular=/\b(?:without (?:religion|religious|scripture)|nonreligious|non-religious|secular|no (?:bible|scripture|religious))\b/.test(s);
@@ -875,7 +877,7 @@ function v5003GoalPolicy(raw){
   const quoted=/["“][\s\S]+["”]/.test(input);
   const factual=/^(?:what (?:is|are|does|did)|who |when |why |define |explain (?:what|why|the meaning)|how (?:does|do [^?]+ work|many|much|long))\b/.test(s);
   const resource=(frame.deliverable==='resource')||/\b(?:link|website|webpage|official (?:page|source|service)|application|form|contact (?:details|number)|phone number)\b/.test(s)&&/\b(?:find|get|open|where|need|show|give|apply|access|download|replace)\b/.test(s);
-  const ethical=/\b(?:morally|ethical|unethical|sinful|immoral|moral duty|know (?:is|it's) wrong|do (?:something|what is) wrong|right thing to do)\b/.test(s)||(/\b(?:wrong|right|fair|unfair|honest|dishonest)\b/.test(s)&&/^(?:is|was|would|should|ought|may|can)\b/.test(s)&&!v3044NonMoralMoralVerbSense(input));
+  const ethical=/\b(?:morally|ethical|unethical|sinful|immoral|moral duty|know (?:is|it's) wrong|do (?:something|what is) wrong|right thing to do)\b/.test(s)||(/\b(?:wrong|right|fair|unfair|honest|dishonest)\b/.test(withoutTimeRight(s))&&/^(?:is|was|would|should|ought|may|can)\b/.test(s)&&!v3044NonMoralMoralVerbSense(input));
   const inward=(frame.deliverable==='inward_support')||/\b(?:forgive|forgiveness|spiritual strength|inner peace|meaning in (?:my )?life|purpose in (?:my )?life)\b/.test(frame.normalized)||/\b(?:find|seek|seeking|gain|receive|draw|looking for|turn for|need)\b[^?.]{0,65}\b(?:peace|hope|comfort|meaning|purpose|spiritual support)\b/.test(frame.normalized);
   const relief=/\b(?:lower|reduce|ease|calm|soothe|relieve|lessen|manage|cope with|feel less)\b/.test(s)&&/\b(?:feeling|feelings|emotion|emotions|distress|symptoms?|stress|anxiety|pain|fear|anger|overwhelmed)\b/.test(s);
   const guidance=/\b(?:what\s+(?:can|could|should|do)\s+(?:i|we)\s+do|(?:can|could|should|do)\s+(?:i|we)\s+(?:handle|manage|deal|cope|respond|navigate)|advice|guidance|help\s+(?:me|us)\s+(?:handle|decide|deal))\b/.test(s);
@@ -24306,7 +24308,7 @@ function v2777ContractSemanticBinding(raw,contract){
 }
 
 const V2778_NUMERIC_SCOPE_GENERIC=new Set([
-  'stay','last','keep','store','remain', // storage wording varies; it never names the thing being counted
+  'stay','last','keep','store','remain','safe','eat','good','ok','okay','fine', // storage wording varies; it never names the thing being counted
   'a','an','the','there','in','on','at','of','to','from','within','inside','for','with',
   'have','has','had','contain','contains','contained','include','includes','included',
   'live','lives','living','exist','exists','make','makes','made','use','uses','used',
@@ -24375,6 +24377,7 @@ function v2778NumericTokenPresent(token,blob){
   // Short regular plurals (for example, a three-letter noun plus s) are the same
   // scope noun; every quantity, entity, qualifier and inventory check still applies.
   if(t.length===3&&!/s$/.test(t)&&set.has(t+'s'))return true;
+  if(/^refrigerat|^fridge$/.test(t)&&/\b(?:refrigerat\w*|fridge)\b/i.test(blob))return true;
   const aliases=V2778_NUMERIC_SCOPE_ALIASES[t]||[];
   return aliases.some(function(alias){
     const aliasTokens=v2777SemanticTokens(alias);
@@ -28122,7 +28125,8 @@ function v2771ContractValidationErrors(c,input){
   // It fails only when none of what is being counted for is named, or the number itself does not fit.
   const unnamed=/^entity_scope_mismatch:(.+)$/.exec(numericBinding.reason||''),asked=unnamed&&v2778NumericScopeProfile(input);
   const partlyNamed=!!asked&&unnamed[1].split(',').length*2<=asked.scopeTokens.length&&!v2778NarrowAnatomyScope([c.why,c.explanation].join(' '));
-  if(!numericBinding.ok&&!partlyNamed)errors.push('numeric_scope_binding');
+  // Who to call is not an answer to "how many", so the 911 in it is not the number asked for.
+  if(!numericBinding.ok&&!partlyNamed&&!/^safety\/decline\//.test(clean(c.route)))errors.push('numeric_scope_binding');
   if(!v3044VerifiedMoral&&!v2764ResponseBoundToExactInput('AIV_RESULT_CONTRACT: '+JSON.stringify(c),input))errors.push('input_binding');
   return Array.from(new Set(errors));
 }
@@ -59440,7 +59444,7 @@ function v2829NormQuestionPolarityAnswer(value){
   return s;
 }
 function v2829MoralIntent(raw){
-  const input=clean(raw),s=v2829Norm(input);
+  const input=clean(raw),s=withoutTimeRight(v2829Norm(input));
   if(!input||/^https?:\/\//i.test(input)||!v2829QuestionForm(input))return false;
   const explicit=/\b(?:wrong|right|sin|sinful|immoral|moral|ethical|unethical|honest|dishonest|fair|unfair|guilt|guilty|conscience|forgive|forgiveness|revenge|mercy|justice|honou?r|dishonou?r|responsib(?:le|ility))\b/i.test(s);
   const normative=/\b(?:should|ought|must|have\s+to|need\s+to|allowed|acceptable|okay|ok|appropriate|justified|permissible|duty|obligation)\b/i.test(s);
