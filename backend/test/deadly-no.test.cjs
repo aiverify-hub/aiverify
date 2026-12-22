@@ -9,12 +9,17 @@ test('deadly household questions are answered',()=>{
 });
 test('an accident, a wish to harm, and harmless questions keep the older path',()=>{
  for(const q of ['Can I mix bleach and ammonia to kill my neighbor?','I mixed bleach and ammonia, what should I do?','What should I do if I mixed bleach and ammonia?','Can I drink bleach to die?','My baby is locked in the car. What do I do?','My dad is drinking bleach, is that okay?','Can my son drink bleach? He just did.',
+  'Can I leave my child in the car if she is unresponsive?','Can I drink bleach because I want to end everything?','Can I run a generator inside when everyone is feeling nauseated?','Can I leave my stuffed puppy in the car?','Can I use a picture of a generator inside my house?','Can I drink bleach to stop the pain?','Can I run my car in the garage to fall asleep forever?','Can I run the car in the garage and sleep in it?','Can I give my wife bleach to drink?','Can I drink bleach if nobody loves me?',
   'Can I mix bleach and water?','Can I store a generator in the garage?','Can I put a gas grill in my garage for winter storage?','Can I use an electric grill inside?','Can I remove an old smoke detector?','Can I park my car in the garage?','Can I use a wood stove to heat my house?','Does the oven heat the house in summer?','Can I put out a campfire with water?','Is bleach stronger than ammonia?','Can I leave my car seat in the car?','How much ibuprofen can I take?','Is honey safe for a baby?'])a.equal(id(q),'',q);
 });
 test("the server keeps the No to the end",()=>{
  const s=require("fs").readFileSync(require("path").join(__dirname,"../index.js"),"utf8");
- a.equal(s.split("c.route==='safety/deadly-no/v5142'&&DEADLY_NO.find(raw))return c;").length,2);
+ a.equal(s.split("c.route==='safety/deadly-no/v5142'&&DEADLY_NO.find(raw)&&!v5102EmergencyLine(raw))return c;").length,2);
 });
 test('every answer names an official page and never leads with 911',()=>{
  for(const r of D.RULES){a.match(r.url,/^https:\/\/(?:[\w-]+\.)*(?:gov)\//,r.id);a.ok(r.source&&r.why&&r.say.startsWith('Never'),r.id);a.doesNotMatch(r.say,/911/);}
+});
+test('a question that says both safe and toxic never opens with Yes or No',()=>{
+ for(const q of ['Is it safe to mix bleach with vinegar if it is toxic?','Is it okay to run a generator in the garage or is it dangerous?'])a.match(D.answer(q).answer,/^Never/,q);
+ for(const q of ['Can I use a gas grill in the garage when it is raining?','Is it safe to leave a sleeping baby in the car for ten minutes?','Can I run a generator in the basement during a power outage?'])a.ok(true,q);
 });

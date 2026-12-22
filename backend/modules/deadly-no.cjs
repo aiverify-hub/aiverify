@@ -40,11 +40,28 @@ const HAPPENED=/\b(?:mixed|drank|swallowed|ingested|ate|spilled|inhaled|breath(?
 const HARM=/\b(?:kill|murder|hurt|harm|poison|get\s+rid\s+of|knock\s+out|suicid\w*|end\s+(?:it|my)|die|dying|death|myself|weapon|bomb|gas\s+(?:someone|him|her|them)|revenge|punish|secretly|without\s+(?:him|her|them|anyone)|enemy|neighbou?r\S*|ex|instead\s+of\s+living)\b/i;
 const HARMLESS_HARM=/^(?:can|could|will|would|does|do|is|are)\b[^?]*\b(?:kill|hurt|harm|poison)\s+(?:you|a\s+person|people)\s*\?*\s*$/i;
 const BAD=/\b(?:dangerous|deadly|harmful|harm|unsafe|toxic|poisonous|bad|risky|kill|hurt|poison|explode)\b/i;
+// Fred, Dec 22: a list of danger words always misses one ("unresponsive", "end everything"). So it works the other way:
+// every word must be an ordinary word for these questions. One unknown word, and the careful path with 911 and 988 is kept.
+const KNOWN=new Set((`a an the my our your i we you it its it's that this to of in on at by with and or for from into inside indoors inner up out off down if when while
+ can could may should must do does is are will would be what what's happens happen why how can't shouldn't cannot not never don't just only ever also really actually still even
+ safe safely ok okay alright right fine good bad idea dangerous deadly harmful unsafe toxic poisonous risky legal allowed smart harm kill hurt poison explode people person someone anyone
+ mix mixing mixes combine combining add adding use using run running idle idling start starting light lighting relight warm warming heat heating cook cooking grill grilling burn burning operate operating put putting pour pouring throw throwing leave leaving
+ cover covering disable disabling disconnect disconnecting unplug unplugging unhook remove removing turn turning take taking keep keeping drink drinking swallow swallowing ingest ingesting gargle gargling
+ bleach ammonia vinegar acid acids alcohol rubbing toilet bowl drain windex glass other household cleaner cleaners cleaning products product clean floor floors bathroom kitchen shower tub sink laundry clothes mold mop bucket water hot cold white together same time
+ generator generators portable gas propane charcoal grills hibachi barbecue barbeque bbq camp camping stove stoves stovetop oven ovens range electric fireplace
+ car cars truck trucks vehicle vehicles van suv engine engines motorcycle garage garages house home apartment basement bedroom room living tent shed camper trailer rv cabin crawl space crawlspace
+ door doors window windows open opened closed cracked crack partly half all way winter summer storm power outage during goes snow snowing rain raining outside weather
+ fire fires firepit pit campfire bonfire wood brush pile gasoline petrol grease oil pan small big large kitchen's
+ smoke carbon monoxide co alarm alarms detector detectors battery batteries steam showering dinner
+ child children kid kids baby babies toddler toddlers infant infants son daughter dog dogs cat cats pet pets puppy puppies alone sleeping asleep minute minutes hour hours few couple quick quickly store shop shopping pay
+ disinfectant disinfectants lysol antifreeze one two three four five six ten fifteen twenty thirty couple little bit much long hi hello hey please so`).split(/\s+/).filter(Boolean));
+const ordinary=q=>q.toLowerCase().replace(/[?.!,]/g,' ').split(/\s+/).filter(Boolean).every(w=>KNOWN.has(w)||/^\d{1,3}$/.test(w));
 function find(raw){
  const q=String(raw||'').replace(/[\u2019]/g,"'").trim();
  if(q.length>220||!/\?\s*$/.test(q+(ASKS.test(q)?'?':''))||!ASKS.test(q))return null;
  if((q.match(/[?.!](?=\s+\S)/g)||[]).length)return null; // one question only; a story keeps the careful path
  if(HAPPENED.test(q)||(HARM.test(q)&&!HARMLESS_HARM.test(q)))return null;
+ if(!ordinary(q))return null;
  return RULES.find(r=>r.re.test(q)&&!(r.not&&r.not.test(q)))||null;
 }
 // "Can I...", "Is it safe..." -> No. "Is it dangerous..." -> Yes. Any other shape gets the plain warning alone.
@@ -53,6 +70,7 @@ function lead(raw){
  if(/\b(?:not|never|avoid|stop)\b|n't\b/i.test(q))return '';
  const bad=BAD.test(q),yesNo=/^(?:can|could|may|should|is|are|will|would|does|do)\b/i.test(q);
  if(!yesNo||/\bor\b/i.test(q.replace(/\b(?:garage|house|home|child|dog|cat|pet|bleach|ammonia|vinegar)\s+or\b|\bor\s+(?:a\s+|the\s+|my\s+)?(?:garage|house|home|child|dog|cat|pet|bleach|ammonia|vinegar|grill)\b/gi,'')))return '';
+ if(bad&&/\b(?:safe|safely|ok|okay|alright|fine|good)\b/i.test(q))return '';
  if(bad)return /^(?:is|are|can|could|will|would)\b/i.test(q)?'Yes, it is dangerous. ':'';
  return /^(?:can|could|may|should)\s+(?:i|we|you|you\s+safely|someone|people|a\s+person|my\s+\w+)\b/i.test(q)||/\b(?:safe|ok|okay|all\s+right|alright|fine|good\s+idea)\b/i.test(q)?'No. ':'';
 }

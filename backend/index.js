@@ -51843,7 +51843,7 @@ function v5106SafeModeFinish(c,raw){
     if(v5125Lookup(raw)||v5135SafeScamCheck(raw))return c;
     const topic=v5108Topic(raw);
     if(!c||typeof c!=='object'||/CLARIF/i.test(String(c.status||'')))return c;
-    if(c.route==='safety/deadly-no/v5142'&&DEADLY_NO.find(raw))return c; // the reviewed "No" is already the safe answer
+    if(c.route==='safety/deadly-no/v5142'&&DEADLY_NO.find(raw)&&!v5102EmergencyLine(raw))return c; // the reviewed "No" is already the safe answer
     if(topic==='none'||topic==='state_rule'||topic==='local_rule'){if(!(topic==='none'&&v5106SafeModeTopic(raw)&&/\b(?:911|poison\s+control|emergency)\b/i.test(String(c.answer||'')+' '+String(c.why||''))))return c;}
     else if(!v5108IsSafeTopic(topic)&&!v5106SafeModeTopic(raw))return c;
     const hasScriptures=Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0;
@@ -52173,7 +52173,8 @@ function v5120Decision(raw){
 }
 function v5123Compute(whole){
   // A plain question about one of the listed deadly things is answered "No"; it reports no emergency (Cary, Dec 22, 2026).
-  if(DEADLY_NO.find(whole))return {d:{kinds:[],patients:[],child:false,complete:true,judges:0,agree:true,judgeKinds:[],wordKinds:[],words:false,wordsUsed:false,fallback:false,claude:null,openai:null},words:'',block:''};
+  // A judge who sees self-harm or a threat between people still wins.
+  if(DEADLY_NO.find(whole)&&!((v5118Safety(whole)||{}).kinds||[]).some(function(k){return k==='self_harm'||k==='threat';}))return {d:{kinds:[],patients:[],child:false,complete:true,judges:0,agree:true,judgeKinds:[],wordKinds:[],words:false,wordsUsed:false,fallback:false,claude:null,openai:null},words:'',block:''};
   // A web address is not a report by a person; its words are left out of the backup checks (the judges read everything).
   const ai=v5118Safety(whole),raw=String(whole||'').replace(/\bhttps?:\/\/\S+/gi,' ');
   const w=v5121Words(raw),s=String(raw||'').replace(/[’]/g,"'");
@@ -52493,7 +52494,7 @@ function v5132ApplyQuote(c,oq,raw){
 function v5132RequestQuote(raw){try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===String(raw)&&sc.quoteV5132)return sc.quoteV5132;}catch(_e){}return null;}
 const DEADLY_NO=require('./modules/deadly-no.cjs');
 function v5142DeadlyNo(q){
-  const no=DEADLY_NO.answer(q);if(!no)return '';
+  const no=DEADLY_NO.answer(q);if(!no||v5102EmergencyLine(q))return '';
   const c=v2844Contract(q,{route:'safety/deadly-no/v5142',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:no.answer,explanation:no.why,source:no.source,sourceUrl:no.url,classification:'REVIEWED SAFETY FACT',status:'ANSWERED',confidence:'High confidence'});
   c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;c.showSource=true;v5107ApproveLink(c,q,no.url,no.source);
   return v5129KeepFixed(q,v2844Serialize(q,c,'deadly-no-v5142'));
