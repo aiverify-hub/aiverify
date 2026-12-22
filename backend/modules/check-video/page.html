@@ -197,6 +197,7 @@
 </section>
   <div class="legalFoot"><a id="legalLink" href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a> &nbsp;·&nbsp; AIVerify is not for personal advice on medical, legal or financial matters.</div>
 </div>
+<script src="/visit-count.js"></script>
 <script>
 (function () {
   'use strict';
@@ -213,6 +214,7 @@
   var PUBLIC = document.documentElement.getAttribute('data-mode') === 'public';
   // V5128: AIVerify adds ours=1 to the link when the device is one of ours, so its checks are labeled Ours in Scan Review.
   var OURS = /[?&]ours=1(?:&|$)/.test(location.search);
+  var visits=typeof AivVisits==='function'?AivVisits({url:'/visit-count',page:'check-video',excluded:function(){return OURS||!PUBLIC;}}):{use:function(){}};
   if (PUBLIC) { document.title = 'Check a Video | AIVerify'; $('modeTag').hidden = true; $('tabs').hidden = true; $('txBox').hidden = true; }
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
@@ -365,7 +367,7 @@
     if (v.why) { d.appendChild(el('p', { cls: 'claimLbl', text: 'Why' })); d.appendChild(el('p', { text: v.why })); }
     var links = (v.links || []).filter(function (l) { return /^https?:\/\//i.test(String(l && l.url || '')); });
     if (links.length) { d.appendChild(el('p', { cls: 'claimLbl', text: 'Sources' })); var ul = el('ul', { cls: 'realSrc' }); links.forEach(function (l) { var li = el('li'); li.appendChild(safeLink(l.url, l.title || l.url)); ul.appendChild(li); }); d.appendChild(ul); }
-    else d.appendChild(el('p', { cls: 'small', text: v.searched ? 'Source: Claude (an AI), after a web search.' : 'Source: Claude (an AI), from what it already knows.' }));
+    else d.appendChild(el('p', { cls: 'small', text: v.searched ? 'Source: Anthropic (an AI), after a web search.' : 'Source: Anthropic (an AI), from what it already knows.' }));
     if (v.watchedSec) d.appendChild(el('p', { cls: 'small', text: 'AIVerify watched the first ' + Math.round(v.watchedSec / 60) + ' minutes of this video.' }));
     return d;
   }
@@ -540,6 +542,7 @@
 
   function runCheck(given) {
     var url = (typeof given === 'string' ? given : $('url').value).trim(); if (!url) { $('status').textContent = 'Paste a YouTube link first.'; return; }
+    visits.use('check-video');
     VIEW.gen++;
     $('go').disabled = true; $('samplesBtn').disabled = true; $('result').textContent = ''; $('samples').hidden = true; $('status').textContent = '';
     var stop = startCartoons(Date.now());

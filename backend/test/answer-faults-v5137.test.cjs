@@ -208,7 +208,7 @@ test('round 2: Where phrase misses never turn attachments into locations; event 
  for(const q of ['Where do the Scriptures say come as you are?','Where does the Bible say "come as you are"?','Where in the Bible does it say come as you are?','Where do Scriptures say purple robots eat moon cheese?']){
   for(const refs of [[],['Matthew 11:28','John 6:37']]){
    const c=contract('These passages are in Matthew 11 and John 6.',refs);B.v5115PreparePublication(c,q);
-   a.equal(c.answer,'Those exact words were not found in the Scriptures we searched.'+(refs.length?(refs.length===1?' A passage that could be related is '+refs[0]+'.':' Passages that could be related are '+refs.slice(0,2).join(' and ')+'.'):''));a.equal(c.summary,c.answer);
+   a.equal(c.answer,'Those exact words were not found in Scriptures we searched.'+(refs.length?(refs.length===1?' A passage that could be related is '+refs[0]+'.':' Passages that could be related are '+refs.slice(0,2).join(' and ')+'.'):''));a.equal(c.summary,c.answer);
   }
  }
  const c=contract('Jesus was born in Bethlehem.',['Matthew 2:1']);B.v5115PreparePublication(c,'Where was Jesus born?');a.equal(c.answer,'Jesus was born in Bethlehem.');

@@ -23,10 +23,11 @@ module.exports=function createWordsRoute(deps){
     if(tester.anonymous&&!deps.guestLimit(req,res,'scan'))return;
     let body,result;
     try{body=await deps.readBody(req,4096);}
-    catch(_){return reply(res,400,{ok:false,error:'Enter 2 to 60 words as a small JSON request.'});}
-    try{result=checkWords(body&&body.words);}
+    catch(_){return reply(res,400,{ok:false,error:'Enter 1 to 60 words as a small JSON request.'});}
+    try{result=checkWords(body&&body.words,body&&body.book);}
     catch(e){return reply(res,e instanceof RangeError?400:503,{ok:false,error:e instanceof RangeError?e.message:'The local text could not be searched. Please try again later.'});}
-    const visible=[result.answer,...result.places.flatMap(p=>[p.reference,p.part?'These words are there, as part of a longer sentence. Read the whole verse.':'',p.text,...(p.differences||[]).map(d=>'Your words: '+(d.yours||'(none)')+'; Scriptures: '+(d.scriptures||'(none)'))]),...(result.related&&result.related.length?['A related passage',...result.related.map(v=>v.ref+' '+v.text)]:[]),result.invitation,result.scope].filter(Boolean).join('\n');
+    const concordanceLines=result.mode==='word'?result.collections.flatMap(c=>[c.label+': '+c.count,...c.books.map(b=>b.name+': '+b.count),...c.places.flatMap(p=>[p.reference,p.text])]).concat(result.otherForms.flatMap(f=>f.collections.map(c=>f.word+' - '+c.label+': '+c.count))):[];
+    const visible=[result.answer,...concordanceLines,...result.places.flatMap(p=>[p.reference,p.part?'These words are there, as part of a longer sentence. Read the whole verse.':'',p.text,...(p.differences||[]).map(d=>'Your words: '+(d.yours||'(none)')+'; Scriptures: '+(d.scriptures||'(none)'))]),...(result.related&&result.related.length?['A related passage',...result.related.map(v=>v.ref+' '+v.text)]:[]),result.invitation,result.scope].filter(Boolean).join('\n');
     const event=deps.record({req,input:body.words,body:'',stepDone:true,answer:result.answer,userVisibleResultExact:visible,durationMs:Date.now()-now,testerId:tester.id,testerName:tester.name,frontendVersion:deps.frontendVersion(req),route:'words-check',requestKind:'words-check',analysisResult:result.part&&result.status==='EXACT'?'PART':result.status,providerUsage:[{provider:'local-scriptures',operation:'word-for-word text comparison',actualRequest:false,estimatedCostUsd:0,costKnown:true,costConfirmed:true,pricingSource:'local files, no paid service'}]});
     return reply(res,200,result,{'x-aiv-scan-recording':event&&event.eventId?'recorded':'unavailable'});
   };

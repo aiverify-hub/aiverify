@@ -52,7 +52,7 @@ function preserve(text,quotes,fn){
  s=s.replace(/https?:\/\/[^\s<>"']+/g,u=>'\uE000'+(saved.push(u)-1)+'\uE001');
  return fn(s).replace(/\uE000(\d+)\uE001/g,(_,i)=>saved[+i]);
 }
-const WORDS_NOT_FOUND='Those exact words were not found in the Scriptures we searched.';
+const WORDS_NOT_FOUND='Those exact words were not found in Scriptures we searched.';
 function wording(text,quotes=[]){return preserve(text,quotes.concat(WORDS_NOT_FOUND),s=>s
  // Normalize the whole noun phrase before replacing its individual words.
  .replace(/\bScriptures?\s+of\s+(?:the\s+)?(?:Scriptures?|Bible|KJV)\b/gi,'Scriptures')
@@ -70,7 +70,8 @@ function wording(text,quotes=[]){return preserve(text,quotes.concat(WORDS_NOT_FO
  .replace(/\bScriptures\s+(is|was|has|does|shows|says|teaches|contains|includes|offers|describes)\b/gi,(_,v)=>'Scriptures '+({is:'are',was:'were',has:'have',does:'do',contains:'contain',includes:'include',offers:'offer',describes:'describe',shows:'show',says:'say',teaches:'teach'}[v.toLowerCase()])));}
 function homework(text){return /\b(?:(?:you\s+(?:can|should|could|need to)|please|try to)\s+)?(?:search\s+(?:online|the web|the internet|google|youtube)|search\s+for\s+(?:(?:a|an|the|some|reputable|reliable|how[- ]to)\s+)*(?:videos?|tutorials?|answers?|sources?|information)|search\s+for\s+["“‘']|search\s+(?:a|the|any)\s+(?:video|tutorial)\s+(?:site|website|platform)|search\s+(?:for\s+)?[^.!?]{1,80}\s+(?:there|on\s+(?:youtube|google)|online)|google\s+(?:it|this)|look\s+(?:it|this)\s+up|do\s+your\s+own\s+research)\b/i.test(text);}
 function fields(c){return PROSE.flatMap(k=>typeof c[k]==='string'?[c[k]]:[]).concat(['answerList','bullets'].flatMap(k=>(Array.isArray(c[k])?c[k]:[]).flatMap(x=>typeof x==='string'?[x]:x&&typeof x==='object'?Object.values(x).filter(v=>typeof v==='string'):[])));}
-function hasVideoLink(c){const d=c.actionDecisionV3700,u=String(c.actionLinkUrl||'');return !!(u&&d&&d.eligible===true&&d.url===u&&!isSearchUrl(u)&&(/youtube\.com\/watch\?.*v=|youtu\.be\/|\/videos?\//i.test(u))&&!/SAFETY_REFUSAL/.test(d.kind||''));}
+function approvedVideoSearch(c){const d=c.actionDecisionV3700,a=c.howToVideoApprovalV5139;return !!(a&&d&&d.version===1&&d.eligible===true&&d.kind!=='SAFETY_REFUSAL'&&d.label==='How-To Videos'&&a.inputHash===d.inputHash&&a.url===d.url&&d.url===c.actionLinkUrl&&c.status==='ANSWERED'&&String(c.answer||'').trim()&&!homework(c.answer)&&!/^AIVerify cannot provide/.test(c.answer)&&String(d.url).startsWith('https://www.youtube.com/results?search_query='));}
+function hasVideoLink(c){if(approvedVideoSearch(c))return true;const d=c.actionDecisionV3700,u=String(c.actionLinkUrl||'');return !!(u&&d&&d.eligible===true&&d.url===u&&!isSearchUrl(u)&&(/youtube\.com\/watch\?.*v=|youtu\.be\/|\/videos?\//i.test(u))&&!/SAFETY_REFUSAL/.test(d.kind||''));}
 // For a how-to video request: help with the job stays, advice to go and find a video goes.
 function trimVideoAdvice(text,quotes){return preserve(text,quotes,s=>s
  .replace(/[,;]?\s+(?:and|or|then)\s+(?:(?:you can|also|then)\s+)?(?:watch|look|search|find|check|see)\b[^.!?]*\b(?:videos?|youtube|tutorials?)\b[^.!?]*/gi,'')
@@ -90,7 +91,8 @@ function prepare(c,raw,quotes=[]){
  const cleanValue=v=>wording(v,quotes);
  for(const k of PROSE)if(typeof c[k]==='string')c[k]=cleanValue(c[k]);
  for(const k of ['answerList','bullets'])if(Array.isArray(c[k]))c[k]=c[k].map(x=>typeof x==='string'?cleanValue(x):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([a,b])=>[a,typeof b==='string'?cleanValue(b):b])):x);
- for(const key of ['actionLinkUrl','howToVideoUrl','howToVideoSearchUrl'])if(c[key]&&isSearchUrl(c[key])){c[key]='';if(key==='actionLinkUrl'){c.actionLinkLabel='';c.actionDecisionV3700={...(c.actionDecisionV3700||{}),eligible:false,url:'',label:'',reason:'SEARCH_IS_NOT_A_DELIVERED_RESOURCE'};}}
+ for(const key of ['actionLinkUrl','howToVideoUrl','howToVideoSearchUrl'])if(c[key]&&isSearchUrl(c[key])&&!(key==='actionLinkUrl'&&approvedVideoSearch(c))){c[key]='';if(key==='actionLinkUrl'){c.actionLinkLabel='';c.actionDecisionV3700={...(c.actionDecisionV3700||{}),eligible:false,url:'',label:'',reason:'SEARCH_IS_NOT_A_DELIVERED_RESOURCE'};}}
+ if(approvedVideoSearch(c))for(const k of PROSE)if(typeof c[k]==='string')c[k]=c[k].replace(/AIVerify cannot provide a verified how-to video link for this request\.\s*/g,'');
  const routineWater=/\b(?:cleaner|cleaning product|treated water|blue water)\b/i.test(raw)&&!/\b(?:burn\w*|caustic|corrosive|eyes?|swallow\w*|drank|fumes?|spill\w*|bleach|ammonia|acid|label says)\b/i.test(raw);
  const wantsVideo=videoRequest(raw)&&!hasVideoLink(c);
  for(const k of PROSE){if(typeof c[k]!=='string')continue;
@@ -124,6 +126,8 @@ function prepare(c,raw,quotes=[]){
  }
  // Nobody knows for certain what a verse means, so our words say what it could mean.
  for(const k of ['answer','summary','explanation','why'])if(typeof c[k]==='string')c[k]=preserve(c[k],quotes,require('./answer-safety.cjs').soften);
+ // Remove only punctuation outside a closing quote; quoted text remains byte-for-byte intact.
+ for(const k of ['additionalInformation','supportingInformation','explanation','why'])if(typeof c[k]==='string')c[k]=c[k].replace(/([.!?]["\u201d])\.(?=\s|$)/g,'$1');
  // A model sometimes starts mid-sentence ("the likely cause is...").
  if(typeof c.answer==='string')c.answer=c.answer.replace(/^([a-z])(?=[a-z]*\s)/,x=>x.toUpperCase());
  return c;
@@ -147,11 +151,11 @@ function errors(c,raw,quotes=[]){
  // Mask immutable quotations and addresses when checking our own wording.
  const own=fields(c).map(t=>{let s=t;for(const q of quotes)s=s.split(q).join('');return s.replace(/https?:\/\/\S+/g,'');}).join('\n');
  if(!String(c.source||c.sourceBasis||'').trim()||c.showSource===false||c.hideSourceBasis===true||c.suppressSourceBasis===true||c.sourceRemovedV3700===true||!c.sourceDecisionV3700||c.sourceDecisionV3700.state!=='VISIBLE')out.push('SOURCE_LINE_MISSING');
- if(own.split(/(?<=[.!?;])\s+|\n/).some(t=>searchOnly(t)&&!answersToo(t))||isSearchUrl(c.actionLinkUrl))out.push('HOMEWORK_INSTEAD_OF_DELIVERY');
+ if(own.split(/(?<=[.!?;])\s+|\n/).some(t=>searchOnly(t)&&!answersToo(t))||(isSearchUrl(c.actionLinkUrl)&&!approvedVideoSearch(c)))out.push('HOMEWORK_INSTEAD_OF_DELIVERY');
  if(/\b(?:Bible|KJV)\b|\bthe\s+Scriptures?\b/i.test(own.split(WORDS_NOT_FOUND).join('')))out.push('SCRIPTURES_WORDING');
  if(videoRequest(raw)&&!hasVideoLink(c)&&!prose.includes('AIVerify cannot provide a verified how-to video link for this request.'))out.push('REQUESTED_VIDEO_NOT_DELIVERED_OR_DECLINED');
  if(comfortBlame(raw,PROSE.filter(k=>k!=='supportingInformation'&&k!=='additionalInformation'&&typeof c[k]==='string').map(k=>{let t=c[k];for(const q of quotes)if(q)t=t.split(q).join(' ');return t;}).join('\n')))out.push('COMFORT_WORDS_IMPLY_BLAME');
  if(correctiveFirst(raw,c.policyScripturesT310))out.push('COMFORT_PASSAGE_IMPLIES_BLAME');
  return [...new Set(out)];
 }
-module.exports={COMFORT_FALLBACK,PROSE,normal,sourceKey,isSearchUrl,videoRequest,comfortRequest,comfortBlame,comfortFault,unsuitableComfortPassage,comfortOrder,correctiveFirst,wording,homework,prepare,suggestReading,errors};
+module.exports={approvedVideoSearch,COMFORT_FALLBACK,PROSE,normal,sourceKey,isSearchUrl,videoRequest,comfortRequest,comfortBlame,comfortFault,unsuitableComfortPassage,comfortOrder,correctiveFirst,wording,homework,prepare,suggestReading,errors};

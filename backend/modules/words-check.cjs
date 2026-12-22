@@ -4,11 +4,11 @@ const scriptures = require('./scriptures/scriptures.cjs');
 const sayings = require('./words-check-sayings.cjs');
 const modern = require('./words-check-modern.cjs');
 const ANSWERS = Object.freeze({
-  EXACT: 'Yes. These words are in the Scriptures, word for word.',
+  EXACT: 'Yes. These words are in Scriptures, word for word.',
   PART: 'These words are there, as part of a longer sentence. Read the whole verse.',
-  CLOSE: 'Yes, in other words. Here is how the Scriptures say it.',
+  CLOSE: 'Yes, in other words. Here is how Scriptures say it.',
   NOTFOUND: 'Not found word for word. Another translation may say it differently.',
-  NONE: 'No. These exact words are not in the Scriptures we searched.'
+  NONE: 'No. These exact words are not in Scriptures we searched.'
 });
 const SCOPE = 'Searched word for word in the 1769 English text with the Apocrypha, 1 Enoch and Jubilees. Other translations may use different words.';
 const FORMS = Object.freeze({thou:'you',thee:'you',ye:'you',thy:'your',thine:'your',hath:'has',hast:'have',shalt:'will',shall:'will',art:'are',doth:'does',dost:'do',unto:'to',goeth:'goes',cometh:'comes',saith:'says',giveth:'gives',taketh:'takes',maketh:'makes',knoweth:'knows',loveth:'loves',hateth:'hates',keepeth:'keeps',seeketh:'seeks',findeth:'finds',asketh:'asks',believeth:'believes',liveth:'lives',abideth:'abides',walketh:'walks',speaketh:'speaks',heareth:'hears',seeth:'sees',doeth:'does',bringeth:'brings',beareth:'bears',eateth:'eats',drinketh:'drinks',feareth:'fears',worketh:'works',sleepeth:'sleeps',answereth:'answers'});
@@ -25,7 +25,7 @@ function tokens(text) {
 }
 function normalize(text) { return tokens(text).map(t => t.word).join(' '); }
 function prepare(raw) {
-  if (typeof raw !== 'string' || raw.length > 2000) throw new RangeError('Enter 2 to 60 words (up to 2,000 characters).');
+  if (typeof raw !== 'string' || raw.length > 2000) throw new RangeError('Enter 1 to 60 words (up to 2,000 characters).');
   // Only one quoted span with a Scripture-related wrapper is unambiguous.
   const quoted=[...raw.matchAll(/"([^"]*)"|“([^”]*)”|‘([\s\S]*?)’(?!\p{L})|(?<!\p{L})'([\s\S]*?)'(?!\p{L})/gu)];
   if(quoted.length===1){const q=quoted[0],rest=raw.slice(0,q.index)+raw.slice(q.index+q[0].length);if(/\b(?:bible|scriptures?|verses?)\b/i.test(rest))raw=q.slice(1).find(x=>x!==undefined);}
@@ -36,7 +36,7 @@ function prepare(raw) {
   words = words.replace(/^who\s+said\s+(.+?)\s+in\s+(?:the\s+)?(?:bible|scriptures?)\s*\?*$/i,'$1');
   words = words.replace(/^["“”'‘’\s]+|["“”'‘’\s]+$/g, '').trim();
   const ws = tokens(words).map(t => t.word);
-  if (ws.length < 2 || ws.length > 60) throw new RangeError('Enter 2 to 60 words (up to 2,000 characters).');
+  if (ws.length < 1 || ws.length > 60) throw new RangeError('Enter 1 to 60 words (up to 2,000 characters).');
   return {words, ws};
 }
 let INDEX;
@@ -191,7 +191,9 @@ function closeMatch(ws, ix) {
   if(good.some(g=>g.distance===best.distance&&g.signature!==best.signature&&(g.ci!==best.ci||g.start+g.length<=best.start||best.start+best.length<=g.start)))return null;
   return {...passage(ix.chapters[best.ci],best.start,best.start+best.length),differences:best.changes};
 }
-function checkWords(raw) {
+function checkWords(raw, book) {
+  const prepared=prepare(raw);
+  if(prepared.ws.length===1)return require('./words-concordance.cjs').concordance(prepared.words,prepared.ws[0],book);
   const {words,ws}=prepare(raw),ix=index(),places=[],needle=' '+ws.join(' ')+' ';
   let count=0;
   for(const ch of ix.chapters){

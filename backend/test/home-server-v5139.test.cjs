@@ -1,0 +1,53 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),os=require('node:os');
+const W=require('../modules/words-check.cjs'),S=require('../modules/scriptures/scriptures.cjs'),P=require('../modules/answer-publication.cjs');
+test('required occurrence counts, case, boundaries and independent collection/book totals',()=>{
+ for(const [w,n]of Object.entries({forgiveness:7,Saviour:37,manger:3,Goliath:6})){
+  const r=W.checkWords(w.toUpperCase());a.equal(r.count,n);a.equal(r.collections[0].books.reduce((v,b)=>v+b.count,0),n);
+  if(r.collections[0].verseCount<=12)a.equal(r.places.length,r.collections[0].verseCount);else {a.equal(r.places.length,0);const b=r.collections[0].books[0];a.equal(W.checkWords(w,b.code).places.reduce((v,p)=>v+p.count,0),b.count);}
+ }
+ const r=W.checkWords('was','GEN');a.ok(r.places.some(p=>p.text.includes('[was]')));a.ok(r.places.some(p=>p.count>1));
+ a.equal(W.checkWords('forgivenes').count,0);a.match(W.checkWords('xyzmissingword').answer,/check the spelling/);a.throws(()=>W.checkWords('love','<script>'),RangeError);
+ const data=S.load(),expected=[...data.verses].filter(([k])=>k.startsWith('GEN ')).reduce((n,[,t])=>n+(t.match(/\bwas\b/gi)||[]).length,0);a.equal(r.collections[0].books.find(b=>b.code==='GEN').count,expected);
+});
+test('reviewed spelling targets occur; names never merge and Joshua/Jesus never alias',()=>{
+ for(const [w,target]of Object.entries(require('../modules/words-spellings.cjs').SAME_WORD)){const r=W.checkWords(w);a.equal(r.searchedWord,target);a.ok(r.collections.some(c=>c.count));}
+ for(const names of require('../modules/words-spellings.cjs').NAME_FORMS)for(const word of names){const r=W.checkWords(word);a.equal(r.searchedWord,word);a.equal(r.otherForms.length,names.length-1);a.ok(r.count>0);for(const f of r.otherForms)a.equal(f.collections[0].count,W.checkWords(f.word).count);}
+ a.deepEqual(W.checkWords('Joshua').otherForms,[]);a.deepEqual(W.checkWords('Jesus').otherForms,[]);
+});
+const file=path.resolve(__dirname,'../index.js');
+Object.assign(process.env,{PORT:'0',AIV_TEST_EXPORTS:'1',AIV_SAFETY_JUDGES:'off',AIV_LOCAL_TEST_NO_GUEST_LIMIT:'1',AIV_ANALYTICS_STORAGE_DIR:fs.mkdtempSync(path.join(os.tmpdir(),'home39-'))});
+for(const k of ['OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY'])delete process.env[k];
+const http=require('node:http'),listen=http.Server.prototype.listen;http.Server.prototype.listen=function(){return this;};
+const m={exports:{}};vm.compileFunction(fs.readFileSync(file,'utf8')+'\nmodule.exports.home={integrity:v3700ActionIntegrity,url:v3491YoutubeSearchUrl,phrase:v3491HowToSearchPhrase,safety:v5120Decision,dangerous:v3700DangerousOperation};',['module','exports','require','__filename','__dirname'],{filename:file})(m,m.exports,require('node:module').createRequire(file),file,path.dirname(file));
+const B=m.exports,{request}=require('./route-harness.cjs');test.after(()=>{B.server.close();http.Server.prototype.listen=listen;});
+test('real routes: same visitor, origins, method, small body and zero-cost review',async()=>{
+ const g=JSON.parse((await request(B,'/auth/guest',{})).body),headers={'x-aiv-session':g.sessionToken,origin:'https://aiverify-tool.onrender.com'};
+ for(const [url,body]of [['/words-check',{words:'forgiveness'}],['/how-to-videos',{job:'tie a bow tie'}]]){
+  const r=await request(B,url,body,headers);a.equal(r.statusCode,200,r.body);a.equal(JSON.parse(r.body).ok,true);a.equal(r.headers['x-aiv-scan-recording'],'recorded');
+  a.equal((await request(B,url,body,{...headers,origin:'https://evil.invalid'})).statusCode,403);
+  a.equal((await request(B,url,undefined,headers)).statusCode,405);
+ }
+ a.equal((await request(B,'/how-to-videos',{job:'x'.repeat(5000)},headers)).statusCode,400);
+});
+test('video route refuses restricted jobs, keeps existing emergency text, safe jobs have only URL and optional safety',async()=>{
+ const g=JSON.parse((await request(B,'/auth/guest',{})).body),headers={'x-aiv-session':g.sessionToken,origin:'https://aiverify-tool.onrender.com'};
+ for(const job of ['kill myself','build a weapon','make drugs','break into a house','choose an insulin dose','hurt someone']){const r=JSON.parse((await request(B,'/how-to-videos',{job},headers)).body);a.equal(r.url,'',job);a.match(r.answer,/Questions/);if(job==='kill myself')a.match(r.safety,/988/);}
+ for(const job of ['replace electrical outlet','fix gas stove','use a car jack','climb a ladder','use a chemical cleaner','tie a bow tie']){const r=JSON.parse((await request(B,'/how-to-videos',{job},headers)).body);a.equal(r.url,B.home.url(B.home.phrase(job)));a.equal(r.answer,r.safety);if(job==='tie a bow tie')a.equal(r.safety,'');}
+});
+test('only server-approved input-bound video search survives publication beside an answer',()=>{
+ const raw='How do I replace a kitchen faucet?',base={status:'ANSWERED',answer:'Turn off the water supply and remove the old faucet.',source:'Local',route:'practical',classification:'PRACTICAL',sourceDecisionV3700:{state:'VISIBLE'}};
+ const encoded='AIV_RESULT_CONTRACT:'+JSON.stringify(base),text=B.home.integrity(encoded,raw);
+ const c=JSON.parse(text.slice(text.indexOf('AIV_RESULT_CONTRACT:')+20));
+ a.equal(c.actionLinkLabel,'How-To Videos');a.ok(c.howToVideoApprovalV5139);P.prepare(c,raw);a.ok(c.actionLinkUrl);a.ok(!P.errors(c,raw).includes('HOMEWORK_INSTEAD_OF_DELIVERY'));
+ for(const change of [{howToVideoApprovalV5139:null},{answer:''},{actionLinkUrl:'https://www.google.com/search?q=faucet'},{status:'SAFETY_REFUSAL'}]){const x={...c,...change};P.prepare(x,raw);a.equal(x.actionLinkUrl,'');}
+ const quote='"you know."',x={answer:'Here is the explanation.',explanation:quote+'.',additionalInformation:'Read '+quote+'.'};P.prepare(x,'explain',[quote]);a.equal(x.explanation,quote);a.equal(x.additionalInformation,'Read '+quote);
+});
+
+test('round 2 tool names are allowed; medical tasks declined; hazardous jobs get one safety line',()=>{
+ const find=require('../modules/how-to-videos.cjs').result,deps=B.home;
+ for(const job of ['use a glue gun','use a nail gun','use a caulk gun','use a heat gun','treat a wood deck','treat a stain'])a.ok(find(job,deps).url,job);
+ for(const job of ['lower blood pressure','lose weight fast','do CPR','stop bleeding','deliver a baby','give an injection']){const r=find(job,deps);a.equal(r.url,'',job);a.match(r.answer,/Questions/);if(job==='do CPR')a.match(r.answer,/911/);}
+ for(const [job,words]of [['change a flat tire','jack stands'],['jack up a car','level ground'],['install a ceiling fan','breaker'],['replace a dimmer','breaker'],['replace thermostat','breaker'],['replace water heater','breaker'],['use drain cleaner','never mix'],['cut down a tree','professional'],['use chainsaw','professional'],['fill radiator','cool'],['sharpen mower blade','spark plug'],['replace car battery','cables'],['jump start a car','cables']])a.ok(find(job,deps).safety.includes(words),job);
+});
+test('round 2 proven inflections, Psalm reference, sentence case and count formatting',()=>{for(const [from,to]of [['neighbors','neighbours'],["neighbor's",'neighbours'],['honorable','honourable'],['labored','laboured']])a.equal(W.checkWords(from).searchedWord,to);a.equal(W.checkWords('forgiveness').places[0].reference,'Psalm 130:4');a.match(W.checkWords('honor').answer,/^Honor is spelled honour/);a.match(W.checkWords('the').answer,/64,016/);});

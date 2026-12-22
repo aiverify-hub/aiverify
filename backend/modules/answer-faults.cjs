@@ -82,7 +82,7 @@ function shapeWhere(c,raw,check=require('./words-check.cjs').checkWords){
   // Keep a helpful model sentence, excluding its old location claim or verse list.
   const helpful=withoutVerses(c.answer,attached).split(/(?<=[.!?])\s+/).find(t=>t.trim()&&!/\b(?:[1-3]\s+)?[A-Z][a-z]+\s+\d|\ba passage\b|\b(?:found|written|located|passages are|words are|words appear|says this|say this)\b|Those exact words|Supporting Scriptures could be related/i.test(t));
   c.answer=(found.status==='CLOSE'?'Similar wording is in ':'These words are in ')+places.join(', ')+'.'+(helpful?' '+helpful:'');
- }else c.answer='Those exact words were not found in the Scriptures we searched.'+relatedLine((found.related||[]).map(r=>r.ref).concat(attached.map(r=>r.reference)));
+ }else c.answer='Those exact words were not found in Scriptures we searched.'+relatedLine((found.related||[]).map(r=>r.ref).concat(attached.map(r=>r.reference)));
  c.summary=c.answer;c.answerList=[];c.bullets=[];
  return c;
 }

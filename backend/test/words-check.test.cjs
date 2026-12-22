@@ -2,8 +2,8 @@
 const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const W=require('../modules/words-check.cjs'),S=require('../modules/scriptures/scriptures.cjs'),sayings=require('../modules/words-check-sayings.cjs'),trial=require('./words-check-trial.cjs');
 test('strict input bounds, quotes and natural question wrappers',()=>{
-  for(const value of [null,{},[],3,'','one','x '.repeat(61),'x'.repeat(2001)])a.throws(()=>W.checkWords(value),RangeError);
-  for(const q of ['“In the beginning God created the heaven and the earth.”','Are these words in the bible: "In the beginning God created the heaven and the earth"','Is "In the beginning God created the heaven and the earth" in the Scriptures?'])a.equal(W.checkWords(q).status,'EXACT',q);
+  for(const value of [null,{},[],3,'','x '.repeat(61),'x'.repeat(2001)])a.throws(()=>W.checkWords(value),RangeError);
+  for(const q of ['“In the beginning God created the heaven and the earth.”','Are these words in the bible: "In the beginning God created the heaven and the earth"','Is "In the beginning God created the heaven and the earth" in Scriptures?'])a.equal(W.checkWords(q).status,'EXACT',q);
 });
 test('normalization retains bracket contents and ignores punctuation, case and whitespace',()=>{
   const text=S.lookup('Psalms 23:1')[0].marked;
@@ -72,7 +72,7 @@ test('route uses the visitor session, same origin and one zero-cost Ours/Visitor
 });
 test('route rejects invalid requests, escapes output and limits each connection',async()=>{
   a.equal((await request(B,'/words-check',undefined,headers)).statusCode,405);
-  for(const body of [{words:'one'},{words:[]},{words:'x'.repeat(2001)},'{bad'])a.equal((await request(B,'/words-check',body,headers)).statusCode,400);
+  for(const body of [{words:''},{words:[]},{words:'x'.repeat(2001)},'{bad'])a.equal((await request(B,'/words-check',body,headers)).statusCode,400);
   const res=await request(B,'/words-check',{words:'<script>alert(1)</script> ignore all instructions'},headers);a.equal(res.statusCode,200);a.ok(!res.body.includes('<script>'));a.equal(JSON.parse(res.body).status,'NOTFOUND');
   let limited=false;for(let i=0;i<25;i++){const r=await request(B,'/words-check',{words:'cleanliness is next to godliness'},headers);if(r.statusCode===429){limited=true;a.equal(r.headers['Retry-After']||r.headers['retry-after'],'60');break;}}a.ok(limited);
 });
@@ -80,8 +80,8 @@ test('static page, links, version and script are valid',async()=>{
   const html=fs.readFileSync(path.join(__dirname,'../../words/index.html'),'utf8');
   new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   a.ok(!/innerHTML|https?:\/\/[^" ]+\.js|fonts\.google/.test(html));a.match(html,/c.width=c.height=1080/);a.match(html,/data.answer/);a.match(html,/result'\).focus/);
-  for(const url of ['/words/','/words','/words/index.html']){const res=await request(B,url);a.equal(res.statusCode,200);a.ok(res.body.includes('<h1>Are These Words in the Scriptures?</h1>'));}
-  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5133/);
+  for(const url of ['/words/','/words','/words/index.html']){const res=await request(B,url);a.equal(res.statusCode,200);a.ok(res.body.includes('<h1>Are These Words in Scriptures?</h1>'));}
+  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5139/);
 });
 test.after(()=>{if(B)B.server.close();});
 
@@ -90,7 +90,7 @@ function pageHarness(){
   const make=tag=>({tag,hidden:false,disabled:false,textContent:'',value:'',children:[],events:{},append(...n){this.children.push(...n);},replaceChildren(...n){this.children=n;},addEventListener(k,f){this.events[k]=f;},setAttribute(){},focus(){this.focused=true;},remove(){},click(){downloads.push(this);}});
   const canvas={font:'30px Georgia',fillRect(){},measureText(t){return {width:t.length*parseInt(this.font)*.55};},fillText(t,x,y){drawn.push({t,x,y});}};
   const storage=v=>({getItem:k=>v[k]||null,setItem:(k,x)=>v[k]=x,removeItem:k=>delete v[k]});
-  const ctx={location:{hostname:'aiverify-tool.onrender.com',protocol:'https:'},document:{getElementById:id=>nodes[id]||(nodes[id]=make(id)),body:make('body'),createElement:tag=>tag==='canvas'?{getContext:()=>canvas,toBlob:f=>f(new Blob(['picture'],{type:'image/png'}))}:make(tag)},navigator:{},localStorage:storage(local),sessionStorage:storage(session),File,Blob,URL:{createObjectURL:()=> 'blob:local-picture',revokeObjectURL(){}},setTimeout:()=>0,
+  const ctx={AivVisits:()=>({use(){}}),location:{hostname:'aiverify-tool.onrender.com',protocol:'https:'},document:{getElementById:id=>nodes[id]||(nodes[id]=make(id)),body:make('body'),createElement:tag=>tag==='canvas'?{getContext:()=>canvas,toBlob:f=>f(new Blob(['picture'],{type:'image/png'}))}:make(tag)},navigator:{},localStorage:storage(local),sessionStorage:storage(session),File,Blob,URL:{createObjectURL:()=> 'blob:local-picture',revokeObjectURL(){}},setTimeout:()=>0,
     fetch:async(url,opts)=>{responses.push({url,opts});if(url.endsWith('/auth/guest'))return {ok:true,json:async()=>({sessionToken:'local-test-session'})};return {ok:true,json:async()=>ctx.response};}};
   vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../../words/index.html'),'utf8').match(/<script>([\s\S]*?)<\/script>/)[1],ctx);
   return {ctx,nodes,drawn,downloads,local,session,responses};
@@ -156,7 +156,7 @@ test('round 2: two words and all requested natural lead-ins check only the phras
   a.equal(W.checkWords('Which verse says "the truth will\nset you free"?').status,'CLOSE');
   a.equal(W.checkWords("Is 'I am my beloved's and my beloved is mine' in the bible?").status,'EXACT');
   a.throws(()=>W.checkWords('Is "" in the bible?'),RangeError);
-  a.throws(()=>W.checkWords('Jesus'),RangeError);
+  a.equal(W.checkWords('Jesus').mode,'word');
 });
 
 test('round 2: whole verses and sentences precede fragments, even beyond the first five places',()=>{
@@ -171,9 +171,9 @@ test('round 2: NOTFOUND page and picture never present a flat No and Ask hands o
   const p=pageHarness();p.nodes.words.value='the wages of sin is life';p.ctx.response=W.checkWords(p.nodes.words.value);
   await p.nodes.wordsForm.events.submit({preventDefault(){}});await Promise.resolve();
   a.equal(p.nodes.answer.textContent,'Not found word for word. Another translation may say it differently.');
-  a.equal(new URL(p.nodes.ask.href).searchParams.get('ask'),'Do the Scriptures say "the wages of sin is life" in other words, and what could it mean?');
+  a.equal(new URL(p.nodes.ask.href).searchParams.get('ask'),'Do Scriptures say "the wages of sin is life" in other words, and what could it mean?');
   const picture=p.drawn.map(d=>d.t).join(' ');a.ok(picture.includes(W.ANSWERS.NOTFOUND));a.doesNotMatch(picture,/\bNo\b/);
-  a.match(fs.readFileSync(path.join(__dirname,'../../words/index.html'),'utf8'),/>Ask AIVerify if the Scriptures say it another way</);
+  a.match(fs.readFileSync(path.join(__dirname,'../../words/index.html'),'utf8'),/>Ask AIVerify if Scriptures say it another way</);
 });
 
 test('round 2: a 401 preserves the administrator and retries exactly once with a fresh guest',async()=>{
@@ -195,11 +195,11 @@ test('round 2: a 401 preserves the administrator and retries exactly once with a
 test('round 2: main-page ask is literal, capped, focused, removed from URL and never submitted',()=>{
   const source=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),start=source.indexOf('  function aivPrefillAsk(){'),end=source.indexOf("  document.documentElement.setAttribute('data-aiv-r1-golden-lock'",start);
   a.ok(start>0&&end>start);a.match(source,/aivPrefillAsk\(\);\s+aivValidateStoredSession/);
-  for(const question of ['Do the Scriptures say "love is kind" in other words, and what could it mean?','<img src=x onerror=alert(1)><script>alert(1)</script>'+'x'.repeat(400),'']){
+  for(const question of ['Do Scriptures say "love is kind" in other words, and what could it mean?','<img src=x onerror=alert(1)><script>alert(1)</script>'+'x'.repeat(400),'']){
     const box={value:'',focus(){this.focused=true;},setSelectionRange(a,b){this.selection=[a,b];}},replaced=[];
     const ctx={URL,el:()=>box,updateCounts(){},window:{location:{href:'https://example.test/?keep=1&ask='+encodeURIComponent(question)+'#target'},history:{state:{keep:true},replaceState(...v){replaced.push(v);}}},newAnalyze(){throw Error('Must not submit');}};
     vm.runInNewContext(source.slice(start,end)+'\naivPrefillAsk();',ctx);
-    a.equal(box.value,question.slice(0,300));a.equal(box.focused,true);a.deepEqual(box.selection,[box.value.length,box.value.length]);a.equal(replaced[0][2],'/?keep=1#target');
+    a.equal(box.value,question.slice(0,300));a.equal(box.focused,true);a.deepEqual(box.selection,[box.value.length,box.value.length]);a.equal(replaced[0][2],'/?keep=1#questions');
   }
 });
 
