@@ -39,11 +39,20 @@ function prepare(raw) {
   if (ws.length < 1 || ws.length > 60) throw new RangeError('Enter 1 to 60 words (up to 2,000 characters).');
   return {words, ws};
 }
+// The words of one chapter in packed number lists. One small object per word (about a million of them) used
+// over 100 MB of the live server's memory; at() and slice() make the same objects only when they are needed.
+const LIST=[],CANON=[],IDS=new Map();
+function wordId(w){let id=IDS.get(w);if(id===undefined){id=LIST.length;if(id>=65536)throw Error('Local text has too many different words.');IDS.set(w,id);LIST.push(w);CANON.push('');CANON[id]=LIST[wordId(canonical(w))];}return id;}
+class Words{
+  constructor(ts){this.length=ts.length;this.id=Uint16Array.from(ts,t=>wordId(t.word));this.start=Uint32Array.from(ts,t=>t.start);this.end=Uint32Array.from(ts,t=>t.end);this.vi=Uint16Array.from(ts,t=>t.vi);}
+  at(i){const id=this.id[i];return {word:LIST[id],start:this.start[i],end:this.end[i],vi:this.vi[i],c:CANON[id]};}
+  slice(a,b){const out=[];for(let i=a;i<Math.min(b,this.length);i++)out.push(this.at(i));return out;}
+}
 let INDEX;
 function index() {
   if (INDEX) return INDEX;
-  const data=scriptures.load(), chapters=[], posts=new Map(), frequencies=new Map(), vocabulary=new Map();
-  const intern=w=>{const saved=vocabulary.get(w);if(saved!==undefined)return saved;vocabulary.set(w,w);return w;};
+  const data=scriptures.load(), chapters=[], posts=new Map(), frequencies=new Map();
+  const pack=ch=>{if(ch&&Array.isArray(ch.ts))ch.ts=new Words(ch.ts);};
   const collectionCounts={main:0,apocrypha:0,enoch:0,jubilees:0};
   for (const key of data.order) {
     const [code, cv]=key.split(' '), [chapter, verse]=cv.split(':').map(Number);
@@ -51,37 +60,39 @@ function index() {
     collectionCounts[code==='ENO'?'enoch':code==='JUB'?'jubilees':tier===1?'main':'apocrypha']++;
     let ch=chapters.at(-1);
     if (!ch || ch.code!==code || ch.chapter!==chapter) {
-      ch={code,chapter,tier,verses:[],text:'',ts:[]};chapters.push(ch);
+      pack(ch);ch={code,chapter,tier,verses:[],text:'',ts:[]};chapters.push(ch);
     }
     const text=data.verses.get(key).replace(/[\[\]]/g,''), vi=ch.verses.length;
     const offset=ch.text.length;
     ch.verses.push({ref:scriptures.bookName(code)+' '+cv,code,tier:ch.tier,text,verse});
     // Offsets refer to the apostrophe-free text used by the tokenizer.
     const plain=text.replace(/['’‘]/g,'');
-    for(const t of tokens(plain)) ch.ts.push({word:intern(t.word),start:t.start+offset,end:t.end+offset,vi,c:intern(canonical(t.word))});
+    for(const t of tokens(plain)) ch.ts.push({word:t.word,start:t.start+offset,end:t.end+offset,vi});
     ch.text+=plain+' ';
   }
+  pack(chapters.at(-1));
   // Fail visibly if a bundled collection is incomplete instead of returning false NONEs.
   for(const [name,n] of Object.entries({main:31102,apocrypha:5720,enoch:1011,jubilees:1758}))if(collectionCounts[name]!==n)throw Error('Incomplete local Scripture collection: '+name);
   chapters.sort((a,b)=>a.tier-b.tier);
   chapters.forEach((ch,ci)=>{
-    ch.normal=' '+ch.ts.map(t=>t.word).join(' ')+' ';
-    ch.canonical=' '+ch.ts.map(t=>t.c).join(' ')+' ';
-    ch.canonicalStarts=[];let canonicalOffset=1;
-    ch.ts.forEach(t=>{ch.canonicalStarts.push(canonicalOffset);canonicalOffset+=t.c.length+1;});
-    ch.starts=[];let offset=1;
     if(ch.ts.length>=65536)throw Error('Local chapter exceeds position index.');
-    ch.ts.forEach((t,ti)=>{ch.starts.push(offset);offset+=t.word.length+1;if(STOP.has(t.c))return;let p=posts.get(t.c);if(!p)posts.set(t.c,p=[]);p.push(ci*65536+ti);});
-    for(const w of new Set(ch.ts.map(t=>t.c)))frequencies.set(w,(frequencies.get(w)||0)+1);
+    const ts=ch.ts.slice(0,ch.ts.length);
+    ch.normal=' '+ts.map(t=>t.word).join(' ')+' ';
+    ch.canonical=' '+ts.map(t=>t.c).join(' ')+' ';
+    let offset=1,canonicalOffset=1;
+    ch.starts=Uint32Array.from(ts,t=>{const at=offset;offset+=t.word.length+1;return at;});
+    ch.canonicalStarts=Uint32Array.from(ts,t=>{const at=canonicalOffset;canonicalOffset+=t.c.length+1;return at;});
+    ts.forEach((t,ti)=>{if(STOP.has(t.c))return;let p=posts.get(t.c);if(!p)posts.set(t.c,p=[]);p.push(ci*65536+ti);});
+    for(const w of new Set(ts.map(t=>t.c)))frequencies.set(w,(frequencies.get(w)||0)+1);
   });
   for(const [w,p] of posts)posts.set(w,Uint32Array.from(p));
   return INDEX={chapters,posts,frequencies};
 }
 function passage(ch,start,end) {
-  const first=ch.ts[start],last=ch.ts[end-1],verses=ch.verses.slice(first.vi,last.vi+1);
-  const before=ch.text.slice(start?ch.ts[start-1].end:0,first.start);
-  const after=ch.text.slice(last.end,end<ch.ts.length?ch.ts[end].start:ch.text.length);
-  const wholeVerse=(start===0||ch.ts[start-1].vi!==first.vi)&&(end===ch.ts.length||ch.ts[end].vi!==last.vi);
+  const first=ch.ts.at(start),last=ch.ts.at(end-1),verses=ch.verses.slice(first.vi,last.vi+1);
+  const before=ch.text.slice(start?ch.ts.end[start-1]:0,first.start);
+  const after=ch.text.slice(last.end,end<ch.ts.length?ch.ts.start[end]:ch.text.length);
+  const wholeVerse=(start===0||ch.ts.vi[start-1]!==first.vi)&&(end===ch.ts.length||ch.ts.vi[end]!==last.vi);
   const part=!wholeVerse&&(!(start===0 || /[.!?]/.test(before)) || !/[.!?]/.test(after));
   return {reference:verses[0].ref+(verses.length>1?'-'+verses.at(-1).verse:''),text:verses.map(v=>v.text).join(' '),verses,part};
 }
@@ -144,7 +155,7 @@ function closeMatch(ws, ix) {
     let pos=ch.canonical.indexOf(phrase);
     while(pos>=0){
       const start=ch.canonicalStarts.indexOf(pos+1),end=start+ws.length,p=passage(ch,start,end);
-      const wholeVerse=start===ch.ts.findIndex(t=>t.vi===ch.ts[start].vi)&&(end===ch.ts.length||ch.ts[end].vi!==ch.ts[end-1].vi);
+      const wholeVerse=start===ch.ts.vi.indexOf(ch.ts.vi[start])&&(end===ch.ts.length||ch.ts.vi[end]!==ch.ts.vi[end-1]);
       if(distinctive.length>=2||(distinctive.length>=1&&(!p.part||wholeVerse)))return {...p,differences:align(ws,ch.ts.slice(start,end)).changes};
       pos=ch.canonical.indexOf(phrase,pos+1);
     }
@@ -216,4 +227,10 @@ function checkWords(raw, book) {
   if(close)return {...base,status:'CLOSE',part:close.part,count:1,places:[close],answer:ANSWERS.CLOSE};
   return base;
 }
-module.exports={checkWords,prepare,normalize,ANSWERS,SCOPE,warmIndex:index};
+// Every verse holding one word, in the order of the text: [verse, times].
+function versesWith(word){
+  const ix=index(),id=IDS.get(word),out=[];if(id===undefined)return out;
+  for(const ch of ix.chapters){let vi=-1;for(let i=ch.ts.id.indexOf(id);i>=0;i=ch.ts.id.indexOf(id,i+1)){if(ch.ts.vi[i]!==vi){vi=ch.ts.vi[i];out.push([ch.verses[vi],0,ch.chapter]);}out.at(-1)[1]++;}}
+  return out;
+}
+module.exports={versesWith,checkWords,prepare,normalize,ANSWERS,SCOPE,warmIndex:index};

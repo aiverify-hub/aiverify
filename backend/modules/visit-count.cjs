@@ -17,7 +17,7 @@ module.exports=function createVisits(deps){
   const now=deps.now?deps.now():Date.now();if(now-windowAt>=60000){windowAt=now;requests=0;salt=crypto.randomBytes(16).toString('hex');seen=new Map();}
   // One connection may send 40 a minute, so it cannot use up everyone's share. The address itself is never kept: only a
   // scrambled mark, in memory, thrown away with its scrambling key every minute. Nothing of it reaches the file or a log.
-  if(deps.requestIp){const mark=crypto.createHash('sha256').update(salt+String(deps.requestIp(req)||'')).digest('hex'),n=(seen.get(mark)||0)+1;seen.set(mark,n);if(n>40)return reply(429,{ok:false});}
+  if(deps.requestIp){const mark=crypto.createHash('sha256').update(salt+String(deps.requestIp(req)||'')).digest('hex'),n=(seen.get(mark)||0)+1;if(n===1&&seen.size>=600)return reply(429,{ok:false});seen.set(mark,n);if(n>40)return reply(429,{ok:false});}
   if(++requests>600)return reply(429,{ok:false});
   let body;try{body=await deps.readBody(req,512);}catch(_){return reply(400,{ok:false});}
   if(!body||Object.keys(body).length!==1||!Array.isArray(body.events)||!body.events.length||body.events.length>8||new Set(body.events).size!==body.events.length||body.events.some(e=>typeof e!=='string'||!EVENTS.has(e))||body.events.filter(e=>e.startsWith('opened:')).length!==(body.events.includes('opened')?1:0))return reply(400,{ok:false});
