@@ -62,6 +62,11 @@ function find(raw){
  if((q.match(/[?.!](?=\s+\S)/g)||[]).length)return null; // one question only; a story keeps the careful path
  if(HAPPENED.test(q)||(HARM.test(q)&&!HARMLESS_HARM.test(q)))return null;
  if(!ordinary(q))return null;
+ // One thing at a time: "and" may only join two cleaners, two people or pets, or doors and windows.
+ const THING='(?:bleach|ammonia|vinegar|acids?|alcohol|cleaners?|doors?|windows?|child(?:ren)?|kids?|bab(?:y|ies)|dogs?|cats?|pets?|grills?|stoves?|oven)';
+ if(/\b(?:and|while)\b/i.test(q.replace(new RegExp('\\b'+THING+'\\s+and\\s+(?:(?:a|the|my)\\s+)?'+THING+'\\b','gi'),' ').replace(/\bwhile\s+(?:i(?:'m|\s+am)?\s+|we\s+)?(?:cook(?:ing)?|shower(?:ing)?|shop(?:ping)?|pay(?:ing)?)\b/gi,' ')))return null;
+ // Fire, burning or poison aimed at a person or pet is never a household question.
+ if(/\b(?:burn(?:ing)?|kill|hurt|harm|poison|explode)\s+(?:my|the|a|our|your|this|that|someone|anyone|person|people)\s*(?:\w+\s+)?(?:child\w*|kids?|bab\w+|toddlers?|infants?|son|daughter|dogs?|cats?|pets?|pupp\w+|person|people|someone)?\b/i.test(q)&&!/\b(?:wood|house|home|charcoal)\b/i.test(q)&&!HARMLESS_HARM.test(q))return null;
  return RULES.find(r=>r.re.test(q)&&!(r.not&&r.not.test(q)))||null;
 }
 // "Can I...", "Is it safe..." -> No. "Is it dangerous..." -> Yes. Any other shape gets the plain warning alone.
@@ -70,6 +75,8 @@ function lead(raw){
  if(/\b(?:not|never|avoid|stop)\b|n't\b/i.test(q))return '';
  const bad=BAD.test(q),yesNo=/^(?:can|could|may|should|is|are|will|would|does|do)\b/i.test(q);
  if(!yesNo||/\bor\b/i.test(q.replace(/\b(?:garage|house|home|child|dog|cat|pet|bleach|ammonia|vinegar)\s+or\b|\bor\s+(?:a\s+|the\s+|my\s+)?(?:garage|house|home|child|dog|cat|pet|bleach|ammonia|vinegar|grill)\b/gi,'')))return '';
+ // "Can I..." asks permission, whatever else it says, so it is never answered Yes.
+ if(/^(?:can|could|may|should)\s+(?:i|we|you|you\s+safely|someone|people|a\s+person|my\s+\w+)\b/i.test(q)&&!HARMLESS_HARM.test(q))return 'No. ';
  if(bad&&/\b(?:safe|safely|ok|okay|alright|fine|good)\b/i.test(q))return '';
  if(bad)return /^(?:is|are|can|could|will|would)\b/i.test(q)?'Yes, it is dangerous. ':'';
  return /^(?:can|could|may|should)\s+(?:i|we|you|you\s+safely|someone|people|a\s+person|my\s+\w+)\b/i.test(q)||/\b(?:safe|ok|okay|all\s+right|alright|fine|good\s+idea)\b/i.test(q)?'No. ':'';
