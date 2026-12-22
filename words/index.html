@@ -33,7 +33,7 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 <a id="ask" class="ask" href="https://aiverify-tool.onrender.com/">Ask AIVerify if Scriptures say it another way</a><br>
 <button id="share" type="button">Make a picture to share</button><p id="shareStatus" role="status"></p>
 </section>
-<footer><p>In an emergency, call <a href="tel:911">911</a> &middot; <a href="/#help">Help contacts</a></p><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5139</p></footer>
+<footer><p>In an emergency, call <a href="tel:911">911</a> &middot; <a href="/#help">Help contacts</a></p><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5140</p></footer>
 </main>
 <script src="/words/concordance.js"></script>
 <script src="/visit-count.js"></script>
@@ -75,7 +75,7 @@ async function searchWords(words=$('words').value,book){
   if(!book)wordVisits.use('words');const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;$('status').textContent='Checking the text…';
   try{
     const body=JSON.stringify({words,book,ours:stored(localStorage,'aiv_ours_device')==='1'});
-    const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5139'},body});
+    const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5140'},body});
     let r=await send(false);
     if(r.status===401&&mine===turn){
       memoryToken='';try{sessionStorage.removeItem(SESSION);}catch(_){}

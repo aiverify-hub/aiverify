@@ -81,7 +81,7 @@ test('static page, links, version and script are valid',async()=>{
   new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   a.ok(!/innerHTML|https?:\/\/[^" ]+\.js|fonts\.google/.test(html));a.match(html,/c.width=c.height=1080/);a.match(html,/data.answer/);a.match(html,/result'\).focus/);
   for(const url of ['/words/','/words','/words/index.html']){const res=await request(B,url);a.equal(res.statusCode,200);a.ok(res.body.includes('<h1>Are These Words in Scriptures?</h1>'));}
-  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5139/);
+  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5140/);
 });
 test.after(()=>{if(B)B.server.close();});
 
