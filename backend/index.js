@@ -55930,7 +55930,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
 // V5136: free, local Scripture words check; independent of all AI scan paths.
 const v5136WordsRoute=require('./modules/words-check-route.cjs')({send,requireTester:v2875RequireTester,guestLimit:v3850GuestLimit,readBody:v2875ReadJsonBody,sameOrigin:checkVideoPublicSameOriginPh1,requestIp:v2872RequestIp,frontendVersion:v2885FrontendVersion,record:details=>ANALYTICS_REVIEW_V2889.recordScanEvent(details)});
 const v5139VideosRoute=require('./modules/how-to-videos-route.cjs')({safety:v5120Decision,dangerous:v3700DangerousOperation,phrase:v3491HowToSearchPhrase,url:v3491YoutubeSearchUrl,send,requireTester:v2875RequireTester,guestLimit:v3850GuestLimit,readBody:v2875ReadJsonBody,sameOrigin:checkVideoPublicSameOriginPh1,requestIp:v2872RequestIp,frontendVersion:v2885FrontendVersion,record:details=>ANALYTICS_REVIEW_V2889.recordScanEvent(details)});
-const v5139Visits=require('./modules/visit-count.cjs')({dir:V2872_ANALYTICS_STORAGE_DIR,send,readBody:v2875ReadJsonBody,sameOrigin:req=>checkVideoPublicSameOriginPh1(req)||(String(req.headers.origin||'').toLowerCase()==='https://aiverify-tool.onrender.com'&&/^application\/json\b/i.test(String(req.headers['content-type']||'')))});
+const v5139Visits=require('./modules/visit-count.cjs')({dir:V2872_ANALYTICS_STORAGE_DIR,send,requestIp:v2872RequestIp,readBody:v2875ReadJsonBody,sameOrigin:req=>checkVideoPublicSameOriginPh1(req)||(String(req.headers.origin||'').toLowerCase()==='https://aiverify-tool.onrender.com'&&/^application\/json\b/i.test(String(req.headers['content-type']||'')))});
 const server=http.createServer(async (req,res)=>{
   const v3208HttpRequestStart=Date.now();
   let analyticsScan=null;

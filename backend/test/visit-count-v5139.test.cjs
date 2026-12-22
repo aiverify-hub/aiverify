@@ -5,7 +5,7 @@ test('only fixed event names, bounded body, method, origin and global rate limit
  const x=setup();for(const body of [{events:['question text']},{events:['opened'],ip:'address'},{events:[]},{events:['opened','opened']},{events:['opened'],ours:true},null])a.equal((await x.send(body)).status,400);
  a.equal((await x.send({events:['opened']},{origin:'https://other.test'})).status,403);
  const res={};await x.counter.route({method:'GET',headers:{}},res);a.equal(res.status,405);
- let last;for(let i=0;i<601;i++)last=await x.send({events:['opened']});a.equal(last.status,429);
+ let last;for(let i=0;i<601;i++)last=await x.send({events:['opened','opened:home']});a.equal(last.status,429);
 });
 test('Eastern dates, durable restart, aggregate-only file, bot exclusion, nonnegative left',async()=>{
  const x=setup();await x.send({events:['opened','opened:home']});await x.send({events:['engaged','tapped','tapped:questions','used','used:questions']});
@@ -14,7 +14,7 @@ test('Eastern dates, durable restart, aggregate-only file, bot exclusion, nonneg
  for(const ua of ['Googlebot','HeadlessChrome','python-requests','Playwright'])await x.send({events:['opened']},{'user-agent':ua});a.equal(x.counter.summary()[0].opened,1);
  x.setNow(Date.parse('2026-12-22T05:30:00Z'));await x.send({events:['engaged']});a.equal(x.counter.summary()[0].day,'2026-12-22');a.equal(x.counter.summary()[0].left,0);a.equal(x.counter.summary().length,14);
 });
-test('corrupt durable data is not overwritten',async()=>{const x=setup(),file=path.join(x.dir,'visit-counts.json');fs.writeFileSync(file,'bad');a.equal((await x.send({events:['opened']})).status,503);a.equal(fs.readFileSync(file,'utf8'),'bad');});
+test('corrupt durable data is not overwritten',async()=>{const x=setup(),file=path.join(x.dir,'visit-counts.json');fs.writeFileSync(file,'bad');a.equal((await x.send({events:['opened','opened:home']})).status,503);a.equal(fs.readFileSync(file,'utf8'),'bad');});
 function client({ours=false,webdriver=false,ua='Browser',visibility='visible',prerender=false}={}){const sent=[],listeners={},doc={visibilityState:visibility,prerendering:prerender,addEventListener:(k,v)=>listeners[k]=v},context={window:{},navigator:{webdriver,userAgent:ua},document:doc,Set,JSON,fetch:async(u,o)=>{sent.push(JSON.parse(o.body));return {};}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../visit-count.js'),'utf8'),context);const c=context.window.AivVisits({url:'/visit-count',page:'home',excluded:()=>ours});return {sent,doc,listeners,c};}
 test('one opened/aggregate tap/use per load, per-tool flags, no identifiers or browser storage',()=>{const x=client();x.c.tap('questions');x.c.tap('questions');x.c.tap('forms');x.c.use('forms');x.c.use('forms');x.c.use('questions');const flat=x.sent.flatMap(b=>b.events);for(const e of ['opened','opened:home','engaged','tapped','used','tapped:questions','tapped:forms','used:forms','used:questions'])a.equal(flat.filter(v=>v===e).length,1,e);a.ok(x.sent.every(b=>Object.keys(b).join()==='events'));});
 test('ours/admin callback, automation, hidden and prerendered pages are excluded until shown',()=>{
@@ -27,4 +27,8 @@ test('the home page starts the count, counts each button and each use, and skips
  a.match(page,/#homeNavigation a'\)\)a\.addEventListener\('click',\(\)=>\{if\(homeVisits\)homeVisits\.tap/);
  for(const tool of ['how-to-videos','scriptures-find','image','ad-picture'])a.ok(page.includes("homeVisits.use('"+tool+"')"),tool);
  a.doesNotMatch(page,/in the Scriptures/);
+});
+test('one connection cannot use up everyone\u2019s share, and its address is never written',async()=>{const x=setup();let who='203.0.113.7';x.deps.requestIp=()=>who;let last;a.equal((await x.send({events:['opened']})).status,400,'opened needs its page');
+ for(let i=0;i<41;i++)last=await x.send({events:['opened','opened:home']});a.equal(last.status,429);who='203.0.113.8';a.equal((await x.send({events:['opened','opened:home']})).status,200);
+ a.doesNotMatch(fs.readdirSync(x.dir).map(f=>fs.readFileSync(path.join(x.dir,f),'utf8')).join(''),/203\.0/);
 });
