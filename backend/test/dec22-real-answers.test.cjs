@@ -5,7 +5,8 @@ const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),i=htm
 const ask=new Function('homePictureQuestion',html.slice(i,html.indexOf('function homeShownInput',i))+';return homeQuestion')('Is this ad a scam?');
 test('a passage typed on the Scriptures screen is sent as it is',()=>{
  for(const q of ['Psalm 23','John 3:16','1 John 4:8-10','Song of Solomon 2:1','Matt. 5:3-12','Genesis 1','psalm 91?'])a.equal(ask(q,'scriptures'),q);
- for(const q of ['How do I pray?','Is 7 a holy number?','forgiveness','top 10'])a.notEqual(ask(q,'scriptures'),'',q);
+ for(const q of ['Is 7 a holy number?','forgiveness','top 10','Chapter 7','Room 12'])a.match(ask(q,'scriptures'),/Answer using Scriptures\.$/,q);
+ for(const q of ['Ps. 23','ps 23','Exodus 20:1-17','2 Tim 1:7','Rev 21:4','1 Enoch 1:9','Philemon 1:6'])a.equal(ask(q,'scriptures'),q);
  a.equal(ask('How do I pray?','scriptures'),'How do I pray? Answer using Scriptures.');
 });
 const inside=code=>JSON.parse(execFileSync(process.execPath,['-e',`
@@ -24,5 +25,6 @@ test('a good how-many answer is not thrown away, and a wrong one still is',()=>{
 });
 test('an answer gives one verdict',()=>{
  const P=require('../modules/answer-publication.cjs').prepare,go=t=>P({answer:t,summary:t},'Is this ad a scam?').answer;
- a.equal(go('Inaccurate. Yes, this ad is a scam.'),'Yes, this ad is a scam.');a.equal(go('No. Not clearly stated by the selected passages.'),'Not clearly stated by the selected passages.');a.equal(go('No. Do not pay.'),'No. Do not pay.');a.equal(go('Inaccurate. The ad is false.'),'Inaccurate. The ad is false.');
+ a.equal(go('Inaccurate. Yes, this ad is a scam.'),'Yes, this ad is a scam.');a.equal(go('No. Not clearly stated by the selected passages.'),'Not clearly stated by the selected passages.');for(const s of ['No. Do not pay.','Unsupported. No side effects have been reported.','False. No one has reported it.'])a.equal(go(s),s);
+ const quote='Inaccurate. Yes, he said it.';a.equal(P({answer:quote,summary:quote},'Who said this?',[quote]).answer,quote);a.equal(go('Inaccurate. The ad is false.'),'Inaccurate. The ad is false.');
 });
