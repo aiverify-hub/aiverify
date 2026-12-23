@@ -52895,7 +52895,7 @@ const v5143Io={
     try{ANALYTICS_REVIEW_V2889.recordProviderOperation({provider:'exa',operation:'find a source page',actualRequest:true,requestCount:1,operations:1,status:r.ok?'COMPLETED':'FAILED',estimatedCostUsd:Number.isFinite(usd)?usd:0.007,costKnown:true,pricingSource:'search provider'});}catch(_e){}
     return j&&Array.isArray(j.results)?j.results:[];
   },
-  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:1000000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300?String(r.text||''):'';}catch(_e){return '';}},
+  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:1000000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300&&EVERYDAY_SOURCE_V5143.rank(r.url)<=Math.max(3,EVERYDAY_SOURCE_V5143.rank(url))?String(r.text||''):'';}catch(_e){return '';}}, // a page that forwards to a lesser site is not used
   ask:async function(system,text,ms){
     const model=clean(process.env.AIV_EVERYDAY_SOURCE_MODEL)||'claude-sonnet-5-5';
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('ANTHROPIC_API_KEY'),'anthropic-version':'2023-06-01'},body:JSON.stringify({model:model,max_tokens:2000,output_config:{effort:'low'},system:system,messages:[{role:'user',content:text}]})});
