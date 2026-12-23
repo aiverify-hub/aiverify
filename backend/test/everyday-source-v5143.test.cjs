@@ -121,3 +121,8 @@ test('when almost every page refuses, one more search is made without those site
   a.equal((await S.find(Q, A, '', x, 9000)).found.url, good); a.equal(n, 2);
   S.REFUSED.clear(); n = 0; a.equal((await S.find(Q, A, '', { ...x, search: async (_q, _m, only) => { if (only) return []; n++; return [{ url: 'https://h' + n + '.usda.gov/x' }]; } }, 9000)).found, null); a.equal(n, 2); S.REFUSED.clear();
 });
+test('pages from a slow second search are still read', async () => {
+  S.REFUSED.clear(); const bad = 'https://a.usda.gov/x', good = 'https://food.unl.edu/x';
+  const x = { search: async (_q, _m, only, ex) => { if (only) return []; if (!ex.includes('a.usda.gov')) return [{ url: bad }]; await new Promise(d => setTimeout(d, 2200)); return [{ url: good }]; }, page: async u => u === good ? PAGE([GOOD]) : { status: 403 }, ask: async sys => sys === S.STANDS ? YES : backs(GOOD) };
+  a.equal((await S.find(Q, A, '', x, 6600)).found.url, good); S.REFUSED.clear();
+});

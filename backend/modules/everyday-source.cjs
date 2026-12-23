@@ -199,7 +199,7 @@ async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gath
       const read = await reader.text(html, left() - 1500); if (!read) return null; const lines = read.lines.split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, url, name: nameOf(url), lines, all: read.all.split('\n'), text } : null; };
     // Six pages first; when some will not open, the next ones on the list take their places.
     const pages = [], todo = order.slice(); log.tried = 0; let again = false;
-    while (pages.length < 6 && (log.tried === 0 || left() > 5000)) {
+    while (pages.length < 6 && (log.tried === 0 || left() > (again ? 3500 : 5000))) {
       const next = []; while (todo.length && next.length < 6 - pages.length) { const o = todo.shift(); if (!refuses(o.url)) next.push(o); }
       if (!next.length) { // the list ran out: when sites refused and few pages opened, look once more without those sites
         if (again || pages.length >= 3 || !missed.some(m => / 40[13]$/.test(m)) || left() < 6000) break;
