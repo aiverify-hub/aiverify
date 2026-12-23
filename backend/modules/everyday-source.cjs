@@ -182,8 +182,8 @@ async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gath
     const seen = {}, order = hits.map((h, i) => ({ url: h.url, title: h.title || '', r: i < own.length ? 0 : rank(h.url), i })).sort((a, b) => a.r - b.r || a.i - b.i)
       .filter(h => { const d = P.registrable(P.hostOf(h.url)); return (seen[d] = (seen[d] || 0) + 1) <= 2; }).slice(0, 6);
     log.candidates = order.map(o => o.r + ' ' + o.url); if (!order.length || left() < 2500) return { found: null, log };
-    log.step = 'read'; const words = H.keywords(question + ' ' + answer).map(w => String(w).toLowerCase());
-    const pages = (await Promise.all(order.map(async o => { const got = await io.page(o.url, Math.min(3500, left() - 2000)); if (!got) return null;
+    log.step = 'read'; const missed = log.missed = [], words = H.keywords(question + ' ' + answer).map(w => String(w).toLowerCase());
+    const pages = (await Promise.all(order.map(async o => { const got = await io.page(o.url, Math.min(3500, left() - 2000)); if (!got || (typeof got === 'object' && !got.html)) { missed.push(P.hostOf(o.url).replace(/^www\./, '') + ' ' + (got && got.status || 'no reply')); return null; }
       // A page that forwards is named and linked by where it really ended up, or not used.
       const html = typeof got === 'string' ? got : got.html, url = typeof got === 'string' ? o.url : got.url; if (!html || rank(url) > Math.max(3, rank(o.url)) || !abroadOk(url, about) || !localOk(url, question, answer)) return null;
       const read = await reader.text(html, left() - 1500); if (!read) return null; const lines = read.lines.split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, url, name: nameOf(url), lines, all: read.all.split('\n'), text } : null; }))).filter(Boolean);
@@ -206,4 +206,10 @@ async function judge(question, answer, why, pages, io, ms, log) {
     log.step = 'done'; return { found: { url: p.url, name: p.name, quote, rank: p.r }, log };
   } catch (e) { log.error = String(e && e.message || e).slice(0, 120); return { found: null, log }; }
 }
-module.exports = { turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
+// One short line for our own records: what was read, what could not be opened, and why no page was named.
+function summary(log) {
+  const l = log || {}, j = l.judge;
+  return [l.step || '', l.step === 'judge' ? (j ? 'said ' + j.result + (j.same_main_point === true ? '' : ', not the same point') : 'no reply') : '', l.step === 'context' ? (l.context ? 'said ' + l.context.page_tells_readers_this : 'no reply') : '',
+    (l.read || []).length + ' of ' + (l.candidates || []).length + ' pages read', (l.missed || []).length ? 'not opened: ' + l.missed.join(', ') : '', l.error ? 'error ' + l.error : ''].filter(Boolean).join('; ').slice(0, 240);
+}
+module.exports = { summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };

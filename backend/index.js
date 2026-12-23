@@ -52895,7 +52895,7 @@ const v5143Io={
     try{ANALYTICS_REVIEW_V2889.recordProviderOperation({provider:'exa',operation:'find a source page',actualRequest:true,requestCount:1,operations:1,status:r.ok?'COMPLETED':'FAILED',estimatedCostUsd:Number.isFinite(usd)?usd:0.007,costKnown:true,pricingSource:'search provider'});}catch(_e){}
     return j&&Array.isArray(j.results)?j.results:[];
   },
-  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:500000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300?{html:String(r.text||''),url:r.url||url}:null;}catch(_e){return null;}},
+  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:500000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300?{html:String(r.text||''),url:r.url||url}:{status:r&&(r.status||r.error)||'refused'};}catch(e){return {status:String(e&&(e.code||e.name)||'failed').slice(0,30)};}},
   ask:async function(system,text,ms){
     const model=clean(process.env.AIV_EVERYDAY_SOURCE_MODEL)||'claude-sonnet-5-5';
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('ANTHROPIC_API_KEY'),'anthropic-version':'2023-06-01'},body:JSON.stringify({model:model,max_tokens:2000,output_config:{effort:'low'},system:system,messages:[{role:'user',content:text}]})});
@@ -52915,7 +52915,7 @@ async function v5143FindSource(raw,body){
     const day=new Date().toISOString().slice(0,10),most=Number(process.env.AIV_EVERYDAY_SOURCE_DAILY)||300;
     if(V5143_SPEND.day!==day){V5143_SPEND.day=day;V5143_SPEND.count=0;}if(V5143_SPEND.active>=1||process.memoryUsage().rss>430*1048576||++V5143_SPEND.count>most)return null; // one at a time, so pages never fill the memory
     V5143_SPEND.active++;let out;try{out=await EVERYDAY_SOURCE_V5143.find(String(raw),clean(c.answer),clean(c.why||c.explanation||''),v5143Io,8000,!ready);}finally{V5143_SPEND.active--;}
-    return {inputHash:v3700IntegrityHash(String(raw)),answer:ready?clean(c.answer):'',found:out.found,pages:out.pages||[],step:out.log.step};
+    return {inputHash:v3700IntegrityHash(String(raw)),answer:ready?clean(c.answer):'',found:out.found,pages:out.pages||[],step:EVERYDAY_SOURCE_V5143.summary(out.log)};
   }catch(_e){return null;}
 }
 // The answer check may reword the answer after the pages were read. The page is kept only if it backs the final words too.
@@ -52923,7 +52923,7 @@ async function v5143Settle(raw,body,got){
   try{
     if(!got)return null;const seen=v3700FinalizePublicBody(raw,body,true);if(!Array.isArray(seen)||seen.length!==1)return null;
     const c=seen[0].contract,words=clean(c.answer);if(!v5143SourceWanted(raw,Object.assign({},c,c.sourceProvenanceV5115&&c.sourceProvenanceV5115.basis==='PAGE_READ_THIS_SCAN'?{source:'x — no external source verified',sourceUrl:''}:{})))return null;
-    if(words!==got.answer&&got.pages.length){const out=await EVERYDAY_SOURCE_V5143.judge(String(raw),clean(c.answer),clean(c.why||c.explanation||''),got.pages,v5143Io,5000);got={inputHash:got.inputHash,answer:words,found:out.found,step:'reworded, '+out.log.step};}
+    if(words!==got.answer&&got.pages.length){const out=await EVERYDAY_SOURCE_V5143.judge(String(raw),clean(c.answer),clean(c.why||c.explanation||''),got.pages,v5143Io,5000);got={inputHash:got.inputHash,answer:words,found:out.found,step:'reworded, '+EVERYDAY_SOURCE_V5143.summary(out.log)+' (first: '+String(got.step).slice(0,120)+')'};}
     return Object.assign({inputHash:got.inputHash,answer:got.answer,step:got.step},got.found||{});
   }catch(_e){return null;}
 }
@@ -63119,7 +63119,7 @@ function v5115PreparePublication(c,raw){
   }
   else {let model='';try{model=v5102ModelLabel();}catch(_){}name=model?model+' — no external source verified':'AIVerify — no external source verified';}
   const pageV5143=basis==='NO_EXTERNAL_SOURCE_VERIFIED'?v5143SourceFor(raw,c):null;
-  try{const s=basis==='NO_EXTERNAL_SOURCE_VERIFIED'&&V5003_POLICY_CONTEXT.getStore()?.everydaySourceV5143;if(s)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5143Source:pageV5143?'PAGE':'NONE ('+String(s.step).slice(0,40)+')'});}catch(_e){}
+  try{const s=basis==='NO_EXTERNAL_SOURCE_VERIFIED'&&V5003_POLICY_CONTEXT.getStore()?.everydaySourceV5143;if(s)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5143Source:pageV5143?'PAGE':'NONE ('+String(s.step).slice(0,300)+')'});}catch(_e){}
   if(pageV5143){name=pageV5143.name;url=pageV5143.url;basis='PAGE_READ_THIS_SCAN';}
   if(/\b(?:Bible|KJV)\b/i.test(name)){name=url?(v3700ParsedSourceHost(url)||'Reference website'):'Scriptures';}
   // Cary (Dec 5): the source line names the companies only.

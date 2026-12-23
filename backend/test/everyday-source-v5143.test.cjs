@@ -100,3 +100,8 @@ test('Fred 3: minus eighteen is not eighteen', () => {
   a.equal(S.numbersAgree('Set it to minus 18 C.', 'Set the freezer to -18 C.', 'What should my freezer be?'), true);
   a.equal(S.numbersAgree('Keep it 3 to 4 days.', 'Keeps 3-4 days.', Q), true);
 });
+test('the record says what was read, what would not open, and why no page was named', async () => {
+  const x = io({ [U]: PAGE([GOOD]), 'https://www.fda.gov/a': '' }, { result: 'none' }); const page = x.page; x.page = async u => /fda/.test(u) ? { status: 403 } : page(u);
+  const r = await S.find(Q, A, '', x, 9000); a.equal(r.found, null); a.equal(S.summary(r.log), 'judge; said none, not the same point; 1 of 2 pages read; not opened: fda.gov 403');
+  a.equal(S.summary(null), '0 of 0 pages read'); a.ok(S.summary({ step: 'read', error: 'x'.repeat(900) }).length <= 240);
+});
