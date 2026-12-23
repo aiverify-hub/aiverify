@@ -9,7 +9,7 @@ function reader(env) {
   const a = SRC.indexOf('function checkVideoPolicyOkPh1('), b = SRC.indexOf('\n', a), c = SRC.indexOf('function checkVideoStaleRealPh1('), d = SRC.indexOf('function v5114VideoDelivery(');
   assert.ok(a > 0 && c > 0 && d > c);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiv-back-'));
-  return new Function('fs', 'path', 'process', 'CHECK_VIDEO_RUNS_DIR_PH1', 'CHECK_VIDEO_PUBLIC_POLICY_PH1', SRC.slice(a, b) + '\n' + SRC.slice(c, d) + '\nreturn {get:checkVideoSavedGetPh1,put:checkVideoSavedPutPh1,file:checkVideoSavedFilePh1};')(fs, path, { env, pid: 1 }, dir, POLICY);
+  return new Function('require', 'fs', 'path', 'process', 'CHECK_VIDEO_RUNS_DIR_PH1', 'CHECK_VIDEO_PUBLIC_POLICY_PH1', SRC.slice(a, b) + '\n' + SRC.slice(c, d) + '\nreturn {get:checkVideoSavedGetPh1,put:checkVideoSavedPutPh1,file:checkVideoSavedFilePh1};')(() => require('../modules/check-video/pipeline.cjs'), fs, path, { env, pid: 1 }, dir, POLICY);
 }
 const on = { GEMINI_API_KEY: 'x' }, base = { ok: true, video: { videoId: ID } };
 const real = (o, at) => Object.assign({}, base, { policy: POLICY + ' real-1', realCheck: Object.assign({ real: 'real', danger: 'Do not copy this.', at: at || new Date().toISOString() }, o) });
@@ -28,6 +28,6 @@ test('switched off, saved answers are not shown either; unsettled ones are redon
 test('a saved question back, or marks tied to the dead, is checked again once (Dec 23)', () => {
   const keep = (answer, extra) => { const r = reader(on); r.put(ID, Object.assign({}, base, { policy: POLICY, teachings: [{ answer }] }, extra)); return !!r.get(ID); };
   const back = 'Which part of Scriptures do you mean: a specific book or the whole?', tied = 'One law given to Israel forbids marks cut in the skin in connection with mourning the dead.';
-  assert.equal(keep(back), false); assert.equal(keep(tied), false); assert.equal(keep(tied, { ownCondition: true }), true);
+  assert.equal(keep(back), false); assert.equal(keep('I need more detail. Which passage?'), false); assert.equal(keep('Can anyone earn salvation? No, salvation is a gift of grace.'), true); assert.equal(keep(tied), false); assert.equal(keep(tied, { ownCondition: true }), true);
   assert.equal(keep('Yes, Scriptures say so.'), true); assert.equal(keep('Scriptures say the mark of the beast is given on the hand or forehead.'), true);
 });

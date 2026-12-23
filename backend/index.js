@@ -55951,7 +55951,7 @@ function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(
 // A "not established" answer is looked at again after 30 days, because new evidence may have come out.
 function checkVideoStaleRealPh1(pub){
   // Dec 23 (20-video test): a saved question back to the viewer, or marks on the body tied to the dead, is checked again once.
-  if(pub&&!pub.ownCondition&&Array.isArray(pub.teachings)&&pub.teachings.some(function(t){const a=String(t&&t.answer||'');return /^[^.!]*\?\s*$/.test(a)||(/\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a));}))return true;
+  if(pub&&!pub.ownCondition&&Array.isArray(pub.teachings)&&pub.teachings.some(function(t){const a=String(t&&t.answer||'');return require('./modules/check-video/pipeline.cjs')._internal.questionBack(a)||(/\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a));}))return true;
   const on=!!process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0';
   if(pub&&(pub.realCheck||pub.talkOnly)&&!on)return true; // switched off: saved answers are not shown either
   if(pub&&pub.realCheck)return pub.realCheck.real==='not_established'&&!(Date.now()-Date.parse(pub.realCheck.at)<30*86400000);
