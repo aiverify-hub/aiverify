@@ -1,8 +1,9 @@
 'use strict';
 const test = require('node:test'), a = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const S = require('../modules/everyday-source.cjs');
+const YES = { page_tells_readers_this: 'yes' };
 const PAGE = t => '<html><body><main>' + t.map(x => '<p>' + x + '</p>').join('') + '</main></body></html>';
-const io = (pages, reply, hits) => ({ search: async (_q, _ms, only) => only ? [] : hits || Object.keys(pages).map(url => ({ url })), page: async u => pages[u] || '', ask: async () => reply });
+const io = (pages, reply, hits) => ({ search: async (_q, _ms, only) => only ? [] : hits || Object.keys(pages).map(url => ({ url })), page: async u => pages[u] || '', ask: async sys => sys === S.STANDS ? YES : reply });
 const backs = (quote, page = 1) => ({ result: 'backs', same_main_point: true, page, quote });
 const U = 'https://www.usda.gov/leftovers';
 const Q = 'How many days can cooked chicken stay in the refrigerator?', A = 'Cooked chicken can stay in the refrigerator for three to four days.';
@@ -58,7 +59,7 @@ test('numbers: a second unit or a side temperature may be missing, the main amou
   a.equal(S.numbersAgree('Set it to 40°F or below.', 'Keep it cold.', 'What temperature should a refrigerator be?'), false);
 });
 test('pages can be read first and judged later against the final words', async () => {
-  let asked = 0; const x = { ...io({ [U]: PAGE([GOOD]) }, null), ask: async () => { asked++; return backs(GOOD); } };
+  let asked = 0; const x = { ...io({ [U]: PAGE([GOOD]) }, null), ask: async sys => { if (sys === S.STANDS) return YES; asked++; return backs(GOOD); } };
   const got = await S.find(Q, 'unfinished', '', x, 9000, true); a.equal(asked, 0); a.equal(got.found, null);
   a.equal((await S.judge(Q, A, '', got.pages, x, 3000)).found.url, U);
   a.equal((await S.judge(Q, 'Cooked chicken keeps for nine days.', '', got.pages, x, 3000)).found, null);
@@ -68,16 +69,24 @@ test('asking for a video does not spoil the search', () => {
   a.equal(S.searchWords('Where can I find a video?'), 'Where can I find a video?');
   a.equal(S.searchWords('Are there ways to seal a drafty door?'), 'Are there ways to seal a drafty door?');
 });
-test('Fred 1: a sentence under a warning heading, or called false right after, is never used', async () => {
-  const q = 'How do I clean my laptop screen?', w = 'Spray water directly onto your laptop screen.', u = 'https://support.apple.com/x', ask = async h => (await S.find(q, w, '', { search: async () => [{ url: u }], page: async () => h, ask: async () => backs(w) }, 9000)).found;
-  const long = '<p>' + 'Keep the laptop clean and dry at all times. '.repeat(20) + '</p>';
-  for (const h of ['<h2>Never:</h2><ul><li>' + w + '</li></ul>', '<h2>Never</h2><ul><li>Use paper towels on the screen.</li><li>' + w + '</li></ul>', '<p>Do not: ' + w + '</p>', '<h3>Common mistakes</h3><p>' + w + '</p>', '<p>' + w + '</p><p>False. It can ruin it.</p>', '<aside><h2>Avoid</h2></aside><p>' + w + '</p>',
-    '<p>' + w + ' False. It can ruin it.</p>', '<h2>Never.</h2><p>' + w + '</p>', '<p>Never do this. ' + w + '</p>', '<p>Many people believe this will clean it well and quickly every single time. ' + w + '</p>', '<p>' + w + ' That is a common myth that has ruined a great many laptops over the years.</p>', '<p>' + w + '</p><p>This is wrong.</p>', '<p>' + w + ' Never do that.</p>', '<h4>Don’t!</h4><p>' + w + '</p>'])
-    a.equal(await ask('<html><body><main>' + h + long + '</main></body></html>'), null, h);
-  a.equal((await ask('<html><body><main><h2>Cleaning steps</h2><p>' + w + '</p>' + long + '</main></body></html>')).url, u);
+test('Fred 1: the page around the sentence is read, and only a clear yes counts', async () => {
+  const q = 'How do I clean my laptop screen?', w = 'Spray water directly onto your laptop screen.', u = 'https://support.apple.com/x', seen = [];
+  const ask = async (h, use) => (await S.find(q, w, '', { search: async () => [{ url: u }], page: async () => '<html><body><main>' + h + '</main></body></html>', ask: async (sys, text) => { if (sys !== S.STANDS) return backs(w); seen.push(text); if (use === 'boom') throw new Error('down'); return use; } }, 9000)).found;
+  // plain cases are stopped by code, whatever the AI says
+  for (const h of ['<h2>Never:</h2><ul><li>' + w + '</li></ul>', '<p>Do not: ' + w + '</p>', '<h3>Common mistakes</h3><p>' + w + '</p>', '<h2>Avoid</h2><p>' + w + '</p>', '<h2>What not to do</h2><p>' + w + '</p>', '<p>' + w + '</p><p>False. It can ruin it.</p>', '<p>' + w + ' False. It can ruin it.</p>', '<p>Never do this. ' + w + '</p>'])
+    a.equal(await ask(h, YES), null, h);
+  const warn = '<h2>Things you should never do when cleaning your laptop screen.</h2><p>Spraying liquid can let moisture seep inside.</p><p>' + w + '</p><p>Doing so can damage it.</p>'; seen.length = 0;
+  for (const use of [null, {}, { page_tells_readers_this: 'no' }, { page_tells_readers_this: 'unclear' }, { page_tells_readers_this: true }, 'boom']) a.equal(await ask(warn, use), null, JSON.stringify(use));
+  for (const t of seen) { a.match(t, /Things you should never do/); a.match(t, /\[\[Spray water directly onto your laptop screen\.\]\]/); a.match(t, /Doing so can damage it/); }
+  a.equal((await ask('<h2>Cleaning steps</h2><p>' + w + '</p>', YES)).url, u);
+  for (const h of ['<h2>Avoid scratches</h2><p>' + w + '</p>', '<h2>Cleaning</h2><p>Do not use abrasive cleaners.</p><p>' + w + ' Do not press hard.</p>']) a.equal((await ask(h, YES)).url, u, h);
+});
+test('every place the sentence stands is shown, and a page repeating it too often is not used', () => {
+  a.match(S.around(['Steps', GOOD, 'Myths', GOOD], GOOD), /PLACE 1[\s\S]*PLACE 2[\s\S]*Myths/);
+  a.equal(S.around(Array(5).fill(GOOD), GOOD), ''); a.equal(S.around(['Other'], GOOD), '');
 });
 test('Fred 2: a page that forwards is credited to where it really is, or not used', async () => {
-  const w = 'Replace the worn flapper to stop the running toilet.', go = async url => (await S.find('How do I fix a running toilet?', 'Replace the worn flapper.', '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://www.usa.gov/repair' }], page: async () => ({ html: PAGE([w]), url }), ask: async () => backs(w) }, 9000)).found;
+  const w = 'Replace the worn flapper to stop the running toilet.', go = async url => (await S.find('How do I fix a running toilet?', 'Replace the worn flapper.', '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://www.usa.gov/repair' }], page: async () => ({ html: PAGE([w]), url }), ask: async sys => sys === S.STANDS ? YES : backs(w) }, 9000)).found;
   const f = await go('https://www.bobvila.com/repair'); a.equal(f.name, 'Bob Vila'); a.equal(f.url, 'https://www.bobvila.com/repair');
   a.equal(await go('https://some-blog.net/repair'), null); a.equal(await go('http://www.usa.gov/repair'), null);
 });
