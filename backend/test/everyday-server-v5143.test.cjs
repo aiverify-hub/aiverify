@@ -1,0 +1,30 @@
+'use strict';
+// The finished server step: which answers may name a page, and how the page is bound to the exact answer.
+const test = require('node:test'), a = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+process.env.AIV_TEST_EXPORTS = '1'; process.env.AIV_ANALYTICS_STORAGE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'aiv-es-'));
+require('node:http').Server.prototype.listen = function () { return this; };
+const B = require('../index.js'), T = B.v5143Test;
+const body = c => 'AIV_RESULT_CONTRACT: ' + JSON.stringify({ status: 'ANSWERED', analysisResult: 'Answer', answer: 'Yes, magnets work in space.', why: 'Magnetism needs no air.', source: 'OpenAI model knowledge', route: 'stable-fast/x', ...c });
+const run = (raw, page, c) => B.V5003_POLICY_CONTEXT.run({ raw, state: {}, everydaySourceV5143: page }, () => JSON.parse(B.v3700FinalizePublicBody(raw, body(c)).split('\n').find(l => l.startsWith('AIV_RESULT_CONTRACT:')).slice(21)));
+const Q = 'Do magnets work in space?', P = (raw, answer) => ({ inputHash: B.v3700IntegrityHash(raw), answer: T.words(answer), url: 'https://www.nasa.gov/x', name: 'NASA', quote: 'Magnets operate in space just as well as on Earth.', step: 'done' });
+
+test('a matched page is shown with its name, link and words', () => {
+  const c = run(Q, P(Q, 'Yes, magnets work in space.'));
+  a.equal(c.source, 'NASA'); a.equal(c.sourceUrl, 'https://www.nasa.gov/x'); a.match(c.sourceNote, /^The page says: “Magnets operate/);
+});
+test('a page matched to another answer or another question is never shown', () => {
+  for (const p of [P(Q, 'Yes, always.'), P('Other question here?', 'Yes, magnets work in space.'), { ...P(Q, 'Yes, magnets work in space.'), url: '' }, null]) {
+    const c = run(Q, p); a.match(c.source, /no external source verified$/); a.equal(c.sourceUrl, ''); a.equal(c.sourceNote, undefined);
+  }
+});
+test('faith, health, danger, scam and personal-detail questions never get a page', () => {
+  const c = { status: 'ANSWERED', answer: 'Yes.', source: 'Anthropic — no external source verified', route: 'stable-fast/x' };
+  a.equal(T.wanted(Q, c), true);
+  for (const q of ['What does John 3:16 say in the Bible?', 'Can I take ibuprofen with alcohol?', 'I want to die', 'My husband hits me. What should I do?', 'Is this text from USPS a scam?', 'Who owns 910-555-0134?', 'Is bob@example.com a real person?', 'Is https://example.com/x true?', 'Hi']) a.equal(T.wanted(q, c), false, q);
+  for (const x of [{ status: 'CONTROLLED INCOMPLETE' }, { sourceUrl: 'https://a.gov' }, { source: 'NASA' }, { route: 'safety/decline/v5109' }, { policyScripturesT310: [{ reference: 'x', text: 'y' }] }]) a.equal(T.wanted(Q, { ...c, ...x }), false, JSON.stringify(x));
+});
+test('a forgotten cleaning warning is added instead of failing the scan', () => {
+  const q = 'My toilet keeps refilling. There is blue cleaner in the tank. What should I safely check first?';
+  const c = run(q, null, { answer: 'Check the flapper for a leak first.', why: 'A worn flapper lets water seep into the bowl.' });
+  a.match(c.answer, /flapper/); a.match(c.answer, /never mix cleaning products/);
+});
