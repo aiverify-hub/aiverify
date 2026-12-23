@@ -620,6 +620,12 @@ function tidyAnswer(a) {
   return scripText(sents.slice(0, 2).join('').trim());
 }
 function answerForm(a) { return /^not\s+settled\b/i.test(a) ? 'differ' : /^scriptures\s+do\s+not\b/i.test(a) ? 'silent' : 'says'; }
+// The engine marks most clarification replies (r.clarification); this catches one that came without the mark. A question
+// followed by its answer ("Can anyone earn salvation? No, it is a gift.") is a real answer.
+function questionBack(a) {
+  const s = String(a || '').trim(); if (!/\?["'”’)]*$/.test(s)) return false;
+  return !/[.!](?:\s|$)/.test(s) || /\b(?:do you mean|more (?:detail|information|context)|please (?:tell|say|give|clarify|name))\b/i.test(s);
+}
 async function answerTeachings(ctx, teachings) {
   return mapLimit(teachings, 2, async t => {
     const question = scripText(t.question || ('Is it true that ' + String(t.teaching).replace(/[.]+$/, '') + '?'));
@@ -631,7 +637,7 @@ async function answerTeachings(ctx, teachings) {
     if (!r || !r.ok) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: r && r.error || '' });
     const answer = tidyAnswer(r.answer);
     // A question back to the viewer ("Which part of Scriptures do you mean?") is not an answer: a video cannot reply (Dec 23, 20-video test).
-    if (/^[^.!?]*\?/.test(answer)) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: 'the engine asked a question back' });
+    if (r.clarification || questionBack(answer)) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: 'the engine asked a question back' });
     return Object.assign(base, { answer, form: answerForm(answer), scriptures: r.scriptures || [], moreScriptures: r.moreScriptures || [], answerRoute: r.route || '', answerCache: r.cache || '' });
   });
 }

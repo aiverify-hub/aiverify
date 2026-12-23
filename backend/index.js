@@ -55770,6 +55770,7 @@ async function checkVideoAskFaithPh1(question){
     const answer=clean(String(c.answer||'').split('\n')[0]);
     // A verses-only reply (first line is a passage) or a non-answer is not an answer.
     if(!answer||/^\s*(?:[1-3]\s)?[A-Z][a-z]+(?:\s[A-Z][a-z]+)*\s\d+:\d+/.test(answer)||/could not be completed|doesn.t handle|cannot be answered/i.test(answer))return {ok:false,error:'no usable answer'};
+    if(/clarification/i.test([c.status,c.analysisResult,c.route].join(' ')))return {ok:true,clarification:true,answer:answer.slice(0,400),scriptures:[]};
     const scriptures=(Array.isArray(c.policyScripturesT310)?c.policyScripturesT310:[]).filter(function(x){return x&&x.reference&&x.text;}).slice(0,4).map(function(x){return {ref:clean(x.reference).slice(0,60),text:clean(x.text).slice(0,1500)};});
     // V5113: the Additional Scriptures for the same question come along (already free of repeats of the Supporting ones).
     const moreScriptures=(Array.isArray(c.additionalScripturesV5113)?c.additionalScripturesV5113:[]).filter(function(x){return x&&x.reference&&x.text&&!scriptures.some(function(s){return s.ref===clean(x.reference);});}).slice(0,12).map(function(x){return {ref:clean(x.reference).slice(0,60),text:clean(x.text).slice(0,1500)};});
@@ -55950,7 +55951,7 @@ function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(
 // A "not established" answer is looked at again after 30 days, because new evidence may have come out.
 function checkVideoStaleRealPh1(pub){
   // Dec 23 (20-video test): a saved question back to the viewer, or marks on the body tied to the dead, is checked again once.
-  if(pub&&!pub.ownCondition&&Array.isArray(pub.teachings)&&pub.teachings.some(function(t){const a=String(t&&t.answer||'');return /^[^.!?]*\?/.test(a)||(/\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a));}))return true;
+  if(pub&&!pub.ownCondition&&Array.isArray(pub.teachings)&&pub.teachings.some(function(t){const a=String(t&&t.answer||'');return /^[^.!]*\?\s*$/.test(a)||(/\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a));}))return true;
   const on=!!process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0';
   if(pub&&(pub.realCheck||pub.talkOnly)&&!on)return true; // switched off: saved answers are not shown either
   if(pub&&pub.realCheck)return pub.realCheck.real==='not_established'&&!(Date.now()-Date.parse(pub.realCheck.at)<30*86400000);

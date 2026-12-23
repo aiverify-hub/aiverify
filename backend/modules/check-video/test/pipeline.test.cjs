@@ -1113,10 +1113,10 @@ test('round 2 defaults: no-faith video still reaches Is it real when the viewing
 });
 
 test('a question back to the viewer is never shown as a video answer', async () => {
-  for (const [answer, form] of [['Which part of Scriptures do you mean: a specific book, event, person, or date (for example the Exodus, the reign of King David), or the whole Scriptures in general?', 'none'], ['Yes, Scriptures say so. Does that settle it?', 'says']]) {
+  for (const [answer, form] of [['Which part of Scriptures do you mean: a specific book, event, person, or date (for example the Exodus, the reign of King David), or the whole Scriptures in general?', 'none'], ['I need more detail. Which passage?', 'none'], ['Can anyone earn salvation? No, salvation is a gift of grace.', 'says'], ['Yes, Scriptures say so.', 'says']]) {
     const io = claimsIo({ main_point: 'Scriptures are accurate.', main_point_kind: 'teaching', teachings: [{ teaching: 'Scriptures are accurate.', question: 'Are Scriptures historically accurate?', refs: ['2 Timothy 3:16'] }], claims: [] });
     io.askFaith = async () => ({ ok: true, answer, scriptures: [], cache: 'HIT' });
     const r = await P0.createCheckVideo({ io, runsDir: tmp() }).run({ url: 'https://youtu.be/dQw4w9WgXcQ' });
-    assert.equal(r.teachings[0].form, form); assert.equal(/\?/.test(r.teachings[0].answer) && form === 'none', false);
+    assert.equal(r.teachings[0].form, form, answer); assert.equal(/\?/.test(r.teachings[0].answer) && form === 'none', false);
   }
 });
