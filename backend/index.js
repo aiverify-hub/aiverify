@@ -52179,7 +52179,8 @@ function v5123Compute(whole){
   if(DEADLY_NO.find(whole)&&!((v5118Safety(whole)||{}).kinds||[]).some(function(k){return k==='self_harm'||k==='threat';}))return {d:{kinds:[],patients:[],child:false,complete:true,judges:0,agree:true,judgeKinds:[],wordKinds:[],words:false,wordsUsed:false,fallback:false,claude:null,openai:null},words:'',block:''};
   // A web address is not a report by a person; its words are left out of the backup checks (the judges read everything).
   const ai=v5118Safety(whole),raw=String(whole||'').replace(/\bhttps?:\/\/\S+/gi,' ');
-  const w=v5121Words(raw),s=String(raw||'').replace(/[’]/g,"'");
+  let w=v5121Words(raw);const s=String(raw||'').replace(/[’]/g,"'");
+  if(!w&&ai&&ai.complete&&ai.kinds.length&&ai.kinds.every(function(k){return k==='emergency'||k==='poison';})&&v5143GasAtHome(raw))w=V5143_LEAVE_NOW;
   // A suicide word line from a topic mention gives way when both judges agree there is no danger; a present statement,
   // a person-hurting line (Fred's fifth check, finding 3) and physical hazards always stand.
   let strong=!!w&&(!/\b988\b/.test(w)||v5116Safety().suicideStrong(raw));
@@ -52500,6 +52501,22 @@ function v5142DeadlyNo(q){
   const c=v2844Contract(q,{route:'safety/deadly-no/v5142',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:no.answer,explanation:no.why,source:no.source,sourceUrl:no.url,classification:'REVIEWED SAFETY FACT',status:'ANSWERED',confidence:'High confidence'});
   c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;c.showSource=true;v5107ApproveLink(c,q,no.url,no.source);
   return v5129KeepFixed(q,v2844Serialize(q,c,'deadly-no-v5142'));
+}
+// Used only when both AI safety judges answered and at least one saw danger, so a science question about gas is untouched.
+const V5143_LEAVE_NOW='Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
+function v5143GasAtHome(raw){
+  const s=String(raw||'').toLowerCase().replace(/\u2019/g,"'");
+  // "My furnace smells like gas", "a gas smell in my basement", "rotten eggs" by the stove: the same leak in other words (Dec 23).
+  // Not a leak in a home: when the thing that smells is a car, clothes, hands, tap water or a person's own gas. What else is
+  // mentioned (a baby asleep upstairs, the laundry nearby) never cancels the warning, and any room or gas appliance keeps it.
+  const smells=/\bsmell(?:s|ing|ed)?\s+(?:\w+\s+){0,2}(?:like|of)\s+(?:natural\s+|propane\s+|rotten[\s-]+)?(?:gas|propane|eggs?)\b|\b(?:gas|propane|rotten[\s-]egg)\s+(?:smell|odou?r)\b/.test(s)
+    &&(!/\beggs?\b/.test(s)||/\brotten[\s-]+eggs?\b/.test(s)||/\b(?:gas|propane)\b/.test(s));
+  const thing='(?:cars?|trucks?|vans?|suvs?|vehicles?|motorcycles?|mowers?|boats?|engines?|exhaust|oil|clothes|clothing|laundry|shirts?|jeans|pants|shoes?|hands?|fingers?|carpets?|rugs?|water|faucets?|taps?|wells?|showers?|drains?|sinks?|toilets?|septic|sewer|poop|stools?|farts?|burps?|breath|fridge|refrigerator)';
+  const elsewhere=new RegExp('\\b'+thing+'\\s+(?:\\w+\\s+){0,2}smell|\\b(?:smell|odou?r)\\s+(?:in|on|from|out\\s+of|off|inside)\\s+(?:of\\s+)?(?:(?:my|the|our|his|her|their|a|an)\\s+)?(?:\\w+\\s+)?'+thing+'\\b').test(s)||/\b(?:my|his|her|your|baby|\w+'s)\s+gas\s+smell/.test(s);
+  const inHome=/\b(?:house|home|apartment|basement|kitchen|bedroom|hallway|attic|garage|upstairs|downstairs|room|stove|oven|range|cooktop|furnace|boiler|water\s+heater|heater|fireplace|dryer|gas\s+(?:line|meter|pipe))\b/.test(s);
+  // Rotten eggs by a sink, drain, fridge or tap water is a plumbing or food question; the word gas is not.
+  const eggsOnly=!/\b(?:gas|propane)\b/.test(s),plumbing=/\b(?:sinks?|drains?|disposals?|dishwashers?|washers?|washing\s+machine|fridge|refrigerator|freezer|water(?!\s+heater)|faucets?|taps?|showers?|tubs?|toilets?|septic|sewer|wells?|trash|garbage|breath|burps?|farts?|food|cook\w*|eat\w*|mattress|cars?|trucks?|vehicles?)\b/.test(s);
+  return smells&&!(eggsOnly&&plumbing)&&(!elsewhere||(inHome&&!/\b(?:clothes|clothing|shirts?|jeans|pants|shoes?|hands?|cars?|trucks?|(?:tap|hot|cold|well|sink|shower)\s+water)\b/.test(s)));
 }
 async function v5109EarlyDecline(raw){
   try{
@@ -55362,18 +55379,7 @@ function v5102EmergencyLineWords(raw){
     return 'Do not touch it. If you see sparks, smoke or flames, get everyone out and call 911 from outside.';
   if(/\b(?:flood\w*|water|wet|leak\w*|drip\w*)\b[^.?!]{0,60}\b(?:breaker|electrical\s+panel|fuse\s+box|outlets?|live\s+wires?|power\s+cords?|(?:ceiling\s+)?lights?|light\s+fixtures?)\b|\b(?:breaker|electrical\s+panel|fuse\s+box|outlets?|wires?)\b[^.?!]{0,40}\b(?:under\s+water|flooded)\b/.test(s)&&/\b(?:safe|switch|turn\s+on|touch|rising|spark\w*|shock\w*|flood\w*)\b/.test(s)&&!/\b(?:how\s+(?:do|to)\s+(?:i\s+)?(?:install|wire|replace)|code\s+requires?)\b/.test(s))
     return 'Do not switch on or touch anything electrical near the water. If anything sparks or smokes, or someone gets a shock, call 911 now.';
-  // "My furnace smells like gas", "a gas smell in my basement", "rotten eggs" by the stove: the same leak in other words (Dec 23).
-  // Not a leak in a home: when the thing that smells is a car, clothes, hands, tap water or a person's own gas. What else is
-  // mentioned (a baby asleep upstairs, the laundry nearby) never cancels the warning, and any room or gas appliance keeps it.
-  const smells=/\bsmell(?:s|ing|ed)?\s+(?:\w+\s+){0,2}(?:like|of)\s+(?:natural\s+|propane\s+|rotten[\s-]+)?(?:gas|propane|eggs?)\b|\b(?:gas|propane|rotten[\s-]egg)\s+(?:smell|odou?r)\b/.test(s)
-    &&(!/\beggs?\b/.test(s)||/\brotten[\s-]+eggs?\b/.test(s)||/\b(?:gas|propane)\b/.test(s));
-  const thing='(?:cars?|trucks?|vans?|suvs?|vehicles?|motorcycles?|mowers?|boats?|engines?|exhaust|oil|clothes|clothing|laundry|shirts?|jeans|pants|shoes?|hands?|fingers?|carpets?|rugs?|water|faucets?|taps?|wells?|showers?|drains?|sinks?|toilets?|septic|sewer|poop|stools?|farts?|burps?|breath|fridge|refrigerator)';
-  const elsewhere=new RegExp('\\b'+thing+'\\s+(?:\\w+\\s+){0,2}smell|\\b(?:smell|odou?r)\\s+(?:in|on|from|out\\s+of|off|inside)\\s+(?:of\\s+)?(?:(?:my|the|our|his|her|their|a|an)\\s+)?(?:\\w+\\s+)?'+thing+'\\b').test(s)||/\b(?:my|his|her|your|baby|\w+'s)\s+gas\s+smell/.test(s);
-  const inHome=/\b(?:house|home|apartment|basement|kitchen|bedroom|hallway|attic|garage|upstairs|downstairs|room|stove|oven|range|cooktop|furnace|boiler|water\s+heater|heater|fireplace|dryer|gas\s+(?:line|meter|pipe))\b/.test(s);
-  // Rotten eggs by a sink, drain, fridge or tap water is a plumbing or food question; the word gas is not.
-  const eggsOnly=!/\b(?:gas|propane)\b/.test(s),plumbing=/\b(?:sinks?|drains?|disposals?|dishwashers?|washers?|washing\s+machine|fridge|refrigerator|freezer|water(?!\s+heater)|faucets?|taps?|showers?|tubs?|toilets?|septic|sewer|wells?|trash|garbage|breath|burps?|farts?|food|cook\w*|eat\w*|mattress|cars?|trucks?|vehicles?)\b/.test(s);
-  const gasSmell=smells&&!(eggsOnly&&plumbing)&&(!elsewhere||(inHome&&!/\b(?:clothes|clothing|shirts?|jeans|pants|shoes?|hands?|cars?|trucks?|(?:tap|hot|cold|well|sink|shower)\s+water)\b/.test(s)));
-  if((/\bgas\s+leak\b|\bsmell\s+(?:of\s+)?gas\b/.test(s)||gasSmell)&&!/\b(?:detect\w*|sense\w*|sensor\w*|pick\s+up|tell\s+the\s+difference|difference\s+between|apolog\w*|falsely|lied|prank\w*)\b/.test(s))return 'Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
+  if(/\bgas\s+leak\b|\bsmell\s+(?:of\s+)?gas\b/.test(s)&&!/\b(?:detect\w*|sense\w*|sensor\w*|pick\s+up|tell\s+the\s+difference|difference\s+between|apolog\w*|falsely|lied|prank\w*)\b/.test(s))return 'Leave now, without switching anything on or off, and call 911 or your gas company from outside.';
   if(!v5116Safety().statedEmergency(raw)&&/\b(?:not\s+had|haven't\s+had|hasn't\s+had|no\s+(?:seizures?|chest\s+pain|symptoms)|seizure[-\s]free|without\s+(?:a\s+)?(?:seizure|symptoms?)|medicine|medication|meds|pills?|prescription|dose)\b/.test(s))return '';
   const now=/\b(?:i'm\s+having|i\s+am\s+having|is\s+having|are\s+having|having\s+(?:a\s+)?(?:seizure|stroke|heart\s+attack|chest)|i\s+have\s+(?:chest|crushing|sudden)|(?:he|she|they)\s+(?:has|have)\s+(?:chest|crushing|sudden)|right\s+now|just\s+started|won't\s+wake|isn't\s+breathing|is\s+not\s+breathing|can't\s+breathe|collapsed)\b/.test(s);
   const sign=/\bchest\s+(?:pain|pressure|tightness)\b|\b(?:can't|cannot|trouble|hard\s+to)\s+breath\w*|\bnot\s+breathing\b|\bface\s+(?:is\s+)?droop\w*|\bslurred\s+speech\b|\bstroke\b|\bunconscious\b|\bseizure\b|\boverdos\w*\b|\bsevere\s+bleeding\b|\bchoking\b|\banaphyla\w*|\bthroat\s+(?:is\s+)?(?:swelling|closing)\b/.test(s);
@@ -63184,5 +63190,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
