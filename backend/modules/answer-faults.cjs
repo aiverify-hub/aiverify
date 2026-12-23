@@ -144,13 +144,14 @@ function withEndedCredits(payload,raw){
 }
 // The IRS's own words for an ended credit, read on irs.gov Dec 23, 2026. Used only when the final answer says No and gives that same end date.
 const ENDED_CREDIT_PAGES=[
-  {ask:/\bsolar\b|\bgeothermal\b|\b(?:home|house|wall|battery)\s+(?:batter(?:y|ies)|storage)\b|\bpowerwall\b|\bwind turbine\b/i,date:/\bDec(?:ember|\.)?\s+31,\s+2025\b/i,url:'https://www.irs.gov/credits-deductions/residential-clean-energy-credit'} /* the page: "The credit is not available for any property placed in service after December 31, 2025." */,
-  {ask:/\bheat pumps?\b|\bwindows?\b|\bdoors?\b|\binsulation\b|\bfurnaces?\b|\bair condition(?:er|ers|ing)\b|\bwater heaters?\b/i,date:/\bDec(?:ember|\.)?\s+31,\s+2025\b/i,url:'https://www.irs.gov/credits-deductions/energy-efficient-home-improvement-credit'} /* the page: "You can claim the credit for improvements made through December 31, 2025." */
+  {ask:/\bsolar\b|\bgeothermal\b|\b(?:home|house|wall|battery)\s+(?:batter(?:y|ies)|storage)\b|\bpowerwall\b|\bwind turbine\b/i,url:'https://www.irs.gov/credits-deductions/residential-clean-energy-credit'} /* the page: "The credit is not available for any property placed in service after December 31, 2025." */,
+  {ask:/\bheat pumps?\b|\bwindows?\b|\bdoors?\b|\binsulation\b|\bfurnaces?\b|\bair condition(?:er|ers|ing)\b|\bwater heaters?\b/i,url:'https://www.irs.gov/credits-deductions/energy-efficient-home-improvement-credit'} /* the page: "You can claim the credit for improvements made through December 31, 2025." */
 ];
 function endedCreditPage(raw,answer){
   const q=String(raw||''),s=String(answer||'');
   if(!/\btax credits?\b/i.test(q)||/\bstate\b|\blocal\b|\butility\b|\bleas(?:e|ed|ing)\b|\bbusiness\b/i.test(q)||!/^No\b/i.test(s.trim()))return null;
   const fits=ENDED_CREDIT_PAGES.filter(x=>x.ask.test(q));
-  return fits.length===1&&fits[0].date.test(s)?{name:'IRS',url:fits[0].url,stored:true}:null;
+  if(fits.length!==1||ENDED_CREDIT_PAGES.some(x=>x!==fits[0]&&x.ask.test(s))||/\b(?:before|prior to)\s+(?:Jan|Dec)/i.test(s)||!/\b(?:after|through|until|ended(?:\s+on)?|expired(?:\s+on)?)\s+Dec(?:ember|\.)?\s+31,\s+2025\b/i.test(s))return null;
+  return fits[0].ask.test(s)?{name:'IRS',url:fits[0].url,stored:true}:null;
 }
 module.exports={ENDED_CREDITS,endedCreditPage,withEndedCredits,changingAmount,asksPrice,PRICE_FRESHNESS_RULE,versesAreTheAnswer,priceQuestion,searchRecord,figureTokens,withLiveRule,liveRule,sourceForCheck,FAITH_RULES,SHOPPING_RULES,NUM,UNIT,withRangeStart,statesRange,withoutVerses,whereWords,shapeWhere,shapeFaith,informationOpening};

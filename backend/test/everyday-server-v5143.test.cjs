@@ -65,6 +65,6 @@ test('an ended federal tax credit names the IRS page that says so, and only then
   const c = run(q, null, { answer: no, why: 'The credit ended.' });
   a.equal(c.sourceUrl, 'https://www.irs.gov/credits-deductions/residential-clean-energy-credit'); a.match(c.sourceNote, /^Stored reference; not independently checked/); a.equal(c.sourceProvenanceV5115.referenceRetrievedThisScan, false);
   const f = require('../modules/answer-faults.cjs').endedCreditPage;
-  a.match(f('Is there a tax credit for a new heat pump?', no).url, /home-improvement/);
-  for (const [x, y] of [[q, 'Yes, 30 percent through December 31, 2025.'], [q, 'No, it ended.'], ['Is there a state tax credit for solar panels?', no], ['Are free solar panels real?', no], ['Is there a tax credit for solar panels or a heat pump?', no], ['Do magnets work in space?', no]]) a.equal(f(x, y), null, x + y);
+  a.match(f('Is there a tax credit for a new heat pump?', 'No. The credit for heat pumps is not allowed for property placed in service after December 31, 2025.').url, /home-improvement/);
+  for (const [x, y] of [[q, 'No, the federal solar tax credit is unavailable for property placed in service before December 31, 2025.'], ['Is there a tax credit for a new heat pump?', no], [q, 'No, it is not allowed after December 31, 2025.'], [q, 'Yes, 30 percent through December 31, 2025.'], [q, 'No, it ended.'], ['Is there a state tax credit for solar panels?', no], ['Are free solar panels real?', no], ['Is there a tax credit for solar panels or a heat pump?', no], ['Do magnets work in space?', no]]) a.equal(f(x, y), null, x + y);
 });
