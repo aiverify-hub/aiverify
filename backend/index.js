@@ -38572,7 +38572,7 @@ function v2998PlaceholderExplanation(value){
 }
 function v2998ClockTimePresent(value){
   // "Matthew 17:21" is a verse, not a time of day (Dec 23: a live answer ended with a time zone).
-  const s=clean(value).replace(new RegExp(v2824BibleBookPattern().source+'\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*(?:[-\u2013\u2014,;&]|and|or|to|through)\\s*(?:\\d{1,3}:)?\\d{1,3})*(?!\\d|\\s*[ap]\\.?m\\b)','gi'),' ').replace(/\b(?:verses?|chapters?|passages?)\s+\d{1,3}:\d{1,3}/gi,' ');
+  const s=clean(value).replace(new RegExp(v2824BibleBookPattern().source+'\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*(?:[-\u2013\u2014,;&]|and|or|to|through)\\s*(?:\\d{1,3}:)?\\d{1,3})*(?!\\d|\\s*[ap]\\.?m\\b|\\s+(?:today|tonight|tomorrow|sharp|hours?|on\\s+\\w+day)\\b)','gi'),' ').replace(/\b(?:verses?|chapters?|passages?)\s+\d{1,3}:\d{1,3}/gi,' ');
   return /\b(?:0?[1-9]|1[0-2])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b/i.test(s)||/\b(?:[01]\d|2[0-3]):[0-5]\d\b/.test(s);
 }
 function v2998TimeZonePresent(value){
