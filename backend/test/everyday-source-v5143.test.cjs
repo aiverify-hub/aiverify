@@ -103,5 +103,6 @@ test('Fred 3: minus eighteen is not eighteen', () => {
 test('the record says what was read, what would not open, and why no page was named', async () => {
   const x = io({ [U]: PAGE([GOOD]), 'https://www.fda.gov/a': '' }, { result: 'none' }); const page = x.page; x.page = async u => /fda/.test(u) ? { status: 403 } : page(u);
   const r = await S.find(Q, A, '', x, 9000); a.equal(r.found, null); a.equal(S.summary(r.log), 'judge; said none, not the same point; 1 of 2 pages read; not opened: fda.gov 403');
-  a.equal(S.summary(null), '0 of 0 pages read'); a.ok(S.summary({ step: 'read', error: 'x'.repeat(900) }).length <= 240);
+  a.equal(S.summary(null), '0 of 0 pages read'); a.equal(S.summary({ step: 'judge', judge: { result: 'SECRET' }, context: { page_tells_readers_this: 'SECRET' }, missed: ['irs.gov 403', 'x SECRET-KEY sk-1'], error: 'SECRET' }), 'judge; said other, not the same point; 0 of 0 pages read; not opened: irs.gov 403; failed');
+  a.match(S.summary({ step: 'judge', error: 'The operation was aborted due to timeout' }), /no reply; .*ran out of time$/);
 });

@@ -208,8 +208,9 @@ async function judge(question, answer, why, pages, io, ms, log) {
 }
 // One short line for our own records: what was read, what could not be opened, and why no page was named.
 function summary(log) {
-  const l = log || {}, j = l.judge;
-  return [l.step || '', l.step === 'judge' ? (j ? 'said ' + j.result + (j.same_main_point === true ? '' : ', not the same point') : 'no reply') : '', l.step === 'context' ? (l.context ? 'said ' + l.context.page_tells_readers_this : 'no reply') : '',
-    (l.read || []).length + ' of ' + (l.candidates || []).length + ' pages read', (l.missed || []).length ? 'not opened: ' + l.missed.join(', ') : '', l.error ? 'error ' + l.error : ''].filter(Boolean).join('; ').slice(0, 240);
+  // Only fixed words, numbers and site names: no text from a page, an AI or an error message.
+  const l = log || {}, j = l.judge, one = (v, list) => list.includes(v) ? v : 'other', missed = (l.missed || []).filter(m => /^[a-z0-9.-]{3,60} (?:\d{3}|[A-Za-z_ ]{2,20})$/.test(m));
+  return [l.step || '', l.step === 'judge' ? (j ? 'said ' + one(j.result, ['backs', 'differs', 'none']) + (j.same_main_point === true ? '' : ', not the same point') : 'no reply') : '', l.step === 'context' ? (l.context ? 'said ' + one(l.context.page_tells_readers_this, ['yes', 'no', 'unclear']) : 'no reply') : '',
+    (l.read || []).length + ' of ' + (l.candidates || []).length + ' pages read', missed.length ? 'not opened: ' + missed.join(', ') : '', l.error ? (/time|abort/i.test(l.error) ? 'ran out of time' : 'failed') : ''].filter(Boolean).join('; ').slice(0, 240);
 }
 module.exports = { summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
