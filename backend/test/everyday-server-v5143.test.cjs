@@ -52,3 +52,11 @@ test('a verse number is never read as a time of day; a real time still is', () =
   for (const s of ['Matthew 17:21 is left out of some translations', 'See John 14:27 and 16:33.', 'Psalm 23:4, 10:14; 1 Peter 15:10-12', 'Mark 11:22-24 and Isaiah 10:15', 'The verse 17:21 is missing']) a.equal(T.clock(s), false, s);
   for (const s of ['The game starts at 7:30 p.m.', 'The train leaves at 17:21', 'Mark arrives at 14:30', 'Read John 14:27 before the 18:30 service', 'It opens at 9 am', 'Meet John 10:30 am', 'Meet John 10:30 p.m.', 'Mark 9:15 PM', 'Meet John 14:30 tomorrow', 'Meet Mark 17:21 tomorrow', 'Meet Mark 17:21 on Friday', 'See John 10:14 and meet at 10:30 am']) a.equal(T.clock(s), true, s);
 });
+test('a saved Scripture answer that ends with a stray time zone is made again; other saved answers stay', () => {
+  const q = 'Why is a verse missing from some translations of Scriptures?', make = (answer, d) => 'AIV_RESULT_CONTRACT: ' + JSON.stringify({ status: 'ANSWERED', analysisResult: 'Answer', answer, route: 'controlled-contract/faith/kjv-v2826', technicalDiagnostics: d });
+  const bad = make('Matthew 17:21 is absent from some manuscripts — America/New_York.', { clockTimeZoneRule: 'FALLBACK_ZONE_CONTEXT_ADDED' }), good = make('Matthew 17:21 is absent from some manuscripts.', { clockTimeZoneRule: 'NOT_APPLICABLE' });
+  const saved = () => JSON.parse(fs.readFileSync(T.libFile(q), 'utf8')).body;
+  a.equal(T.libPut(q, bad), true); a.equal(T.libGet(q), '');
+  a.equal(T.libPut(q, good), true); a.equal(saved(), good);
+  a.equal(T.libPut(q, make('Another answer.', {})), false); a.equal(saved(), good);
+});

@@ -26995,10 +26995,12 @@ function v5107FaithBody(body){
   try{const e=v3700ContractLines(body).entries;if(e.length!==1)return false;const c=e[0].contract||{};
     return /faith|moral|biblical|kjv|scripture/i.test(String(c.route||''))||(Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0);}catch(_e){return false;}
 }
+// Dec 23: answers saved while a verse number could be read as a time of day end with a time zone. Those are made again; every other saved answer stays.
+function v5143StrayZoneSaved(row){return String(row&&row.body||'').includes('"clockTimeZoneRule":"FALLBACK_ZONE_CONTEXT_ADDED"');}
 function v5107FaithLibraryGet(input){
   const key=v5107FaithLibraryKey(input);if(!key)return '';
   try{const row=JSON.parse(require('fs').readFileSync(require('path').join(v5107FaithLibraryDir(),key+'.json'),'utf8'));
-    if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body))return '';
+    if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body)||v5143StrayZoneSaved(row))return '';
     v3700AssertFinalBody(row.body,String(input)); // a saved answer that breaks a newer rule is made again, never shown as a failure
     return row.body;}catch(_e){return '';}
 }
@@ -27006,7 +27008,7 @@ function v5107FaithLibraryPut(input,body){
   const key=v5107FaithLibraryKey(input),text=String(body||'');if(!key||!v5107FaithBody(text))return false;
   try{const dir=v5107FaithLibraryDir();require('fs').mkdirSync(dir,{recursive:true});const file=require('path').join(dir,key+'.json');
     let kept=null;try{kept=JSON.parse(require('fs').readFileSync(file,'utf8'));}catch(_e){}
-    if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107)return false; // the first verified answer is kept; improving one means removing its file or changing the policy
+    if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107&&!v5143StrayZoneSaved(kept))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
     const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
 }
 function v3054FinalizedExactCachePut(input,requestContext,body){
@@ -63210,5 +63212,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={libGet:v5107FaithLibraryGet,libPut:v5107FaithLibraryPut,libFile:q=>require('path').join(v5107FaithLibraryDir(),v5107FaithLibraryKey(q)+'.json'),clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
