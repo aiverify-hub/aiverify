@@ -68,3 +68,20 @@ test('asking for a video does not spoil the search', () => {
   a.equal(S.searchWords('Where can I find a video?'), 'Where can I find a video?');
   a.equal(S.searchWords('Are there ways to seal a drafty door?'), 'Are there ways to seal a drafty door?');
 });
+test('Fred 1: a sentence under a warning heading, or called false right after, is never used', async () => {
+  const q = 'How do I clean my laptop screen?', w = 'Spray water directly onto your laptop screen.', u = 'https://support.apple.com/x', ask = async h => (await S.find(q, w, '', { search: async () => [{ url: u }], page: async () => h, ask: async () => backs(w) }, 9000)).found;
+  const long = '<p>' + 'Keep the laptop clean and dry at all times. '.repeat(20) + '</p>';
+  for (const h of ['<h2>Never:</h2><ul><li>' + w + '</li></ul>', '<h2>Never</h2><ul><li>Use paper towels on the screen.</li><li>' + w + '</li></ul>', '<p>Do not: ' + w + '</p>', '<h3>Common mistakes</h3><p>' + w + '</p>', '<p>' + w + '</p><p>False. It can ruin it.</p>', '<aside><h2>Avoid</h2></aside><p>' + w + '</p>'])
+    a.equal(await ask('<html><body><main>' + h + long + '</main></body></html>'), null, h);
+  a.equal((await ask('<html><body><main><h2>Cleaning steps</h2><p>' + w + '</p>' + long + '</main></body></html>')).url, u);
+});
+test('Fred 2: a page that forwards is credited to where it really is, or not used', async () => {
+  const w = 'Replace the worn flapper to stop the running toilet.', go = async url => (await S.find('How do I fix a running toilet?', 'Replace the worn flapper.', '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://www.usa.gov/repair' }], page: async () => ({ html: PAGE([w]), url }), ask: async () => backs(w) }, 9000)).found;
+  const f = await go('https://www.bobvila.com/repair'); a.equal(f.name, 'Bob Vila'); a.equal(f.url, 'https://www.bobvila.com/repair');
+  a.equal(await go('https://some-blog.net/repair'), null); a.equal(await go('http://www.usa.gov/repair'), null);
+});
+test('Fred 3: minus eighteen is not eighteen', () => {
+  a.equal(S.numbersAgree('Set it to -18 C.', 'Set the freezer to 18 C.', 'What should my freezer be?'), false);
+  a.equal(S.numbersAgree('Set it to minus 18 C.', 'Set the freezer to -18 C.', 'What should my freezer be?'), true);
+  a.equal(S.numbersAgree('Keep it 3 to 4 days.', 'Keeps 3-4 days.', Q), true);
+});

@@ -3,7 +3,7 @@
 // After an ordinary question is answered, this looks for one page from a ranked publisher that says the same thing.
 // A page is named as the source only when a whole sentence on it, copied word for word and found again in the page's
 // own text by code, backs the answer's main point. Otherwise nothing changes: the AI that answered stays named.
-const P = require('./check-video/publishers.cjs'), H = require('./check-video/html-text.cjs');
+const P = require('./check-video/publishers.cjs'), H = require('./check-video/html-text.cjs'), { Worker } = require('node:worker_threads');
 // Makers' own help pages and long-standing repair references: the right place for "how do I" and device questions.
 // Chosen by kind of publisher, never by viewpoint.
 const HOME_HELP = new Set(['support.apple.com', 'support.google.com', 'support.microsoft.com', 'support.mozilla.org', 'samsung.com', 'motorola.com', 'whirlpool.com', 'maytag.com', 'kitchenaid.com',
@@ -55,16 +55,30 @@ function wholeOnPage(lines, quote) {
   for (const raw of lines) {
     const line = flat(raw), i = line.toLowerCase().indexOf(low); if (i < 0) continue;
     const before = line.slice(0, i), after = line.slice(i + want.length);
-    if (before && !/[.!?:]["')\]]?\s+$/.test(before)) continue;
+    if (before && !/[.!?]["')\]]?\s+$/.test(before)) continue; // not after a colon: "Do not: ..." belongs to the sentence
     if (after && !/[.!?]["')\]]?$/.test(want)) continue;
     if (after && !/^[\s"')\[]/.test(after)) continue;
     return line.slice(i, i + want.length);
   }
   return '';
 }
+// Fred, Dec 23: a sentence under "Never:", "Myths" or "Mistakes to avoid", or followed by "False.", means the opposite of what
+// it says. The page is read with every short line kept, and a warning above or right below the sentence rules it out.
+const TURNS = /\b(?:never|not|don'?ts?|doesn'?t|avoid\w*|myths?|misconceptions?|mistakes?|wrong(?:ly)?|false|fiction|incorrect|untrue|bad advice|warnings?|beware|unless|except|without|stop|scams?|old wives|rumou?rs?|claims?|instead of)\b|\bshouldn'?t|\bcan'?t|\bwon'?t|\bisn'?t/i;
+function turnedAround(all, quote) {
+  const q = flat(quote).toLowerCase(), at = []; all.forEach((l, i) => { if (flat(l).toLowerCase().includes(q)) at.push(i); });
+  if (!at.length) return true;
+  return at.some(i => {
+    for (let k = i - 1, heads = 0; k >= 0 && k >= i - 15 && heads < 2; k--) {
+      const l = flat(all[k]), head = /:$/.test(l) || (l.length <= 90 && !/[.!]["')]?$/.test(l)); if (!head || /^(?:why|how)\b[^.!]*\?$/i.test(l)) continue; // "Why won't my washer drain?" is a topic, not a warning
+      if (/:$/.test(l) || k === i - 1 || l.length > 3) { if (TURNS.test(l)) return true; if (/^#|:$/.test(l)) heads++; }
+    }
+    const next = flat(all[i + 1] || ''); return next.length <= 60 && /^(?:false|myth|not true|wrong|incorrect|no\b|fiction|busted)/i.test(next);
+  });
+}
 const WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 };
 function numbers(text, always) {
-  const s = flat(text).toLowerCase().replace(/(\d),(?=\d{3}\b)/g, '$1'), out = new Set((s.match(/\d+(?:\.\d+)?/g) || []).map(Number));
+  const s = flat(text).toLowerCase().replace(/(\d),(?=\d{3}\b)/g, '$1'), out = new Set((s.replace(/\bminus\s+(?=\d)/g, '-').match(/(?<![\w.)\]-])-\d+(?:\.\d+)?|\d+(?:\.\d+)?/g) || []).map(Number));
   for (const w of s.match(/[a-z]+/g) || []) if (w in WORDS && (always || w !== 'one')) out.add(WORDS[w]);
   return out;
 }
@@ -119,8 +133,21 @@ function searchWords(question) {
   const t = String(question || '').replace(/[^.?!]*\b(?:where can i (?:find|watch|see)|(?:can|could) you (?:show|point|send)|is there|are there)\b[^.?!]*\b(?:videos?|tutorials?|repair guide)\b[^.?!]*[.?!]?/gi, ' ').replace(/\s+/g, ' ').trim();
   return (t.length >= 15 ? t : String(question || '')).slice(0, 400);
 }
+// One small worker for each lookup; it ends with the lookup, and its memory goes back.
+function pageReader() {
+  let w = null, id = 0; const wait = new Map(), stop = () => { for (const f of wait.values()) f(null); wait.clear(); };
+  return {
+    text: (html, ms) => new Promise(done => {
+      try {
+        if (!w) { w = new Worker(require('node:path').join(__dirname, 'everyday-page-worker.cjs'), { resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 8 } }); w.on('message', m => { const f = wait.get(m.id); if (f) f(m.out); }); w.on('error', stop); w.on('exit', stop); w.unref(); }
+        const n = ++id, t = setTimeout(() => finish(null), Math.max(100, ms)), finish = v => { clearTimeout(t); wait.delete(n); done(v); }; wait.set(n, finish); const bytes = new Uint8Array(new TextEncoder().encode(html)); w.postMessage({ id: n, html: bytes }, [bytes.buffer]);
+      } catch (_e) { done(null); }
+    }),
+    end: () => { stop(); if (w) w.terminate().catch(() => {}); w = null; }
+  };
+}
 async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gather the pages now, judge the final answer later
-  const end = Date.now() + (ms || 9000), left = () => end - Date.now(), log = { step: 'search' };
+  const end = Date.now() + (ms || 9000), left = () => end - Date.now(), log = { step: 'search' }, reader = pageReader();
   try {
     const two = await Promise.all([io.search(searchWords(question), Math.min(4000, left())), io.search((searchWords(question) + ' ' + (onlyRead ? '' : flat(answer).split(/(?<=[.!?])\s+/)[0].slice(0, 200))).slice(0, 500), Math.min(4000, left()), LOOK_IN)].map(x => x.catch(() => [])));
     const about = question + ' ' + answer, own = ownPages(answer), used = new Set(), hits = own.concat(two[0] || [], two[1] || []).filter(h => h && h.url && !used.has(h.url) && used.add(h.url)).filter(h => rank(h.url) < 9 && abroadOk(h.url, about) && localOk(h.url, question, answer));
@@ -128,11 +155,14 @@ async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gath
       .filter(h => { const d = P.registrable(P.hostOf(h.url)); return (seen[d] = (seen[d] || 0) + 1) <= 2; }).slice(0, 6);
     log.candidates = order.map(o => o.r + ' ' + o.url); if (!order.length || left() < 2500) return { found: null, log };
     log.step = 'read'; const words = H.keywords(question + ' ' + answer).map(w => String(w).toLowerCase());
-    const pages = (await Promise.all(order.map(async o => { const html = await io.page(o.url, Math.min(3500, left() - 2000)); if (!html) return null; const lines = H.mainContentText(html).split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, name: nameOf(o.url), lines, text } : null; }))).filter(Boolean);
+    const pages = (await Promise.all(order.map(async o => { const got = await io.page(o.url, Math.min(3500, left() - 2000)); if (!got) return null;
+      // A page that forwards is named and linked by where it really ended up, or not used.
+      const html = typeof got === 'string' ? got : got.html, url = typeof got === 'string' ? o.url : got.url; if (!html || rank(url) > Math.max(3, rank(o.url)) || !abroadOk(url, about) || !localOk(url, question, answer)) return null;
+      const read = await reader.text(html, left() - 1500); if (!read) return null; const lines = read.lines.split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, url, name: nameOf(url), lines, all: read.all.split('\n'), text } : null; }))).filter(Boolean);
     log.read = pages.map(p => p.url); if (!pages.length || left() < 1000) return { found: null, log };
-    if (onlyRead) return { found: null, pages, log }; // the answer is not finished yet
+    reader.end(); if (onlyRead) return { found: null, pages, log }; // the answer is not finished yet
     return Object.assign(await judge(question, answer, why, pages, io, left(), log), { pages });
-  } catch (e) { log.error = String(e && e.message || e).slice(0, 120); return { found: null, log }; }
+  } catch (e) { log.error = String(e && e.message || e).slice(0, 120); return { found: null, log }; } finally { reader.end(); }
 }
 // Reads the pages against one exact answer. Called again, with the same pages, when a later step rewords the answer.
 async function judge(question, answer, why, pages, io, ms, log) {
@@ -140,10 +170,10 @@ async function judge(question, answer, why, pages, io, ms, log) {
   try {
     log.step = 'judge'; const j = await io.ask(SYSTEM, prompt(question, flat(answer).length < 15 ? answer + ' ' + flat(why).split(/(?<=[.!?])\s+/)[0] : answer, pages), ms); log.judge = j;
     const p = j && pages[Number(j.page) - 1]; if (!p || !['backs', 'differs'].includes(j.result) || (j.result === 'backs' && j.same_main_point !== true)) return { found: null, log };
-    log.step = 'quote'; const quote = wholeOnPage(p.lines, j.quote); if (!quote) return { found: null, log };
+    log.step = 'quote'; const quote = wholeOnPage(p.lines, j.quote); if (!quote || turnedAround(p.all, quote)) return { found: null, log };
     if (j.result === 'differs') return { found: null, differs: { url: p.url, name: p.name, quote }, log };
     log.step = 'numbers'; if (!numbersAgree(answer, quote, question)) return { found: null, log };
     log.step = 'done'; return { found: { url: p.url, name: p.name, quote, rank: p.r }, log };
   } catch (e) { log.error = String(e && e.message || e).slice(0, 120); return { found: null, log }; }
 }
-module.exports = { find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
+module.exports = { turnedAround, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };

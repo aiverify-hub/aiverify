@@ -52895,7 +52895,7 @@ const v5143Io={
     try{ANALYTICS_REVIEW_V2889.recordProviderOperation({provider:'exa',operation:'find a source page',actualRequest:true,requestCount:1,operations:1,status:r.ok?'COMPLETED':'FAILED',estimatedCostUsd:Number.isFinite(usd)?usd:0.007,costKnown:true,pricingSource:'search provider'});}catch(_e){}
     return j&&Array.isArray(j.results)?j.results:[];
   },
-  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:1000000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300&&EVERYDAY_SOURCE_V5143.rank(r.url)<=Math.max(3,EVERYDAY_SOURCE_V5143.rank(url))?String(r.text||''):'';}catch(_e){return '';}}, // a page that forwards to a lesser site is not used
+  page:async function(url,ms){try{const r=await v3700PublicGet(url,{limit:500000,allowTruncate:true,timeoutMs:Math.max(500,ms),redirects:2,headers:{'user-agent':'Mozilla/5.0 (compatible; AIVerify source check)',accept:'text/html','accept-language':'en-US,en;q=0.9'}});return r&&r.ok&&r.status<300?{html:String(r.text||''),url:r.url||url}:null;}catch(_e){return null;}},
   ask:async function(system,text,ms){
     const model=clean(process.env.AIV_EVERYDAY_SOURCE_MODEL)||'claude-sonnet-5-5';
     const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('ANTHROPIC_API_KEY'),'anthropic-version':'2023-06-01'},body:JSON.stringify({model:model,max_tokens:2000,output_config:{effort:'low'},system:system,messages:[{role:'user',content:text}]})});
@@ -52913,16 +52913,16 @@ async function v5143FindSource(raw,body){
     const c=seen[0].contract,ready=v5143SourceWanted(raw,c);
     if(!ready&&(c.status==='ANSWERED'||/CLARIF/i.test(String(c.status||''))||!v5143Ordinary(raw,c)))return null; // an unfinished draft is finished by the answer check
     const day=new Date().toISOString().slice(0,10),most=Number(process.env.AIV_EVERYDAY_SOURCE_DAILY)||300;
-    if(V5143_SPEND.day!==day){V5143_SPEND.day=day;V5143_SPEND.count=0;}if(V5143_SPEND.active>=3||++V5143_SPEND.count>most)return null; // three at once at most, so pages never fill the memory
+    if(V5143_SPEND.day!==day){V5143_SPEND.day=day;V5143_SPEND.count=0;}if(V5143_SPEND.active>=1||process.memoryUsage().rss>430*1048576||++V5143_SPEND.count>most)return null; // one at a time, so pages never fill the memory
     V5143_SPEND.active++;let out;try{out=await EVERYDAY_SOURCE_V5143.find(String(raw),clean(c.answer),clean(c.why||c.explanation||''),v5143Io,8000,!ready);}finally{V5143_SPEND.active--;}
-    return {inputHash:v3700IntegrityHash(String(raw)),answer:ready?v5129Words(c.answer):'',found:out.found,pages:out.pages||[],step:out.log.step};
+    return {inputHash:v3700IntegrityHash(String(raw)),answer:ready?clean(c.answer):'',found:out.found,pages:out.pages||[],step:out.log.step};
   }catch(_e){return null;}
 }
 // The answer check may reword the answer after the pages were read. The page is kept only if it backs the final words too.
 async function v5143Settle(raw,body,got){
   try{
     if(!got)return null;const seen=v3700FinalizePublicBody(raw,body,true);if(!Array.isArray(seen)||seen.length!==1)return null;
-    const c=seen[0].contract,words=v5129Words(c.answer);if(!v5143SourceWanted(raw,Object.assign({},c,c.sourceProvenanceV5115&&c.sourceProvenanceV5115.basis==='PAGE_READ_THIS_SCAN'?{source:'x — no external source verified',sourceUrl:''}:{})))return null;
+    const c=seen[0].contract,words=clean(c.answer);if(!v5143SourceWanted(raw,Object.assign({},c,c.sourceProvenanceV5115&&c.sourceProvenanceV5115.basis==='PAGE_READ_THIS_SCAN'?{source:'x — no external source verified',sourceUrl:''}:{})))return null;
     if(words!==got.answer&&got.pages.length){const out=await EVERYDAY_SOURCE_V5143.judge(String(raw),clean(c.answer),clean(c.why||c.explanation||''),got.pages,v5143Io,5000);got={inputHash:got.inputHash,answer:words,found:out.found,step:'reworded, '+out.log.step};}
     return Object.assign({inputHash:got.inputHash,answer:got.answer,step:got.step},got.found||{});
   }catch(_e){return null;}
@@ -52930,7 +52930,7 @@ async function v5143Settle(raw,body,got){
 // Bound to this question and to the exact words of the answer that was checked; any change of the answer drops it.
 function v5143SourceFor(raw,c){
   try{const sc=V5003_POLICY_CONTEXT.getStore(),s=sc&&sc.raw===String(raw)?sc.everydaySourceV5143:null;
-    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===v5129Words(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s:null;}catch(_e){return null;}
+    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===clean(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s:null;}catch(_e){return null;}
 }
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
@@ -63169,5 +63169,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:v5129Words};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};

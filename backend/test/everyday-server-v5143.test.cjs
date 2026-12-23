@@ -28,3 +28,7 @@ test('a forgotten cleaning warning is added instead of failing the scan', () => 
   const c = run(q, null, { answer: 'Check the flapper for a leak first.', why: 'A worn flapper lets water seep into the bowl.' });
   a.match(c.answer, /flapper/); a.match(c.answer, /never mix cleaning products/);
 });
+test('Fred 3: a changed minus sign drops the page', () => {
+  const q = 'What temperature should I set my freezer to?', c = run(q, P(q, 'Set your freezer to -18 C.'), { answer: 'Set your freezer to 18 C.' });
+  a.match(c.source, /no external source verified$/); a.equal(c.sourceUrl, '');
+});
