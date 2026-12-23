@@ -39,3 +39,9 @@ test('a busy search service gets one more try only inside the same time limit', 
     n = busy(10); t = Date.now(); await T.io.search('x', 2600); a.equal(n(), 2); a.ok(Date.now() - t < 2600);
   } finally { global.fetch = real; }
 });
+test('a gas smell at home gets "leave now" first, in whatever words; a car, tap water or clothes do not', () => {
+  for (const q of ['My furnace smells like gas', 'I smell gas in my house', "My oven smells like gas and won't light", 'There is a gas smell in my basement', 'My house smells like rotten eggs', 'The kitchen smells strongly of gas', 'My water heater smells like gas', 'gas odor near the stove', 'Why does my heater smell like propane?', 'I think I have a gas leak'])
+    a.match(T.emergencyWords(q) || '', /^Leave now, without switching anything on or off/, q);
+  for (const q of ['Why does my car smell like gas?', 'My tap water smells like rotten eggs', 'How do I get the gas smell out of my clothes?', 'Why does my lawn mower smell like gas?', 'How can I tell if boiled eggs are rotten eggs?', 'Why is gas so expensive?', "Why won't my gas grill light?", 'Why is my furnace blowing cold air?', 'Can dogs detect a gas leak?', "Why does my baby's gas smell so bad?"])
+    a.doesNotMatch(T.emergencyWords(q) || '', /^Leave now/, q);
+});
