@@ -128,10 +128,10 @@ test('pages from a slow second search are still read', async () => {
 });
 test('the list of sites that refuse survives a restart, and a damaged or old list does no harm', async () => {
   const fs = require('fs'), path = require('path'), f = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'ref-')), 'r.json');
-  S.REFUSED.clear(); S.keepIn(f); await S.find(Q, A, '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://a.usda.gov/x' }], page: async () => ({ status: 403 }), ask: async () => null }, 9000);
+  S.REFUSED.clear(); S.keepIn(f); await S.find(Q, A, '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://a.usda.gov/x' }], page: async () => ({ status: 403 }), ask: async () => null }, 9000); await S.saved();
   a.ok(JSON.parse(fs.readFileSync(f, 'utf8')).some(r => r[0] === 'a.usda.gov'));
   S.REFUSED.clear(); S.keepIn(f); a.ok(S.REFUSED.has('a.usda.gov'));
-  for (const bad of ['{', '{}', 'null', '[["x y",1],[5,5],null]', JSON.stringify([['old.gov', Date.now() - 90000000], ['later.gov', Date.now() + 9e7]])]) { fs.writeFileSync(f, bad); S.REFUSED.clear(); a.equal(S.keepIn(f), 0, bad); }
+  for (const bad of ['{', '{}', 'null', '[["x y",1],[5,5],null]', '[[{"toString":null},1]]', '[[["a.b"],1]]', JSON.stringify([['old.gov', Date.now() - 90000000], ['later.gov', Date.now() + 9e7]])]) { fs.writeFileSync(f, bad); S.REFUSED.clear(); a.equal(S.keepIn(f), 0, bad); }
   S.REFUSED.clear(); S.keepIn('');
 });
 test("a maker's page for another country is used only when that country is asked about", () => {
@@ -139,10 +139,14 @@ test("a maker's page for another country is used only when that country is asked
   a.equal(S.abroadOk(u, 'Why is my washer not draining?'), false); a.equal(S.abroadOk(u, 'Why is my washer in England not draining?'), true);
   a.equal(S.abroadOk('https://www.samsung.com/ie/support/x', 'phone warranty'), false); a.equal(S.abroadOk('https://www.samsung.com/us/support/x', 'phone warranty'), true);
   a.equal(S.abroadOk('https://www.dmv.gov/ca/x', 'car title'), true);
+  for (const p of ['de', 'fr', 'de-de', 'en-gb', 'en_au', 'fr-ca']) a.equal(S.abroadOk('https://www.samsung.com/' + p + '/support/x', 'What warranty covers my washer?'), false, p);
+  for (const p of ['us', 'en-us', 'us-en', 'support', 'en', 'tv', 'hc']) a.equal(S.abroadOk('https://www.samsung.com/' + p + '/x', 'What warranty covers my washer?'), true, p);
 });
 test('a sentence that praises incentives or tax credits is not shown when nobody asked about them', async () => {
   S.REFUSED.clear(); const line = 'In moderate climates a heat pump is a no-brainer, especially with government incentives.';
   const x = { search: async (_q, _m, only) => only ? [] : [{ url: 'https://www.familyhandyman.com/x' }], page: async () => PAGE([line]), ask: async sys => sys === S.STANDS ? YES : backs(line) };
   const r = await S.find('Should I replace my gas furnace with a heat pump?', 'Yes, in moderate climates a heat pump makes sense.', '', x, 9000);
   a.equal(r.found, null); a.match(S.summary(r.log), /^old offer/);
+  const fix = 'Federal tax credits are no longer available for these purchases.', y = { ...x, page: async () => PAGE([fix]), ask: async sys => sys === S.STANDS ? YES : { ...backs(fix), result: 'differs' } };
+  a.doesNotMatch(S.summary((await S.find('Should I buy solar panels now?', 'Yes, the tax credit makes it cheaper.', '', y, 9000)).log), /old offer/, 'a page that corrects the answer is not held back');
 });
