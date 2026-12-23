@@ -33,7 +33,7 @@ function rank(url) { // smaller is better; 9 = never used
   return t === 2 || t === 3 ? 4 : 9;
 }
 function nameOf(url) { const reg = P.registrable(P.hostOf(url)); return NAMES[reg] || P.hostOf(url).replace(/^www\./, ''); }
-const flat = s => String(s || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
+const flat = s => String(s || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, '-').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
 // Another country's official page is used only when the question or answer names that country.
 const ABROAD = { ca: /\bcanad/i, uk: /\b(?:u\.?k\.?|brit(?:ain|ish)|england|scotland|wales)\b/i, au: /\baustralia/i, nz: /\bnew zealand/i, ie: /\b(?:ireland|irish)\b/i };
 // One city's or state's page can teach a repair or a science fact, but its rules, fees and services are only its own.
@@ -65,15 +65,25 @@ function wholeOnPage(lines, quote) {
 // Fred, Dec 23: a sentence under "Never:", "Myths" or "Mistakes to avoid", or followed by "False.", means the opposite of what
 // it says. The page is read with every short line kept, and a warning above or right below the sentence rules it out.
 const TURNS = /\b(?:never|not|don'?ts?|doesn'?t|avoid\w*|myths?|misconceptions?|mistakes?|wrong(?:ly)?|false|fiction|incorrect|untrue|bad advice|warnings?|beware|unless|except|without|stop|scams?|old wives|rumou?rs?|claims?|instead of)\b|\bshouldn'?t|\bcan'?t|\bwon'?t|\bisn'?t/i;
+const DENIED = /\b(?:false|myths?|misconceptions?|mistakes?|wrong|not true|untrue|incorrect|fiction|busted|debunked|rumou?rs?|bad (?:idea|advice)|(?:people|some|many|others) (?:think|believe|say|claim))\b/i;
+const SENTENCES = t => flat(t).split(/(?<=[.!?]["')\]]?)\s+/).filter(Boolean);
+// The sentence right before or after, on the same line or the next one.
+function besideTurns(before, after) {
+  if (before && (DENIED.test(before) || (before.length <= 60 && TURNS.test(before)))) return true;
+  return !!after && ((after.length <= 60 && (DENIED.test(after) || /^(?:no|never|don't|do not|avoid|stop|not)\b/i.test(after))) || /^(?:false|myth|wrong|not true|incorrect|untrue)\b/i.test(after)
+    || /^(?:but |however,? |actually,? )?(?:this|that|it|these|they|doing (?:this|that|so))\b.{0,50}\b(?:false|myth|misconception|wrong|not true|untrue|incorrect|bad (?:idea|advice)|mistake)\b/i.test(after));
+}
 function turnedAround(all, quote) {
   const q = flat(quote).toLowerCase(), at = []; all.forEach((l, i) => { if (flat(l).toLowerCase().includes(q)) at.push(i); });
   if (!at.length) return true;
   return at.some(i => {
+    const line = flat(all[i]), c = line.toLowerCase().indexOf(q), pre = SENTENCES(line.slice(0, c)).pop() || '', post = SENTENCES(line.slice(c + q.length))[0] || '';
+    if (besideTurns(pre || SENTENCES(all[i - 1] || '').pop() || '', post || SENTENCES(all[i + 1] || '')[0] || '')) return true;
     for (let k = i - 1, heads = 0; k >= 0 && k >= i - 15 && heads < 2; k--) {
-      const l = flat(all[k]), head = /:$/.test(l) || (l.length <= 90 && !/[.!]["')]?$/.test(l)); if (!head || /^(?:why|how)\b[^.!]*\?$/i.test(l)) continue; // "Why won't my washer drain?" is a topic, not a warning
+      const l = flat(all[k]), head = /:$/.test(l) || l.length <= 40 || (l.length <= 90 && !/[.!]["')]?$/.test(l)); if (!head || /^(?:why|how)\b[^.!]*\?$/i.test(l)) continue; // "Why won't my washer drain?" is a topic, not a warning
       if (/:$/.test(l) || k === i - 1 || l.length > 3) { if (TURNS.test(l)) return true; if (/^#|:$/.test(l)) heads++; }
     }
-    const next = flat(all[i + 1] || ''); return next.length <= 60 && /^(?:false|myth|not true|wrong|incorrect|no\b|fiction|busted)/i.test(next);
+    return false;
   });
 }
 const WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60 };
@@ -112,7 +122,7 @@ ${pages.map((p, i) => `PAGE ${i + 1} (${p.name})\n${p.text}`).join('\n\n')}
 First say to yourself what the visitor most wants to know, and what the answer's MAIN POINT is: the few words that answer it.
 Then look for ONE sentence (two at most, side by side) on ONE page that states that main point, about the same thing, for the same situation.
 - "backs": a visitor who saw only the question and this sentence would come away with the same main point. Same subject, same amounts, same conditions. (An extra tip or storage temperature in the answer that the sentence leaves out is fine; a condition that changes the answer is not.)
-  These do NOT count: a sentence only on the topic; one that backs a side detail, one step of several, or half of a comparison (when the answer names a cause or a first step, the sentence must name that same one); one about another item, or about one city, state, country, brand or company when the question is general; a heading, a question, a joke, or an advertisement.
+  These do NOT count: a sentence only on the topic; one that backs a side detail, one step of several, or half of a comparison (when the answer names a cause or a first step, the sentence must name that same one); one about another item, or about one city, state, country, brand or company when the question is general; a heading, a question, a joke, an advertisement, or anything the page presents as a myth, a mistake, a warning about what not to do, or what somebody wrongly believes.
 - "differs": a page plainly says something that makes the main point of the answer wrong.
 - "none": neither.
 Copy the sentence exactly, letter for letter, from its beginning to its end. Prefer the lower page number when two pages are equally good. When in doubt, answer "none".

@@ -71,7 +71,8 @@ test('asking for a video does not spoil the search', () => {
 test('Fred 1: a sentence under a warning heading, or called false right after, is never used', async () => {
   const q = 'How do I clean my laptop screen?', w = 'Spray water directly onto your laptop screen.', u = 'https://support.apple.com/x', ask = async h => (await S.find(q, w, '', { search: async () => [{ url: u }], page: async () => h, ask: async () => backs(w) }, 9000)).found;
   const long = '<p>' + 'Keep the laptop clean and dry at all times. '.repeat(20) + '</p>';
-  for (const h of ['<h2>Never:</h2><ul><li>' + w + '</li></ul>', '<h2>Never</h2><ul><li>Use paper towels on the screen.</li><li>' + w + '</li></ul>', '<p>Do not: ' + w + '</p>', '<h3>Common mistakes</h3><p>' + w + '</p>', '<p>' + w + '</p><p>False. It can ruin it.</p>', '<aside><h2>Avoid</h2></aside><p>' + w + '</p>'])
+  for (const h of ['<h2>Never:</h2><ul><li>' + w + '</li></ul>', '<h2>Never</h2><ul><li>Use paper towels on the screen.</li><li>' + w + '</li></ul>', '<p>Do not: ' + w + '</p>', '<h3>Common mistakes</h3><p>' + w + '</p>', '<p>' + w + '</p><p>False. It can ruin it.</p>', '<aside><h2>Avoid</h2></aside><p>' + w + '</p>',
+    '<p>' + w + ' False. It can ruin it.</p>', '<h2>Never.</h2><p>' + w + '</p>', '<p>Never do this. ' + w + '</p>', '<p>Many people believe this will clean it well and quickly every single time. ' + w + '</p>', '<p>' + w + ' That is a common myth that has ruined a great many laptops over the years.</p>', '<p>' + w + '</p><p>This is wrong.</p>', '<p>' + w + ' Never do that.</p>', '<h4>Don’t!</h4><p>' + w + '</p>'])
     a.equal(await ask('<html><body><main>' + h + long + '</main></body></html>'), null, h);
   a.equal((await ask('<html><body><main><h2>Cleaning steps</h2><p>' + w + '</p>' + long + '</main></body></html>')).url, u);
 });
@@ -81,6 +82,7 @@ test('Fred 2: a page that forwards is credited to where it really is, or not use
   a.equal(await go('https://some-blog.net/repair'), null); a.equal(await go('http://www.usa.gov/repair'), null);
 });
 test('Fred 3: minus eighteen is not eighteen', () => {
+  for (const m of ['−', '–', '‑', '-']) a.equal(S.numbersAgree('Set your freezer to 18 C.', 'Set your freezer to ' + m + '18 C.', 'What temperature should I set my freezer to?'), false, m);
   a.equal(S.numbersAgree('Set it to -18 C.', 'Set the freezer to 18 C.', 'What should my freezer be?'), false);
   a.equal(S.numbersAgree('Set it to minus 18 C.', 'Set the freezer to -18 C.', 'What should my freezer be?'), true);
   a.equal(S.numbersAgree('Keep it 3 to 4 days.', 'Keeps 3-4 days.', Q), true);
