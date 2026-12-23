@@ -26996,11 +26996,15 @@ function v5107FaithBody(body){
     return /faith|moral|biblical|kjv|scripture/i.test(String(c.route||''))||(Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0);}catch(_e){return false;}
 }
 // Dec 23: answers saved while a verse number could be read as a time of day end with a time zone. Those are made again; every other saved answer stays.
-function v5143StrayZoneSaved(row){return String(row&&row.body||'').includes('"clockTimeZoneRule":"FALLBACK_ZONE_CONTEXT_ADDED"');}
+// The same for a one-word Yes or No saved, before the full-sentence rule, above an explanation that limits it. Each is made again once.
+function v5143SavedStale(row){
+  const body=String(row&&row.body||'');if(body.includes('"clockTimeZoneRule":"FALLBACK_ZONE_CONTEXT_ADDED"'))return true;
+  try{return !(row&&row.fullSentence)&&v3700ContractLines(body).entries.some(function(e){return v5143LimitedWord(e.contract);});}catch(_e){return false;}
+}
 function v5107FaithLibraryGet(input){
   const key=v5107FaithLibraryKey(input);if(!key)return '';
   try{const row=JSON.parse(require('fs').readFileSync(require('path').join(v5107FaithLibraryDir(),key+'.json'),'utf8'));
-    if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body)||v5143StrayZoneSaved(row))return '';
+    if(!row||row.policy!==FAITH_LIBRARY_POLICY_V5107||typeof row.body!=='string'||!v3056FinalizedExactBodyCacheable(row.body)||v5143SavedStale(row))return '';
     v3700AssertFinalBody(row.body,String(input)); // a saved answer that breaks a newer rule is made again, never shown as a failure
     return row.body;}catch(_e){return '';}
 }
@@ -27008,8 +27012,8 @@ function v5107FaithLibraryPut(input,body){
   const key=v5107FaithLibraryKey(input),text=String(body||'');if(!key||!v5107FaithBody(text))return false;
   try{const dir=v5107FaithLibraryDir();require('fs').mkdirSync(dir,{recursive:true});const file=require('path').join(dir,key+'.json');
     let kept=null;try{kept=JSON.parse(require('fs').readFileSync(file,'utf8'));}catch(_e){}
-    if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107&&!v5143StrayZoneSaved(kept))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
-    const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
+    if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107&&!v5143SavedStale(kept))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
+    const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,fullSentence:true,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
 }
 function v3054FinalizedExactCachePut(input,requestContext,body){
   const ttl=v3054FinalizedExactCacheTtlMs(input),key=v3054FinalizedExactCacheKey(input,requestContext),text=String(body||'');
@@ -52707,8 +52711,10 @@ async function v5102AnswerCheck(raw,body,must){
     // An answer that failed has nothing to fall back on, so it gets more time and one more try.
     const ask=ms=>v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:(highRisk||safeMode||templateRoute)?(clean(process.env.AIV_SAFETY_CHECK_MODEL)||'claude-sonnet-5-5'):(clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5'),text:{format:{type:'json_object'}}},ms); // speed: Haiku for the check
     let r=await ask(highRisk?20000:failed?14000:8000);if(failed&&(!r||!r.ok))r=await ask(14000);
-    if(!r||!r.ok)return null;
+    const own=onlyWord&&v5143OwnSentence(c)?{answer:v5143OwnSentence(c),explanation:'',onlyAnswer:clean(String(c.answer||'')),inputHash:v3700IntegrityHash(String(raw))}:null;
+    if(!r||!r.ok)return own;
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
+    if(own&&(!j||typeof j.answer!=='string'||!clean(j.answer)||j.ok===true&&!v5143SentenceFits(j.answer,raw,c)))return own;
     if(j&&j.ok===true&&onlyWord&&v5143SentenceFits(j.answer,raw,c))return {answer:clean(j.answer),explanation:'',onlyAnswer:clean(String(c.answer||'')),inputHash:v3700IntegrityHash(String(raw))};
     if(j&&j.ok===true)return (must||/INCOMPLETE/i.test(String(c.status||'')))&&clean(String(c.answer||''))?Object.assign({approved:true,inputHash:v3700IntegrityHash(String(raw))},must?{shown:[must.shown]}:{}):null;
     if(!j||typeof j.answer!=='string'||!clean(j.answer))return null;
@@ -52730,9 +52736,14 @@ function v5108FaithContract(c){
 }
 // A one-word answer whose explanation limits it is given as a full sentence; the explanation and its source stay as they are.
 function v5143LimitedWord(c){
-  return /^(?:yes|no)[.!]?$/i.test(clean(String(c&&c.answer||'')))&&/\b(?:not|no longer|only|unless|except|until|ended|expired|before|after|through|however|but|may|might|depends?|if|when)\b/i.test(clean(String(c&&(c.why||c.explanation)||'')));
+  return /^(?:yes|no)[.!]?$/i.test(clean(String(c&&c.answer||'')))&&/\b(?:not|no longer|only|unless|except|until|ended|expired|before|after|through|however|but|may|might|depend(?:s|ing)?|if|when|some|sometimes|usually|generally|most|partly|up to|less)\b/i.test(clean(String(c&&(c.why||c.explanation)||'')));
+}
+// When no fitting sentence came back, the explanation's own first sentence is the answer, never the bare word.
+function v5143OwnSentence(c){
+  const s=clean(String((v5116Safety().sentences(clean(String(c&&(c.why||c.explanation)||'')))||[])[0]||''));return s.length>=20&&s.length<=400&&/[.!]$/.test(s)&&!/https?:|www\./i.test(s)?s:'';
 }
 function v5143SentenceFits(answer,raw,c){
+  if(answer&&clean(String(answer))===v5143OwnSentence(c))return true;
   const s=clean(String(answer||'')),known=v5116SpelledNumbers(String(raw||'')+' '+String(c.why||c.explanation||''));
   return /^(?:yes|no|sometimes|usually|often|possibly|it depends)\b/i.test(s)&&s.length>=20&&s.length<=320&&/[.!]$/.test(s)&&!/https?:|www\./i.test(s)&&(v5116SpelledNumbers(s).match(/\d+(?:[.,]\d+)*/g)||[]).every(function(n){return new RegExp('(?<![\\d.,])'+n.replace(/[.]/g,'\\.')+'(?![\\d]|[.,]\\d)').test(known);});
 }
@@ -63240,5 +63251,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={limited:v5143LimitedWord,fits:v5143SentenceFits,libGet:v5107FaithLibraryGet,libPut:v5107FaithLibraryPut,libFile:q=>require('path').join(v5107FaithLibraryDir(),v5107FaithLibraryKey(q)+'.json'),clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={own:v5143OwnSentence,limited:v5143LimitedWord,fits:v5143SentenceFits,libGet:v5107FaithLibraryGet,libPut:v5107FaithLibraryPut,libFile:q=>require('path').join(v5107FaithLibraryDir(),v5107FaithLibraryKey(q)+'.json'),clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};

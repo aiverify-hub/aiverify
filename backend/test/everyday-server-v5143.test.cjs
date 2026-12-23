@@ -64,6 +64,21 @@ test('a one-word answer with a limit becomes a full sentence from its own explan
   const why = 'The credit is not available for property placed in service after December 31, 2025.', c = { answer: 'Yes.', why };
   a.equal(T.limited(c), true); a.equal(T.limited({ answer: 'Yes.', why: 'Magnets work in space.' }), false); a.equal(T.limited({ answer: 'No, never.', why }), false);
   a.equal(T.fits('No, the credit ended for property placed in service after December 31, 2025.', Q, c), true);
+  a.equal(T.limited({ answer: 'No.', why: 'Some benefits are taxed, depending on your income.' }), true); a.equal(T.own(c), why); a.equal(T.fits(why, Q, c), true); a.equal(T.own({ why: 'Short.' }), '');
   a.equal(T.fits('Sometimes: part of your benefits may be taxable, depending on your income.', Q, { why: 'Some benefits are taxed, depending on your income.' }), true);
   for (const s of ['No.', 'No, it ended on December 31, 2024.', 'The credit has ended for everyone.', 'No, see www.irs.gov for the date it ended.', '']) a.equal(T.fits(s, Q, c), false, s);
+});
+test('a misleading one-word answer saved before the rule is made again once; other saved answers stay', () => {
+  const make = (answer, why) => 'AIV_RESULT_CONTRACT: ' + JSON.stringify({ status: 'ANSWERED', analysisResult: 'Answer', answer, why, explanation: why, route: 'controlled-contract/faith/kjv-v2826' });
+  const old = (q, body) => { fs.mkdirSync(path.dirname(T.libFile(q)), { recursive: true }); fs.writeFileSync(T.libFile(q), JSON.stringify({ policy: B.FAITH_LIBRARY_POLICY_V5107, body })); };
+  const q1 = 'Is every kind of anger wrong for a believer?', word = make('Yes.', 'Not every anger is wrong; it depends on what it leads to.'), full = make('No, not every anger is wrong; it depends on what it leads to.', 'It depends on what it leads to.');
+  old(q1, word); a.equal(T.libGet(q1), ''); a.equal(T.libPut(q1, full), true); a.equal(JSON.parse(fs.readFileSync(T.libFile(q1), 'utf8')).body, full);
+  const q2 = 'Is it right to keep a promise to a friend?'; old(q2, make('Yes.', 'Keeping a promise shows faithfulness.')); a.equal(T.libPut(q2, full), false);
+  const q3 = 'Is it wrong to skip a promise to a friend?'; a.equal(T.libPut(q3, word), true); a.equal(T.libPut(q3, full), false);
+});
+test('the finished page never keeps the misleading word when the rewrite was rejected', () => {
+  const q = 'Can I still get a federal tax credit for solar panels?', why = 'The credit is not available for property placed in service after December 31, 2025. Earlier installs may still claim it.';
+  const show = (answer, only) => B.V5003_POLICY_CONTEXT.run({ raw: q, state: {}, answerCheckV5102: { answer, explanation: '', onlyAnswer: only, inputHash: B.v3700IntegrityHash(q) } }, () => JSON.parse(B.v3700FinalizePublicBody(q, body({ answer: 'Yes.', why, explanation: why })).split('\n').find(l => l.startsWith('AIV_RESULT_CONTRACT:')).slice(21)));
+  const c = show(T.own({ why }), 'Yes.'); a.match(c.answer, /^The credit is not available for property placed in service after December 31, 2025/); a.doesNotMatch(c.answer, /^Yes/);
+  a.match(show('No, the credit is not available for property placed in service after December 31, 2025.', 'Yes.').answer, /^No, the credit/);
 });
