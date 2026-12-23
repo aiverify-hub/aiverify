@@ -52888,8 +52888,8 @@ function v5143Ordinary(raw,c){
   return !(v5129TwoPart(q)||v5134AsksScamVerdict(q)||v5106SafeModeTopic(q)||v5102EmergencyLine(q)||v5124HurtFixed(q)||v5116PersonHurtingPerson(q));
 }
 const v5143Io={
-  search:async function(query,ms,only){
-    const ask=function(){return fetch('https://api.exa.ai/search',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('EXA_API_KEY')},body:JSON.stringify(Object.assign({query:query,type:'auto',numResults:10,userLocation:'US'},only?{includeDomains:only}:{}))});};
+  search:async function(query,ms,only,except){
+    const ask=function(){return fetch('https://api.exa.ai/search',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('EXA_API_KEY')},body:JSON.stringify(Object.assign({query:query,type:'auto',numResults:10,userLocation:'US'},only?{includeDomains:only}:except&&except.length?{excludeDomains:except}:{}))});};
     let r=await ask();if(r.status===429){await new Promise(function(done){setTimeout(done,700);});r=await ask();} // busy: one more try
     const j=r.ok?await r.json():null,usd=Number(j&&j.costDollars&&j.costDollars.total);
     try{ANALYTICS_REVIEW_V2889.recordProviderOperation({provider:'exa',operation:'find a source page',actualRequest:true,requestCount:1,operations:1,status:r.ok?'COMPLETED':'FAILED',estimatedCostUsd:Number.isFinite(usd)?usd:0.007,costKnown:true,pricingSource:'search provider'});}catch(_e){}

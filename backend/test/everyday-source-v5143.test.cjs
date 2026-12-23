@@ -37,6 +37,7 @@ test('forums, shops, look-alikes, old copies and unknown sites are never used', 
 test("another country's official page needs that country in the question", () => {
   a.equal(S.abroadOk('https://www.gov.uk/x', 'Does a warranty cover accidental damage?'), false);
   a.equal(S.abroadOk('https://www.gov.uk/x', 'How do I renew a passport in the UK?'), true);
+  a.equal(S.abroadOk('https://www.canada.ca/x', 'How long does ground beef keep?'), false); a.equal(S.abroadOk('https://www.canada.ca/x', 'How do I renew a passport in Canada?'), true);
 });
 test('an official address in the answer is read first', () => {
   a.deepEqual(S.ownPages('Get it at www.irs.gov/w9. Or shop.example.com/x.'), [{ url: 'https://www.irs.gov/w9' }]);
@@ -105,4 +106,18 @@ test('the record says what was read, what would not open, and why no page was na
   const r = await S.find(Q, A, '', x, 9000); a.equal(r.found, null); a.equal(S.summary(r.log), 'judge; said none, not the same point; 1 of 2 pages read; not opened: fda.gov 403');
   a.equal(S.summary(null), '0 of 0 pages read'); a.equal(S.summary({ step: 'judge', judge: { result: 'SECRET' }, context: { page_tells_readers_this: 'SECRET' }, missed: ['irs.gov 403', 'x SECRET-KEY sk-1'], error: 'SECRET' }), 'judge; said other, not the same point; 0 of 0 pages read; not opened: irs.gov 403; failed');
   a.match(S.summary({ step: 'judge', error: 'The operation was aborted due to timeout' }), /no reply; .*ran out of time$/);
+});
+test('a site that refuses is left alone for a day, and the next trusted pages are read instead', async () => {
+  S.REFUSED.clear(); const hosts = ['a.usda.gov', 'b.fda.gov', 'c.cdc.gov', 'd.nasa.gov', 'e.epa.gov', 'f.noaa.gov', 'g.nist.gov'], urls = hosts.map(h => 'https://' + h + '/x'), asked = [], except = [];
+  const x = { search: async (_q, _m, only, ex) => { except.push(ex); return only ? [] : urls.map(url => ({ url })); }, page: async u => { asked.push(u); return u === urls[6] ? PAGE([GOOD]) : { status: 403 }; }, ask: async sys => sys === S.STANDS ? YES : backs(GOOD) };
+  const one = await S.find(Q, A, '', x, 9000); a.equal(one.found.url, urls[6]); a.equal(asked.length, 7);
+  asked.length = 0; except.length = 0; const two = await S.find(Q, A, '', x, 9000); a.equal(two.found.url, urls[6]); a.deepEqual(asked, [urls[6]]); a.ok(except[0].includes('a.usda.gov'));
+  S.REFUSED.set('a.usda.gov', Date.now() - 86400001); asked.length = 0; await S.find(Q, A, '', x, 9000); a.ok(asked.includes(urls[0]), 'tried again after a day');
+  S.REFUSED.clear(); await S.find(Q, A, '', { ...x, page: async () => ({ status: 500 }) }, 9000); a.equal(S.REFUSED.size, 0, 'only a refusal is remembered');
+});
+test('when almost every page refuses, one more search is made without those sites, and only one', async () => {
+  S.REFUSED.clear(); let n = 0; const bad = 'https://a.usda.gov/x', good = 'https://food.unl.edu/x';
+  const x = { search: async (_q, _m, only, ex) => { if (only) return []; n++; return ex.includes('a.usda.gov') ? [{ url: good }] : [{ url: bad }]; }, page: async u => u === good ? PAGE([GOOD]) : { status: 403 }, ask: async sys => sys === S.STANDS ? YES : backs(GOOD) };
+  a.equal((await S.find(Q, A, '', x, 9000)).found.url, good); a.equal(n, 2);
+  S.REFUSED.clear(); n = 0; a.equal((await S.find(Q, A, '', { ...x, search: async (_q, _m, only) => { if (only) return []; n++; return [{ url: 'https://h' + n + '.usda.gov/x' }]; } }, 9000)).found, null); a.equal(n, 2); S.REFUSED.clear();
 });

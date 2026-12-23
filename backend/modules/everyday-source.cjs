@@ -11,7 +11,7 @@ const HOME_HELP = new Set(['support.apple.com', 'support.google.com', 'support.m
   'familyhandyman.com', 'bobvila.com', 'consumerreports.org', 'aaa.com', 'parktool.com', 'iii.org', 'energystar.gov', 'bbb.org', 'nfpa.org', 'extension.org', 'help.dropbox.com', 'almanac.com',
   'homedepot.com', 'lowes.com', 'rei.com', 'netflix.com', 'help.netflix.com', 'timeanddate.com', 'earth911.com', 'akc.org', 'avma.org', 'nolo.com', 'justia.com', 'nasa.gov']);
 // The second search looks only at these, so a plain household or money question is not lost among blogs and shops.
-const LOOK_IN = ['usda.gov', 'foodsafety.gov', 'energy.gov', 'epa.gov', 'nasa.gov', 'ftc.gov', 'consumer.ftc.gov', 'usa.gov', 'consumerfinance.gov', 'irs.gov', 'ssa.gov', 'nist.gov', 'loc.gov', 'si.edu', 'extension.umn.edu', 'extension.psu.edu', 'thisoldhouse.com', 'familyhandyman.com', 'bobvila.com', 'consumerreports.org', 'aaa.com', 'parktool.com', 'whirlpool.com', 'maytag.com', 'geappliances.com', 'moen.com', 'deltafaucet.com', 'kohler.com', 'homedepot.com', 'lowes.com', 'support.apple.com', 'support.google.com', 'support.microsoft.com', 'samsung.com', 'britannica.com', 'nationalgeographic.com', 'merriam-webster.com', 'investopedia.com', 'nolo.com', 'akc.org', 'timeanddate.com', 'bbb.org', 'npr.org', 'apnews.com', 'reuters.com', 'scientificamerican.com', 'smithsonianmag.com', 'usps.com', 'dmv.org', 'iii.org', 'almanac.com'];
+const LOOK_IN = ['usda.gov', 'foodsafety.gov', 'energy.gov', 'epa.gov', 'nasa.gov', 'ftc.gov', 'consumer.ftc.gov', 'usa.gov', 'consumerfinance.gov', 'irs.gov', 'ssa.gov', 'nist.gov', 'loc.gov', 'si.edu', 'extension.umn.edu', 'extension.psu.edu', 'food.unl.edu', 'extension.usu.edu', 'ndsu.edu', 'canr.msu.edu', 'extension.colostate.edu', 'thisoldhouse.com', 'familyhandyman.com', 'bobvila.com', 'consumerreports.org', 'aaa.com', 'parktool.com', 'whirlpool.com', 'maytag.com', 'geappliances.com', 'moen.com', 'deltafaucet.com', 'kohler.com', 'homedepot.com', 'lowes.com', 'support.apple.com', 'support.google.com', 'support.microsoft.com', 'samsung.com', 'britannica.com', 'nationalgeographic.com', 'merriam-webster.com', 'investopedia.com', 'nolo.com', 'akc.org', 'timeanddate.com', 'bbb.org', 'npr.org', 'apnews.com', 'reuters.com', 'scientificamerican.com', 'smithsonianmag.com', 'usps.com', 'dmv.org', 'iii.org', 'almanac.com'];
 const NAMES = { 'usda.gov': 'U.S. Department of Agriculture', 'foodsafety.gov': 'FoodSafety.gov', 'fda.gov': 'U.S. Food and Drug Administration', 'cdc.gov': 'Centers for Disease Control and Prevention',
   'nasa.gov': 'NASA', 'noaa.gov': 'NOAA', 'weather.gov': 'National Weather Service', 'usgs.gov': 'U.S. Geological Survey', 'epa.gov': 'U.S. Environmental Protection Agency', 'energy.gov': 'U.S. Department of Energy', 'energystar.gov': 'ENERGY STAR',
   'nist.gov': 'National Institute of Standards and Technology', 'irs.gov': 'Internal Revenue Service', 'ssa.gov': 'Social Security Administration', 'state.gov': 'U.S. Department of State', 'usa.gov': 'USA.gov',
@@ -27,6 +27,7 @@ function rank(url) { // smaller is better; 9 = never used
   if (/(?:^|\.)(?:community|forums?|discussions?|answers|blogs?|news|store|shop|archive|\d*[a-z]*\d*snapshot)\./.test(bare + '.') || /\/(?:forums?|community|threads?|questions?|discussions?|p|product|products|shop|archive)\//i.test(new URL(url).pathname)) return 9;
   const t = P.roleTier(url);
   // An official page of another country can describe that country's own rules, so it comes after American and general ones.
+  if (reg === 'canada.ca') return 5;
   if (t === 1) return /\.mil$/.test(reg) || NAMES[reg] || FEDERAL.has(reg) ? 1 : /\.gov$/.test(reg) ? 3 : /\.(?:edu|org|int|com)$/.test(reg) ? 2 : 5;
   if (HOME_HELP.has(bare) || HOME_HELP.has(reg)) return 3;
   if (reg === 'wikipedia.org') return 5;
@@ -174,19 +175,39 @@ function pageReader() {
     end: () => { stop(); if (w) w.terminate().catch(() => {}); w = null; }
   };
 }
+// Some sites refuse automated readers. That is respected: such a site is left alone for a day and another trusted page is read.
+const REFUSED = new Map(), DAY = 86400000;
+function refuses(url) { const h = P.hostOf(url), t = REFUSED.get(h); if (t && Date.now() - t > DAY) { REFUSED.delete(h); return false; } return !!t; }
+function noteRefusal(url, status) { if (status === 401 || status === 403) { if (REFUSED.size > 500) REFUSED.clear(); REFUSED.set(P.hostOf(url), Date.now()); } }
 async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gather the pages now, judge the final answer later
   const end = Date.now() + (ms || 9000), left = () => end - Date.now(), log = { step: 'search' }, reader = pageReader();
   try {
-    const two = await Promise.all([io.search(searchWords(question), Math.min(4000, left())), io.search((searchWords(question) + ' ' + (onlyRead ? '' : flat(answer).split(/(?<=[.!?])\s+/)[0].slice(0, 200))).slice(0, 500), Math.min(4000, left()), LOOK_IN)].map(x => x.catch(() => [])));
-    const about = question + ' ' + answer, own = ownPages(answer), used = new Set(), hits = own.concat(two[0] || [], two[1] || []).filter(h => h && h.url && !used.has(h.url) && used.add(h.url)).filter(h => rank(h.url) < 9 && abroadOk(h.url, about) && localOk(h.url, question, answer));
-    const seen = {}, order = hits.map((h, i) => ({ url: h.url, title: h.title || '', r: i < own.length ? 0 : rank(h.url), i })).sort((a, b) => a.r - b.r || a.i - b.i)
-      .filter(h => { const d = P.registrable(P.hostOf(h.url)); return (seen[d] = (seen[d] || 0) + 1) <= 2; }).slice(0, 6);
+    const about = question + ' ' + answer, own = ownPages(answer), used = new Set(), seen = {}, words1 = searchWords(question), words2 = (words1 + ' ' + (onlyRead ? '' : flat(answer).split(/(?<=[.!?])\s+/)[0].slice(0, 200))).slice(0, 500);
+    const look = async first => { // the best trusted pages not yet tried, best first
+      const shut = [...REFUSED.keys()].filter(h => refuses('https://' + h + '/')).slice(-40), lookIn = LOOK_IN.filter(d => !shut.includes(d) && !shut.includes('www.' + d)), ms = Math.min(4000, left() - (first ? 0 : 4000));
+      const two = await Promise.all([io.search(words1, ms, null, shut), io.search(words2, ms, lookIn)].map(x => x.catch(() => []))), mine = first ? own : [];
+      return mine.concat(two[0] || [], two[1] || []).filter(h => h && h.url && !used.has(h.url) && used.add(h.url)).filter(h => rank(h.url) < 9 && !refuses(h.url) && abroadOk(h.url, about) && localOk(h.url, question, answer))
+        .map((h, i) => ({ url: h.url, title: h.title || '', r: i < mine.length && mine.includes(h) ? 0 : rank(h.url), i })).sort((a, b) => a.r - b.r || a.i - b.i)
+        .filter(h => { const d = P.registrable(P.hostOf(h.url)); return (seen[d] = (seen[d] || 0) + 1) <= 2; }).slice(0, 12);
+    };
+    const order = await look(true);
     log.candidates = order.map(o => o.r + ' ' + o.url); if (!order.length || left() < 2500) return { found: null, log };
     log.step = 'read'; const missed = log.missed = [], words = H.keywords(question + ' ' + answer).map(w => String(w).toLowerCase());
-    const pages = (await Promise.all(order.map(async o => { const got = await io.page(o.url, Math.min(3500, left() - 2000)); if (!got || (typeof got === 'object' && !got.html)) { missed.push(P.hostOf(o.url).replace(/^www\./, '') + ' ' + (got && got.status || 'no reply')); return null; }
+    const read1 = async o => { const got = await io.page(o.url, Math.min(3500, left() - 2000)); if (!got || (typeof got === 'object' && !got.html)) { noteRefusal(o.url, got && got.status); missed.push(P.hostOf(o.url).replace(/^www\./, '') + ' ' + (got && got.status || 'no reply')); return null; }
       // A page that forwards is named and linked by where it really ended up, or not used.
       const html = typeof got === 'string' ? got : got.html, url = typeof got === 'string' ? o.url : got.url; if (!html || rank(url) > Math.max(3, rank(o.url)) || !abroadOk(url, about) || !localOk(url, question, answer)) return null;
-      const read = await reader.text(html, left() - 1500); if (!read) return null; const lines = read.lines.split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, url, name: nameOf(url), lines, all: read.all.split('\n'), text } : null; }))).filter(Boolean);
+      const read = await reader.text(html, left() - 1500); if (!read) return null; const lines = read.lines.split('\n').map(flat).filter(Boolean), text = excerpt(lines, words, 2600); return text ? { ...o, url, name: nameOf(url), lines, all: read.all.split('\n'), text } : null; };
+    // Six pages first; when some will not open, the next ones on the list take their places.
+    const pages = [], todo = order.slice(); log.tried = 0; let again = false;
+    while (pages.length < 6 && (log.tried === 0 || left() > 5000)) {
+      const next = []; while (todo.length && next.length < 6 - pages.length) { const o = todo.shift(); if (!refuses(o.url)) next.push(o); }
+      if (!next.length) { // the list ran out: when sites refused and few pages opened, look once more without those sites
+        if (again || pages.length >= 3 || !missed.some(m => / 40[13]$/.test(m)) || left() < 6000) break;
+        again = true; todo.push(...await look(false)); if (!todo.length) break; continue;
+      }
+      log.tried += next.length; pages.push(...(await Promise.all(next.map(read1))).filter(Boolean));
+    }
+    pages.sort((a, b) => a.r - b.r || a.i - b.i);
     log.read = pages.map(p => p.url); if (!pages.length || left() < 1000) return { found: null, log };
     reader.end(); if (onlyRead) return { found: null, pages, log }; // the answer is not finished yet
     return Object.assign(await judge(question, answer, why, pages, io, left(), log), { pages });
@@ -211,6 +232,6 @@ function summary(log) {
   // Only fixed words, numbers and site names: no text from a page, an AI or an error message.
   const l = log || {}, j = l.judge, one = (v, list) => list.includes(v) ? v : 'other', missed = (l.missed || []).filter(m => /^[a-z0-9.-]{3,60} (?:\d{3}|[A-Za-z_ ]{2,20})$/.test(m));
   return [l.step || '', l.step === 'judge' ? (j ? 'said ' + one(j.result, ['backs', 'differs', 'none']) + (j.same_main_point === true ? '' : ', not the same point') : 'no reply') : '', l.step === 'context' ? (l.context ? 'said ' + one(l.context.page_tells_readers_this, ['yes', 'no', 'unclear']) : 'no reply') : '',
-    (l.read || []).length + ' of ' + (l.candidates || []).length + ' pages read', missed.length ? 'not opened: ' + missed.join(', ') : '', l.error ? (/time|abort/i.test(l.error) ? 'ran out of time' : 'failed') : ''].filter(Boolean).join('; ').slice(0, 240);
+    (l.read || []).length + ' of ' + (l.tried || 0) + ' pages read', missed.length ? 'not opened: ' + missed.join(', ') : '', l.error ? (/time|abort/i.test(l.error) ? 'ran out of time' : 'failed') : ''].filter(Boolean).join('; ').slice(0, 240);
 }
-module.exports = { summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
+module.exports = { REFUSED, summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
