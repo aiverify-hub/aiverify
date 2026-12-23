@@ -52702,11 +52702,14 @@ async function v5102AnswerCheck(raw,body,must){
         +(must.draftWhy&&!v5129Words(c.why||c.explanation).includes(v5129Words(must.draftWhy))?'\nDRAFT EXPLANATION (before wording cleanup, not all shown): '+must.draftWhy.slice(0,4000):'')
         +'\nThe question has more than one part. The visitor sees every SHOWN line. Set ok=false if any words on any SHOWN line say or suggest a Yes, a No or an action that another line denies or warns against, or that could cost the visitor money or safety. Saying honestly that something cannot be confirmed, and where to check, is ok=true.';}
     input=require('./modules/answer-faults.cjs').withEndedCredits({input:input},raw).input; // the check knows what the writer was told
+    const onlyWord=!must&&!failed&&v5143LimitedWord(c); // Dec 23: "Yes." stood above an explanation that says the credit has ended
+    if(onlyWord)input+='\nTHE SHOWN ANSWER IS ONLY ONE WORD AND THE EXPLANATION LIMITS IT. Many visitors read only the answer, and mean someone doing this now. If the explanation is correct, return ok=true and put in "answer" one full sentence that begins with Yes, No, Sometimes or Usually, whichever is right for someone doing this now (change the word if the explanation says otherwise) and names the limit, using only facts from the explanation. Return ok=false only if the explanation itself is wrong.';
     // An answer that failed has nothing to fall back on, so it gets more time and one more try.
     const ask=ms=>v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:(highRisk||safeMode||templateRoute)?(clean(process.env.AIV_SAFETY_CHECK_MODEL)||'claude-sonnet-5-5'):(clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5'),text:{format:{type:'json_object'}}},ms); // speed: Haiku for the check
     let r=await ask(highRisk?20000:failed?14000:8000);if(failed&&(!r||!r.ok))r=await ask(14000);
     if(!r||!r.ok)return null;
     const j=extractJsonObjectFromText(r.json&&r.json.output_text||'');
+    if(j&&j.ok===true&&onlyWord&&v5143SentenceFits(j.answer,raw,c))return {answer:clean(j.answer),explanation:'',onlyAnswer:clean(String(c.answer||'')),inputHash:v3700IntegrityHash(String(raw))};
     if(j&&j.ok===true)return (must||/INCOMPLETE/i.test(String(c.status||'')))&&clean(String(c.answer||''))?Object.assign({approved:true,inputHash:v3700IntegrityHash(String(raw))},must?{shown:[must.shown]}:{}):null;
     if(!j||typeof j.answer!=='string'||!clean(j.answer))return null;
     return {answer:clean(j.answer),explanation:clean(String(j.explanation||'')),inputHash:v3700IntegrityHash(String(raw))};
@@ -52725,11 +52728,26 @@ function v5108FaithContract(c){
   if(c.intentPolicyT310&&Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length)return true;
   return /faith|bible|biblical|kjv|scripture|moral/i.test(String(c.route||'')+' '+String(c.classification||''))||/Supporting Scriptures|Scripture you can share|Bible references/i.test(String(c.supportingInformation||''));
 }
+// A one-word answer whose explanation limits it is given as a full sentence; the explanation and its source stay as they are.
+function v5143LimitedWord(c){
+  return /^(?:yes|no)[.!]?$/i.test(clean(String(c&&c.answer||'')))&&/\b(?:not|no longer|only|unless|except|until|ended|expired|before|after|through|however|but|may|might|depends?|if|when)\b/i.test(clean(String(c&&(c.why||c.explanation)||'')));
+}
+function v5143SentenceFits(answer,raw,c){
+  const s=clean(String(answer||'')),known=v5116SpelledNumbers(String(raw||'')+' '+String(c.why||c.explanation||''));
+  return /^(?:yes|no|sometimes|usually|often|possibly|it depends)\b/i.test(s)&&s.length>=20&&s.length<=320&&/[.!]$/.test(s)&&!/https?:|www\./i.test(s)&&(v5116SpelledNumbers(s).match(/\d+(?:[.,]\d+)*/g)||[]).every(function(n){return new RegExp('(?<![\\d.,])'+n.replace(/[.]/g,'\\.')+'(?![\\d]|[.,]\\d)').test(known);});
+}
 function v5102ApplyAnswerCheck(c,raw){
   v5137AttachLiveSource(raw,c);
   let fix=null;try{const sc=V5003_POLICY_CONTEXT.getStore();fix=sc&&sc.answerCheckV5102;}catch(_e){}
   if(!fix||!c||typeof c!=='object'||fix.inputHash!==v3700IntegrityHash(String(raw)))return c;
   if(fix.approved){if(/INCOMPLETE/i.test(String(c.status||''))){c.status='ANSWERED';c.analysisResult='Answer';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'APPROVED_COMPLETE'});}return c;}
+  if(fix.onlyAnswer){
+    if(fix.onlyAnswer!==clean(String(c.answer||''))||!v5143SentenceFits(fix.answer,raw,c))return c;
+    const key=v5115Publication().sourceKey,was=key(c);let list=[];try{const sc=V5003_POLICY_CONTEXT.getStore();if(sc&&sc.raw===String(raw))list=sc.sourceOriginsV5115||(sc.sourceOriginsV5115=[]);}catch(_e){}
+    const mine=v5115RememberReference.origins&&v5115RememberReference.origins.get(c),origin=list.concat(mine||[]).find(function(x){return x.key===was;});
+    c.answer=fix.answer;c.summary='';if(origin&&!list.some(function(x){return x.key===key(c);}))list.push(Object.assign({},origin,{key:key(c),sameExplanation:true})); // the explanation it was written from has not changed
+    c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'FULL_SENTENCE'});return c;
+  }
   const fixWhy=v5102StripMetaNotes(fix.explanation||'');
   // The replacement must stand on its own: complete, not another failure message, and not contradicting itself.
   const said=v3700BinaryAnswerPolarity(fix.answer);
@@ -52954,6 +52972,7 @@ async function v5143FindSource(raw,body){
     if(v3700ContractLines(body).entries.some(function(e){return e.contract.finalAnswerIntegrityV3700;}))return null; // a saved answer
     const seen=v3700FinalizePublicBody(raw,body,true);if(!Array.isArray(seen)||seen.length!==1)return null;
     const c=seen[0].contract,ready=v5143SourceWanted(raw,c);
+    if(!ready&&c.status==='ANSWERED'&&/^https:\/\/[a-z0-9.-]+\.gov(?:\/|$)/i.test(String(c.sourceUrl||''))&&v5143Ordinary(raw,c))return {inputHash:v3700IntegrityHash(String(raw)),answer:'',found:null,pages:[],official:String(c.sourceUrl),about:clean(c.answer),step:'official page'};
     if(!ready&&(c.status==='ANSWERED'||/CLARIF/i.test(String(c.status||''))||!v5143Ordinary(raw,c)))return null; // an unfinished draft is finished by the answer check
     const day=new Date().toISOString().slice(0,10),most=Number(process.env.AIV_EVERYDAY_SOURCE_DAILY)||300;
     if(V5143_SPEND.day!==day){V5143_SPEND.day=day;V5143_SPEND.count=0;}if(V5143_SPEND.active>=1||process.memoryUsage().rss>430*1048576||++V5143_SPEND.count>most)return null; // one at a time, so pages never fill the memory
@@ -52961,11 +52980,20 @@ async function v5143FindSource(raw,body){
     return {inputHash:v3700IntegrityHash(String(raw)),answer:ready?clean(c.answer):'',found:out.found,pages:out.pages||[],step:EVERYDAY_SOURCE_V5143.summary(out.log)};
   }catch(_e){return null;}
 }
+// An answer that came from an official page and was then reworded: that page is opened again, and the judge says if it backs the new words.
+async function v5143SamePage(raw,got,check){
+  if(!got||!got.official)return got;
+  if(!check||check.approved||V5143_SPEND.active>=1||process.memoryUsage().rss>430*1048576)return null;
+  V5143_SPEND.active++;
+  try{let asked=false;const io=Object.assign({},v5143Io,{search:async function(){if(asked)return [];asked=true;return [{url:got.official,title:''}];}});
+    const out=await EVERYDAY_SOURCE_V5143.find(String(raw),got.about,'',io,6000,true);return out.pages&&out.pages.length?Object.assign({},got,{pages:out.pages}):null;
+  }catch(_e){return null;}finally{V5143_SPEND.active--;}
+}
 // The answer check may reword the answer after the pages were read. The page is kept only if it backs the final words too.
 async function v5143Settle(raw,body,got){
   try{
     if(!got)return null;const seen=v3700FinalizePublicBody(raw,body,true);if(!Array.isArray(seen)||seen.length!==1)return null;
-    const c=seen[0].contract,words=clean(c.answer);if(!v5143SourceWanted(raw,Object.assign({},c,c.sourceProvenanceV5115&&c.sourceProvenanceV5115.basis==='PAGE_READ_THIS_SCAN'?{source:'x — no external source verified',sourceUrl:''}:{})))return null;
+    const c=seen[0].contract,words=clean(c.answer);if(!v5143SourceWanted(raw,Object.assign({},c,c.sourceProvenanceV5115&&(c.sourceProvenanceV5115.basis==='PAGE_READ_THIS_SCAN'||got.official&&c.sourceProvenanceV5115.basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN')?{source:'x — no external source verified',sourceUrl:''}:{})))return null;
     if(words!==got.answer&&got.pages.length){const out=await EVERYDAY_SOURCE_V5143.judge(String(raw),clean(c.answer),clean(c.why||c.explanation||''),got.pages,v5143Io,5000);got={inputHash:got.inputHash,answer:words,found:out.found,step:'reworded, '+EVERYDAY_SOURCE_V5143.summary(out.log)+' (first: '+String(got.step).slice(0,120)+')'};}
     return Object.assign({inputHash:got.inputHash,answer:got.answer,step:got.step},got.found||{});
   }catch(_e){return null;}
@@ -52973,8 +53001,7 @@ async function v5143Settle(raw,body,got){
 // Bound to this question and to the exact words of the answer that was checked; any change of the answer drops it.
 function v5143SourceFor(raw,c){
   try{const sc=V5003_POLICY_CONTEXT.getStore(),s=sc&&sc.raw===String(raw)?sc.everydaySourceV5143:null;
-    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===clean(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s
-      :v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?require('./modules/answer-faults.cjs').endedCreditPage(raw,c.answer):null;}catch(_e){return null;}
+    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===clean(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s:null;}catch(_e){return null;}
 }
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
@@ -52991,7 +53018,7 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
   }
   // BE_AIV_v5105: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
-  if(scope&&scope.raw===String(input)&&!scope.state.aborted&&!v5124HurtFixed(input)){const urgent=!!v5102EmergencyLine(input)||v5116PersonHurtingPerson(input),limit=function(job){return urgent?Promise.race([job,new Promise(function(done){const t=setTimeout(function(){done(null);},7000);if(t.unref)t.unref();})]):job;};const two=v5129TwoPart(input);const both=await Promise.all([two?null:v5102AnswerCheck(input,body),v5108TopicClassify(input),v5116VerseQuestionLead(input,body),urgent||two?null:v5143FindSource(input,body)].map(limit));scope.answerCheckV5102=both[0];scope.topicV5108=both[1];scope.verseLeadV5116=both[2];if(both[3]&&!scope.state.aborted)scope.everydaySourceV5143=await v5143Settle(input,body,both[3]);if(two&&!scope.state.aborted)scope.answerCheckV5102=await limit(v5129Review(input,body));if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
+  if(scope&&scope.raw===String(input)&&!scope.state.aborted&&!v5124HurtFixed(input)){const urgent=!!v5102EmergencyLine(input)||v5116PersonHurtingPerson(input),limit=function(job){return urgent?Promise.race([job,new Promise(function(done){const t=setTimeout(function(){done(null);},7000);if(t.unref)t.unref();})]):job;};const two=v5129TwoPart(input);const both=await Promise.all([two?null:v5102AnswerCheck(input,body),v5108TopicClassify(input),v5116VerseQuestionLead(input,body),urgent||two?null:v5143FindSource(input,body)].map(limit));scope.answerCheckV5102=both[0];scope.topicV5108=both[1];scope.verseLeadV5116=both[2];if(both[3]&&!scope.state.aborted)both[3]=await v5143SamePage(input,both[3],both[0]);if(both[3]&&!scope.state.aborted)scope.everydaySourceV5143=await v5143Settle(input,body,both[3]);if(two&&!scope.state.aborted)scope.answerCheckV5102=await limit(v5129Review(input,body));if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
   const finalized=v3700FinalizePublicBody(input,body); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
   if((!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')&&!['unavailable','cancelled'].includes(scope?.biblicalSupportV5016?.status)&&v5120CacheUsable(input))v3054FinalizedExactCachePut(input,requestContext,finalized);
@@ -63162,9 +63189,9 @@ function v5115PreparePublication(c,raw){
     name=model?model+', with Supporting Scriptures':'Scriptures';basis='EXACT_LOCAL_PASSAGES';
   }
   else {let model='';try{model=v5102ModelLabel();}catch(_){}name=model?model+' — no external source verified':'AIVerify — no external source verified';}
-  const pageV5143=basis==='NO_EXTERNAL_SOURCE_VERIFIED'?v5143SourceFor(raw,c):null;
+  const pageV5143=basis==='NO_EXTERNAL_SOURCE_VERIFIED'||reference&&reference.sameExplanation&&basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN'?v5143SourceFor(raw,c):null;
   try{const s=basis==='NO_EXTERNAL_SOURCE_VERIFIED'&&V5003_POLICY_CONTEXT.getStore()?.everydaySourceV5143;if(s)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5143Source:pageV5143?'PAGE':'NONE ('+String(s.step).slice(0,300)+')'});}catch(_e){}
-  if(pageV5143){name=pageV5143.name;url=pageV5143.url;basis=pageV5143.stored?'STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN':'PAGE_READ_THIS_SCAN';}
+  if(pageV5143){name=pageV5143.name;url=pageV5143.url;basis='PAGE_READ_THIS_SCAN';}
   if(/\b(?:Bible|KJV)\b/i.test(name)){name=url?(v3700ParsedSourceHost(url)||'Reference website'):'Scriptures';}
   // Cary (Dec 5): the source line names the companies only.
   name=p.wording(name).replace(/&#0?39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/Claude \(Anthropic\)/g,'Anthropic').replace(/OpenAI \(ChatGPT\)/g,'OpenAI');
@@ -63213,5 +63240,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={libGet:v5107FaithLibraryGet,libPut:v5107FaithLibraryPut,libFile:q=>require('path').join(v5107FaithLibraryDir(),v5107FaithLibraryKey(q)+'.json'),clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={limited:v5143LimitedWord,fits:v5143SentenceFits,libGet:v5107FaithLibraryGet,libPut:v5107FaithLibraryPut,libFile:q=>require('path').join(v5107FaithLibraryDir(),v5107FaithLibraryKey(q)+'.json'),clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
