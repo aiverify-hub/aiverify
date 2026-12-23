@@ -3,6 +3,7 @@
 // After an ordinary question is answered, this looks for one page from a ranked publisher that says the same thing.
 // A page is named as the source only when a whole sentence on it, copied word for word and found again in the page's
 // own text by code, backs the answer's main point. Otherwise nothing changes: the AI that answered stays named.
+const fs = require('fs'), path = require('path');
 const P = require('./check-video/publishers.cjs'), H = require('./check-video/html-text.cjs'), { Worker } = require('node:worker_threads');
 // Makers' own help pages and long-standing repair references: the right place for "how do I" and device questions.
 // Chosen by kind of publisher, never by viewpoint.
@@ -44,7 +45,15 @@ function localOk(url, question, answer) {
   const reg = P.registrable(P.hostOf(url)); if (!/\.(?:gov|us)$/.test(reg) || NAMES[reg] || FEDERAL.has(reg)) return true;
   return !LOCAL_MATTER.test(question + ' ' + flat(answer).slice(0, 200));
 }
-function abroadOk(url, about) { const t = P.hostOf(url).split('.').pop(); return rank(url) !== 5 || /wikipedia\.org$/.test(P.hostOf(url)) || !!(ABROAD[t] && ABROAD[t].test(about)); }
+// A maker's page for another country (samsung.com/uk/...) follows the same rule as a site from that country.
+const PLACE = { uk: 'uk', gb: 'uk', ie: 'ie', au: 'au', nz: 'nz', ca: 'ca', in: 'in', sg: 'sg', za: 'za' };
+const LAND = { ...ABROAD, in: /\bIndian?\b(?!\s+(?:Ocean|summer))/i, sg: /\bSingapore\b/i, za: /\bSouth Africa/i };
+function otherLand(url, about) {
+  if (/\.(?:gov|mil|edu)$/.test(P.hostOf(url))) return false;
+  let first; try { first = new URL(url).pathname.split('/')[1].toLowerCase(); } catch (_e) { return false; }
+  const m = first.match(/^(?:en[-_])?(uk|gb|ie|au|nz|ca|in|sg|za)(?:[-_]en)?$/); return !!m && !LAND[PLACE[m[1]]].test(about);
+}
+function abroadOk(url, about) { if (otherLand(url, about)) return false; const t = P.hostOf(url).split('.').pop(); return rank(url) !== 5 || /wikipedia\.org$/.test(P.hostOf(url)) || !!(ABROAD[t] && ABROAD[t].test(about)); }
 // An official address the answer itself gives ("irs.gov/w9") is read first.
 function ownPages(answer) {
   return [...new Set((String(answer || '').match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:gov|mil)(?![\w-]|\.[a-z0-9])(?:\/[^\s"'<>()\[\]]*)?/gi) || []).map(u => 'https://' + u.replace(/^https?:\/\//i, '').replace(/[.,;:!?]+$/, '')))].filter(u => rank(u) <= 2).slice(0, 2).map(url => ({ url }));
@@ -178,7 +187,15 @@ function pageReader() {
 // Some sites refuse automated readers. That is respected: such a site is left alone for a day and another trusted page is read.
 const REFUSED = new Map(), DAY = 86400000;
 function refuses(url) { const h = P.hostOf(url), t = REFUSED.get(h); if (t && Date.now() - t > DAY) { REFUSED.delete(h); return false; } return !!t; }
-function noteRefusal(url, status) { if (status === 401 || status === 403) { if (REFUSED.size > 500) REFUSED.clear(); REFUSED.set(P.hostOf(url), Date.now()); } }
+function noteRefusal(url, status) { if (status === 401 || status === 403) { if (REFUSED.size > 500) REFUSED.clear(); REFUSED.set(P.hostOf(url), Date.now()); save(); } }
+// The list is kept on the storage disk, so a restart does not have to learn it again. Site names and times only.
+let keptIn = '';
+function save() { if (!keptIn) return; try { const tmp = keptIn + '.' + process.pid + '.tmp'; fs.mkdirSync(path.dirname(keptIn), { recursive: true }); fs.writeFileSync(tmp, JSON.stringify([...REFUSED])); fs.renameSync(tmp, keptIn); } catch (_e) {} }
+function keepIn(file) {
+  keptIn = file; let rows; try { rows = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_e) { return 0; }
+  if (Array.isArray(rows)) for (const r of rows.slice(-500)) if (Array.isArray(r) && /^[a-z0-9.-]{3,100}$/.test(r[0]) && Number.isFinite(r[1]) && r[1] <= Date.now() && Date.now() - r[1] <= DAY) REFUSED.set(r[0], r[1]);
+  return REFUSED.size;
+}
 async function find(question, answer, why, io, ms, onlyRead) { // onlyRead: gather the pages now, judge the final answer later
   const end = Date.now() + (ms || 9000), left = () => end - Date.now(), log = { step: 'search' }, reader = pageReader();
   try {
@@ -219,6 +236,7 @@ async function judge(question, answer, why, pages, io, ms, log) {
   try {
     log.step = 'judge'; const j = await io.ask(SYSTEM, prompt(question, flat(answer).length < 15 ? answer + ' ' + flat(why).split(/(?<=[.!?])\s+/)[0] : answer, pages), ms); log.judge = j;
     const p = j && pages[Number(j.page) - 1]; if (!p || !['backs', 'differs'].includes(j.result) || (j.result === 'backs' && j.same_main_point !== true)) return { found: null, log };
+    if (/\b(?:tax credits?|incentives?|rebates?)\b/i.test(String(j.quote)) && !/\b(?:credits?|incentives?|rebates?)\b/i.test(question)) { log.step = 'old offer'; return { found: null, log }; } // such offers end; a page may still praise them
     log.step = 'quote'; const quote = wholeOnPage(p.lines, j.quote); if (!quote || turnedAround(p.all, quote)) return { found: null, log };
     if (j.result === 'differs') return { found: null, differs: { url: p.url, name: p.name, quote }, log };
     log.step = 'numbers'; if (!numbersAgree(answer, quote, question)) return { found: null, log };
@@ -234,4 +252,4 @@ function summary(log) {
   return [l.step || '', l.step === 'judge' ? (j ? 'said ' + one(j.result, ['backs', 'differs', 'none']) + (j.same_main_point === true ? '' : ', not the same point') : 'no reply') : '', l.step === 'context' ? (l.context ? 'said ' + one(l.context.page_tells_readers_this, ['yes', 'no', 'unclear']) : 'no reply') : '',
     (l.read || []).length + ' of ' + (l.tried || 0) + ' pages read', missed.length ? 'not opened: ' + missed.join(', ') : '', l.error ? (/time|abort/i.test(l.error) ? 'ran out of time' : 'failed') : ''].filter(Boolean).join('; ').slice(0, 240);
 }
-module.exports = { REFUSED, summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };
+module.exports = { keepIn, REFUSED, summary, turnedAround, around, STANDS, standsPrompt, find, judge, rank, nameOf, wholeOnPage, numbersAgree, numbers, excerpt, prompt, readJson, ownPages, abroadOk, localOk, searchWords };

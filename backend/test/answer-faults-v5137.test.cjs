@@ -391,3 +391,13 @@ test('v5138: a verse asked for by its address is answered with the verse alone',
  a.match(src,/const verseAlone=!!v5039RequestedLocalPassages\(raw\)&&!v5033PassageContextRequested\(raw\);\r?\n  lead=!verseAlone&&lead/);
  a.match(src,/if\(!v5033PassageContextRequested\(raw\)\)\{c\.answer=rows\.map\(r=>r\.reference\+' \\u2014 '\+r\.text\)\.join/);
 });
+
+test('questions about solar, heat pumps and electric cars carry the IRS end dates, once, and other questions do not', () => {
+  const F = require('../modules/answer-faults.cjs'), A2 = require('node:assert/strict');
+  for (const q of ['Are free solar panels in ads really free?', 'Should I replace my gas furnace with a heat pump?', 'Is an electric car cheaper to own?', 'Do I get a tax credit for new windows? Are new windows worth it?']) {
+    const one = F.withEndedCredits({ input: q }, q); A2.ok(one.input.startsWith(q) && one.input.includes('December 31, 2025'), q); A2.equal(F.withEndedCredits(one, q), one);
+    const two = F.withEndedCredits({ input: [{ role: 'user', content: q }] }, q); A2.equal(two.input.length, 2); A2.equal(F.withEndedCredits(two, q), two);
+  }
+  for (const q of ['How do I unclog a kitchen sink?', 'Can dogs see colors?', 'What does John 3:16 mean?', 'What is the earned income tax credit?', 'How far is it from the sun to Earth?']) { const p = { input: q }; A2.equal(F.withEndedCredits(p, q), p, q); }
+  A2.equal(F.withEndedCredits(null, 'solar'), null); A2.equal(F.withEndedCredits({ input: 'x' }, undefined).input, 'x');
+});

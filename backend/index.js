@@ -3241,6 +3241,7 @@ function v5135SearchJsonResult(result){
   return Object.assign({},result,{json:Object.assign({},result.json,{output_text:JSON.stringify(parsed)})});
 }
 function openaiApiRequestJson(payload, timeoutMs=45000, diagnostic){
+  payload=require('./modules/answer-faults.cjs').withEndedCredits(payload,(v5137Scope()||{}).raw);
   payload=require('./modules/answer-faults.cjs').withLiveRule(payload,undefined,(v5137Scope()||{}).raw); // the one door every live search passes
   const searchPayload=v5135SearchJsonRequest(payload),readResult=function(r){
     const result=searchPayload===payload?r:v5135SearchJsonResult(r);
@@ -17181,6 +17182,7 @@ function v2712ModelCandidates(){
 }
 
 function v2712OpenAIRequest(payload,timeoutMs){
+  payload=require('./modules/answer-faults.cjs').withEndedCredits(payload,(v5137Scope()||{}).raw);
   return new Promise(function(resolve){
     const key=process.env.OPENAI_API_KEY || '';
     if(!key){
@@ -52660,6 +52662,7 @@ async function v5102AnswerCheck(raw,body,must){
       input=(videoHelp?'VIDEO REQUEST: '+videoHelp+' An answer that gives that practical help is ok=true.\n':'')+'QUESTION: '+String(raw||'')+seen.map(function(r){return '\nSHOWN '+r[0]+': '+r[1];}).join('')
         +(must.draftWhy&&!v5129Words(c.why||c.explanation).includes(v5129Words(must.draftWhy))?'\nDRAFT EXPLANATION (before wording cleanup, not all shown): '+must.draftWhy.slice(0,4000):'')
         +'\nThe question has more than one part. The visitor sees every SHOWN line. Set ok=false if any words on any SHOWN line say or suggest a Yes, a No or an action that another line denies or warns against, or that could cost the visitor money or safety. Saying honestly that something cannot be confirmed, and where to check, is ok=true.';}
+    input=require('./modules/answer-faults.cjs').withEndedCredits({input:input},raw).input; // the check knows what the writer was told
     // An answer that failed has nothing to fall back on, so it gets more time and one more try.
     const ask=ms=>v5102ClaudeTextRequest({instructions:instructions,input:input,max_output_tokens:600,claudeModelV5102:(highRisk||safeMode||templateRoute)?(clean(process.env.AIV_SAFETY_CHECK_MODEL)||'claude-sonnet-5-5'):(clean(process.env.AIV_CHECK_MODEL)||'claude-haiku-5-5'),text:{format:{type:'json_object'}}},ms); // speed: Haiku for the check
     let r=await ask(highRisk?20000:failed?14000:8000);if(failed&&(!r||!r.ok))r=await ask(14000);
@@ -52876,6 +52879,7 @@ function v5134ScamSentence(input,body){
 // answer's main point (modules/everyday-source.cjs). It never changes the answer, and never runs for faith, safety, health, scam
 // or two-part questions, for a question holding a phone number or email, or for a saved answer. AIV_EVERYDAY_SOURCE=off stops it.
 const EVERYDAY_SOURCE_V5143=require('./modules/everyday-source.cjs'),V5143_SPEND={day:'',count:0,active:0};
+if(process.env.AIV_ANALYTICS_STORAGE_DIR)EVERYDAY_SOURCE_V5143.keepIn(require('path').join(process.env.AIV_ANALYTICS_STORAGE_DIR,'source-refusals.json'));
 function v5143SourceWanted(raw,c){
   return !!c&&c.status==='ANSWERED'&&!c.sourceUrl&&/ — no external source verified$/.test(String(c.source||''))&&v5143Ordinary(raw,c)
     &&!/could not be completed|could not verify|cannot look up|can't tell which|couldn't identify|could not identify/i.test(String(c.answer||''));

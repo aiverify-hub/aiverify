@@ -126,3 +126,23 @@ test('pages from a slow second search are still read', async () => {
   const x = { search: async (_q, _m, only, ex) => { if (only) return []; if (!ex.includes('a.usda.gov')) return [{ url: bad }]; await new Promise(d => setTimeout(d, 2200)); return [{ url: good }]; }, page: async u => u === good ? PAGE([GOOD]) : { status: 403 }, ask: async sys => sys === S.STANDS ? YES : backs(GOOD) };
   a.equal((await S.find(Q, A, '', x, 6600)).found.url, good); S.REFUSED.clear();
 });
+test('the list of sites that refuse survives a restart, and a damaged or old list does no harm', async () => {
+  const fs = require('fs'), path = require('path'), f = path.join(fs.mkdtempSync(path.join(require('os').tmpdir(), 'ref-')), 'r.json');
+  S.REFUSED.clear(); S.keepIn(f); await S.find(Q, A, '', { search: async (_q, _m, only) => only ? [] : [{ url: 'https://a.usda.gov/x' }], page: async () => ({ status: 403 }), ask: async () => null }, 9000);
+  a.ok(JSON.parse(fs.readFileSync(f, 'utf8')).some(r => r[0] === 'a.usda.gov'));
+  S.REFUSED.clear(); S.keepIn(f); a.ok(S.REFUSED.has('a.usda.gov'));
+  for (const bad of ['{', '{}', 'null', '[["x y",1],[5,5],null]', JSON.stringify([['old.gov', Date.now() - 90000000], ['later.gov', Date.now() + 9e7]])]) { fs.writeFileSync(f, bad); S.REFUSED.clear(); a.equal(S.keepIn(f), 0, bad); }
+  S.REFUSED.clear(); S.keepIn('');
+});
+test("a maker's page for another country is used only when that country is asked about", () => {
+  const u = 'https://www.samsung.com/uk/support/x';
+  a.equal(S.abroadOk(u, 'Why is my washer not draining?'), false); a.equal(S.abroadOk(u, 'Why is my washer in England not draining?'), true);
+  a.equal(S.abroadOk('https://www.samsung.com/ie/support/x', 'phone warranty'), false); a.equal(S.abroadOk('https://www.samsung.com/us/support/x', 'phone warranty'), true);
+  a.equal(S.abroadOk('https://www.dmv.gov/ca/x', 'car title'), true);
+});
+test('a sentence that praises incentives or tax credits is not shown when nobody asked about them', async () => {
+  S.REFUSED.clear(); const line = 'In moderate climates a heat pump is a no-brainer, especially with government incentives.';
+  const x = { search: async (_q, _m, only) => only ? [] : [{ url: 'https://www.familyhandyman.com/x' }], page: async () => PAGE([line]), ask: async sys => sys === S.STANDS ? YES : backs(line) };
+  const r = await S.find('Should I replace my gas furnace with a heat pump?', 'Yes, in moderate climates a heat pump makes sense.', '', x, 9000);
+  a.equal(r.found, null); a.match(S.summary(r.log), /^old offer/);
+});
