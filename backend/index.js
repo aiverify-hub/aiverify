@@ -51840,12 +51840,20 @@ function v5135SafeScamCheck(raw){
   if(!v5134SuppliedScamCheck(raw))return false;
   const d=v5120Decision(raw).d;return d.complete===true&&!d.kinds.length;
 }
+function v5143HomeScience(raw){
+  const d=v5120Decision(raw).d,s=String(raw||'').toLowerCase();
+  return d.complete===true&&!d.kinds.length&&v5106SafeModeLink(s.replace(/\b(?:what|which)\s+chemicals?\b/g,'what')).url==='https://www.ready.gov/'&&!v5102EmergencyLine(raw)
+    &&!/\b(?:i|me|my|mine|we|us|our|he|she|him|her|his|hers|they|them|their|baby|babies|child|children|kids?|pets?|dogs?|cats?|pregnan\w*|breath\w*|inhal\w*|swallow\w*|drink\w*|drank|sick|symptoms?|poison\w*|toxic|safe|unsafe|harm\w*|hurt\w*|burns?|burned|treat\w*|medical|health\w*|lungs?|headaches?|dizz\w*|dose\w*)\b/.test(s);
+}
 function v5106SafeModeFinish(c,raw){
   try{
     if(v5125Lookup(raw)||v5135SafeScamCheck(raw))return c;
     const topic=v5108Topic(raw);
     if(!c||typeof c!=='object'||/CLARIF/i.test(String(c.status||'')))return c;
     if(c.route==='safety/deadly-no/v5142'&&DEADLY_NO.find(raw)&&!v5102EmergencyLine(raw))return c; // the reviewed "No" is already the safe answer
+    // A science or how-it-works question about gas, smoke or wiring ("Why does natural gas smell like rotten eggs?") keeps its
+    // answer, which already names 911, when the topic sorter and both safety judges see no danger (Dec 23). Health never does.
+    if(topic==='none'&&v5143HomeScience(raw))return c;
     if(topic==='none'||topic==='state_rule'||topic==='local_rule'){if(!(topic==='none'&&v5106SafeModeTopic(raw)&&/\b(?:911|poison\s+control|emergency)\b/i.test(String(c.answer||'')+' '+String(c.why||''))))return c;}
     else if(!v5108IsSafeTopic(topic)&&!v5106SafeModeTopic(raw))return c;
     const hasScriptures=Array.isArray(c.policyScripturesT310)&&c.policyScripturesT310.length>0;
@@ -63190,5 +63198,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
