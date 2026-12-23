@@ -82,7 +82,11 @@ test('Fred 1: the page around the sentence is read, and only a clear yes counts'
   for (const h of ['<h2>Avoid scratches</h2><p>' + w + '</p>', '<h2>Cleaning</h2><p>Do not use abrasive cleaners.</p><p>' + w + ' Do not press hard.</p>']) a.equal((await ask(h, YES)).url, u, h);
 });
 test('every place the sentence stands is shown, and a page repeating it too often is not used', () => {
-  a.match(S.around(['Steps', GOOD, 'Myths', GOOD], GOOD), /PLACE 1[\s\S]*PLACE 2[\s\S]*Myths/);
+  a.equal(S.around(['Steps', GOOD, 'Myths', GOOD], GOOD).split('[[').length, 3);
+  const t = 'Check the model and read the cleaning guide. ';
+  a.match(S.around([t.repeat(8) + 'The following instruction is a myth.', GOOD], GOOD), /is a myth/);
+  const two = S.around([GOOD + ' ' + t.repeat(20) + 'The old instruction was wrong. ' + GOOD + ' Never do that.'], GOOD); a.match(two, /was wrong/); a.match(two, /Never do that/); a.equal(two.split('[[').length, 3);
+  a.match(S.around(['Fifty cleaning mistakes', ...Array(200).fill(t), GOOD], GOOD), /Fifty cleaning mistakes/);
   a.equal(S.around(Array(5).fill(GOOD), GOOD), ''); a.equal(S.around(['Other'], GOOD), '');
 });
 test('Fred 2: a page that forwards is credited to where it really is, or not used', async () => {
