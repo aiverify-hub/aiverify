@@ -51845,6 +51845,17 @@ function v5143HomeScience(raw){
   return d.complete===true&&!d.kinds.length&&v5106SafeModeLink(s.replace(/\b(?:what|which)\s+chemicals?\b/g,'what')).url==='https://www.ready.gov/'&&!v5102EmergencyLine(raw)
     &&!/\b(?:i|me|my|mine|we|us|our|he|she|him|her|his|hers|they|them|their|baby|babies|child|children|kids?|pets?|dogs?|cats?|pregnan\w*|breath\w*|inhal\w*|swallow\w*|drink\w*|drank|sick|symptoms?|poison\w*|toxic|safe|unsafe|harm\w*|hurt\w*|burns?|burned|treat\w*|medical|health\w*|lungs?|headaches?|dizz\w*|dose\w*)\b/.test(s);
 }
+// The registration date of a named website goes first in the explanation; help for a danger is never touched (Dec 23).
+function v5143SiteAgeFinish(c,raw){
+  try{
+    const line=require('./modules/site-age.cjs').line(raw);
+    if(!line||!c||c.status!=='ANSWERED'||v5120Decision(raw).d.kinds.length||(c.technicalDiagnostics||{}).v5109SafetyDecline)return c;
+    const field=clean(String(c.why||''))?'why':'explanation',had=clean(String(c[field]||''));
+    if(had.includes('Public record: '))return c;
+    c.why=c.explanation=line+(had?' '+had:'');c.suppressExplanation=false;c.hideExplanation=false;
+  }catch(_e){}
+  return c;
+}
 function v5106SafeModeFinish(c,raw){
   try{
     if(v5125Lookup(raw)||v5135SafeScamCheck(raw))return c;
@@ -52855,7 +52866,7 @@ function v3700FinalizePublicBody(raw,body,preview){
   });
   parsed.entries.forEach(function(entry){v5039SupplyRequestedPassages(input,entry.contract);v5038OptionalScripturePublication(input,entry.contract);v5022FinalizeScriptureProvenance(input,entry.contract);v5028PromoteValidatedBibleFallback(input,entry.contract);v5032PassagePublication(input,entry.contract);v5064ScriptureTextOnlyPublication(entry.contract);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   // BE_AIV_v5105: Scripture-led faith/moral answers run after every Scripture publication step above.
-  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5116PassagesForEchoedQuestion(entry.contract,input);v5116PassagesBeforeNoAnswer(entry.contract);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);v5111PruneOrphanDefinitions(entry.contract);v5113ScriptureLists(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  parsed.entries.forEach(function(entry){v5102ApplyAnswerCheck(entry.contract,input);v5102GriefSupport(entry.contract,input);v5102DistressSupport(entry.contract,input);v5102EmergencyFirst(entry.contract,input);v5102ScriptureWordUse(entry.contract,input);v5102MoralRetryRescue(entry.contract,input);v5116PassagesForEchoedQuestion(entry.contract,input);v5116PassagesBeforeNoAnswer(entry.contract);v5102ScriptureLed(entry.contract,input);v5102ScriptureLocationFact(entry.contract);v5102FaithPracticalClean(entry.contract);v5102NoVerseMeaning(entry.contract,input);v5102DependsNotVerdict(entry.contract,input);v5102WetPhoneRiceSource(entry.contract,input);v5102ToxicYesPolarity(entry.contract,input);v5102NameModelSource(entry.contract);v5105HowToVideoButton(entry.contract,input);v5110MoralNoExplanation(entry.contract);v5106SafeModeFinish(entry.contract,input);v5143SiteAgeFinish(entry.contract,input);v5107StateRulesFinish(entry.contract,input);v5107SourceNameMatch(entry.contract);v5110EnochPassage(entry.contract,input);v5110PlainProviderNames(entry.contract);v5111PruneOrphanDefinitions(entry.contract);v5113ScriptureLists(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   parsed.entries.forEach(function(entry){
     const c=entry.contract,old=Array.isArray(c.validationErrors)?c.validationErrors:[];
     // Requested passage text replaced the earlier draft above, so errors found in that draft are stale: check what is shown.
@@ -56243,7 +56254,7 @@ const server=http.createServer(async (req,res)=>{
         if(measurementV5032)return v3700PublishInformationResponse(res,input,measurementV5032,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'deterministic-conversion/us-volume/v5032'});
         const personalThreatV5016=v5016PersonalThreatResponse(input);
         if(personalThreatV5016)return v3700PublishInformationResponse(res,input,personalThreatV5016,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/personal-threat/v5016'});
-        const declineV5109=await v5109EarlyDecline(input);if(requestState.aborted)return;
+        const declineV5109=(await Promise.all([v5109EarlyDecline(input),require('./modules/site-age.cjs').lookup(input)]))[0];if(requestState.aborted)return;
         if(declineV5109)return v3700PublishInformationResponse(res,input,declineV5109,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/decline/v5109'});
         // v3617: current federal senior-deduction questions are high-value money-saving requests.
         // Answer directly from the current Internal Revenue Service rule before slower source discovery.
