@@ -15,6 +15,7 @@ test('new and missing addresses are warnings, old ones are no proof',async()=>{
   a.equal(await ask('old-shop.com',web(200,'old-shop.com','1998-05-01T00:00:00Z')),'Public record: old-shop.com was registered on May 1, 1998. Age alone does not prove a site is honest.');
   a.match(await ask('gone-shop.com',web(404)),/no current registration was found for gone-shop\.com/);
   a.match(await ask('gone2.uk',web(404,'','','application/json','{"errorCode":404}')),/no current registration/);
+  a.equal(await ask('blank.uk',web(404)),'','only .com and .net send a blank official reply');
   a.equal(await ask('live-shop.com',web(404),false),'','the address still works, so nothing is said');
   a.match(S.withFact({input:'Q'},'Is unasked.com legit?').input,/^Q$/);
 });

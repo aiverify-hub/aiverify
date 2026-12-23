@@ -35,9 +35,10 @@ async function registries(get,now,ms){
   })();
   return list.job;
 }
-async function saysMissing(r){
+// The .com and .net registry (Verisign) sends that reply with the official type and no text; every other one sends errorCode 404.
+async function saysMissing(r,d){
   const type=String(r.headers&&r.headers.get('content-type')||'').toLowerCase();if(!/^application\/(?:rdap\+)?json\b/.test(type))return false;
-  const body=(await r.text()).trim();if(!body)return /rdap/.test(type);
+  const body=(await r.text()).trim();if(!body)return /rdap/.test(type)&&/\.(?:com|net)$/.test(d);
   try{return Number(JSON.parse(body).errorCode)===404;}catch(_){return false;}
 }
 function unknown(d,ms){
@@ -54,7 +55,7 @@ async function lookup(raw,opts={}){
       const r=await get(base+'domain/'+d,{headers:{accept:'application/rdap+json'},signal:AbortSignal.timeout(ms)});
       // "Not registered" needs the registry's own official form of that reply, and the address must also be unknown to the
       // internet's name system. A web page, a block or an outage that says 404 is never taken for it.
-      if(r.status===404){if(await saysMissing(r)&&await (opts.unknown||unknown)(d,ms))state='none';}
+      if(r.status===404){if(await saysMissing(r,d)&&await (opts.unknown||unknown)(d,ms))state='none';}
       else if(r.status===200){const j=await r.json(),named=String(j.ldhName||'').toLowerCase().replace(/\.$/,'');
         const e=(Array.isArray(j.events)?j.events:[]).find(x=>x&&x.eventAction==='registration'),t=Date.parse(e&&e.eventDate);
         if(named===d&&t>0&&t<=now){date=new Date(t).toISOString().slice(0,10);state='found';}}
