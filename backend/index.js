@@ -38571,7 +38571,8 @@ function v2998PlaceholderExplanation(value){
   return /\b(?:source or answer matching every stated qualifier was not available|a source matching every stated qualifier was not available|complete explanation could not be extracted|source-specific evidence needed|stronger accuracy wording requires|available candidates did not pass the relevance|generic review wording|no explanation was available)\b/i.test(clean(value));
 }
 function v2998ClockTimePresent(value){
-  const s=clean(value);
+  // "Matthew 17:21" is a verse, not a time of day (Dec 23: a live answer ended with a time zone).
+  const s=clean(value).replace(new RegExp(v2824BibleBookPattern().source+'\\.?\\s+\\d{1,3}:\\d{1,3}(?:\\s*(?:[-\u2013\u2014,;&]|and|or|to|through)\\s*(?:\\d{1,3}:)?\\d{1,3})*(?!\\s*[ap]\\.?m\\b)','gi'),' ').replace(/\b(?:verses?|chapters?|passages?)\s+\d{1,3}:\d{1,3}/gi,' ');
   return /\b(?:0?[1-9]|1[0-2])(?::[0-5]\d)?\s*(?:a\.?m\.?|p\.?m\.?)\b/i.test(s)||/\b(?:[01]\d|2[0-3]):[0-5]\d\b/.test(s);
 }
 function v2998TimeZonePresent(value){
@@ -63209,5 +63210,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={clock:v2998ClockTimePresent,homeScience:v5143HomeScience,gasAtHome:v5143GasAtHome,emergencyWords:v5102EmergencyLineWords,io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};

@@ -48,3 +48,7 @@ test('a gas smell at home is recognized in whatever words; a car, tap water or c
 test('a gas science question keeps its answer only after both safety judges answered; without them the warning stays', () => {
   for (const q of ['Why does natural gas smell like rotten eggs?', 'My furnace smells like gas', 'Is natural gas toxic to breathe?']) a.equal(T.homeScience(q), false, q);
 });
+test('a verse number is never read as a time of day; a real time still is', () => {
+  for (const s of ['Matthew 17:21 is left out of some translations', 'See John 14:27 and 16:33.', 'Psalm 23:4, 10:14; 1 Peter 15:10-12', 'Mark 11:22-24 and Isaiah 10:15', 'The verse 17:21 is missing']) a.equal(T.clock(s), false, s);
+  for (const s of ['The game starts at 7:30 p.m.', 'The train leaves at 17:21', 'Mark arrives at 14:30', 'Read John 14:27 before the 18:30 service', 'It opens at 9 am']) a.equal(T.clock(s), true, s);
+});
