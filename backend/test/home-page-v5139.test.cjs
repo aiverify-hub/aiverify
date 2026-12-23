@@ -8,7 +8,7 @@ function harness(){
  vm.createContext(ctx);const start=html.indexOf('  const homeScanPages='),end=html.indexOf("  document.documentElement.setAttribute('data-aiv-r1-golden-lock'",start);vm.runInContext(html.slice(start,end),ctx);return {ctx,nodes,get,run:s=>vm.runInContext(s,ctx)};
 }
 test('home has exactly six ordered destinations and approved wording; pages parse',()=>{
- const nav=html.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];a.deepEqual([...nav.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]),['questions','how-to-videos','forms','images-videos','ad-scams','scriptures']);a.doesNotMatch(nav,/<textarea|versionBadge|resultBox/);a.match(nav,/check images, videos and ad scams/);
+ const nav=html.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];a.deepEqual([...nav.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]),['questions','how-to-videos','forms','images-videos','ad-scams','scriptures']);a.doesNotMatch(nav,/<textarea|versionBadge|resultBox/);a.match(nav,/check images, videos and ad scams/);a.match(nav,/<p class="homeAnswers"><a href="\/answers\/">/);
  for(const page of [html,words])for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new vm.Script(m[1]);a.match(html,/<title>AIVerify \| FE_AIV_v5143/);a.match(html,/&middot; <a href="#feedback">Feedback/);
 });
 test('hash routes select views, focus titles, keep results out of home and use the proper question box label',()=>{
