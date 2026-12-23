@@ -4,7 +4,7 @@
 const ASK=/\b(?:legit\w*|scams?|scammers?|fake|real|safe|trust\w*|fraud\w*|genuine|authentic|official|reliable|reputable|suspicious|phishing|rip-?offs?)\b/i;
 const TWO=/^(?:co|com|org|net|gov|ac|edu|me|ltd|plc|or|ne|go)$/;
 // The name before these belongs to a customer of the service, so the service's own age would mislead.
-const SHARED=/(?:^|\.)(?:myshopify\.com|wixsite\.com|weebly\.com|blogspot\.com|wordpress\.com|github\.io|netlify\.app|vercel\.app|web\.app|firebaseapp\.com|pages\.dev|workers\.dev|square\.site|godaddysites\.com|sites\.google\.com|etsy\.com|ebay\.com|facebook\.com|instagram\.com|bit\.ly|tinyurl\.com|t\.co)$/;
+const SHARED=/(?:^|\.)(?:(?:uk|us|eu|de|br|cn|gb|sa|za|ru|jpn|co)\.com|(?:uk|gb|se|jp|in)\.net|(?:eu|us|ae)\.org|myshopify\.com|wixsite\.com|weebly\.com|blogspot\.com|wordpress\.com|github\.io|netlify\.app|vercel\.app|web\.app|firebaseapp\.com|pages\.dev|workers\.dev|square\.site|godaddysites\.com|sites\.google\.com|etsy\.com|ebay\.com|facebook\.com|instagram\.com|bit\.ly|tinyurl\.com|t\.co)$/;
 const FILES=/\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|webp|txt|zip|exe|mp[34]|html?|js|py)$/;
 const DAY=864e5,kept=new Map();
 function hosts(raw){
@@ -16,7 +16,9 @@ function domainOf(raw){
   if(!ASK.test(String(raw||'')))return '';
   const found=[...new Set(hosts(raw).map(h=>{
     if(SHARED.test(h))return '';
-    const p=h.split('.');return p.length>2&&p[p.length-1].length===2&&TWO.test(p[p.length-2])?p.slice(-3).join('.'):p.slice(-2).join('.');
+    // Under a country ending (k12.ca.us) the part that was registered cannot always be told: then nothing is looked up.
+    const p=h.split('.');if(p.length<3||p[p.length-1].length>2)return p.slice(-2).join('.');
+    return TWO.test(p[p.length-2])?p.slice(-3).join('.'):'';
   }))];
   return found.length===1?found[0]:'';
 }
@@ -33,6 +35,15 @@ async function registries(get,now,ms){
   })();
   return list.job;
 }
+async function saysMissing(r){
+  const type=String(r.headers&&r.headers.get('content-type')||'').toLowerCase();if(!/^application\/(?:rdap\+)?json\b/.test(type))return false;
+  const body=(await r.text()).trim();if(!body)return /rdap/.test(type);
+  try{return Number(JSON.parse(body).errorCode)===404;}catch(_){return false;}
+}
+function unknown(d,ms){
+  const ask=new Promise(done=>{const r=new (require('node:dns').promises.Resolver)({timeout:ms,tries:1});r.resolveNs(d).then(()=>done(false),e=>done(!!e&&e.code==='ENOTFOUND'));});
+  return Promise.race([ask,new Promise(done=>{const t=setTimeout(()=>done(false),ms);if(t.unref)t.unref();})]);
+}
 async function lookup(raw,opts={}){
   const d=domainOf(raw),now=opts.now||Date.now(),get=opts.fetch||fetch,ms=opts.ms||2000;if(!d)return null;
   const had=kept.get(d);if(had&&now-had.at<(had.state?DAY:DAY/24))return had;
@@ -41,10 +52,12 @@ async function lookup(raw,opts={}){
     const map=await registries(get,now,ms),base=map&&map[d.split('.').pop()];
     if(base){
       const r=await get(base+'domain/'+d,{headers:{accept:'application/rdap+json'},signal:AbortSignal.timeout(ms)});
-      if(r.status===404)state='none';
+      // "Not registered" needs the registry's own official form of that reply, and the address must also be unknown to the
+      // internet's name system. A web page, a block or an outage that says 404 is never taken for it.
+      if(r.status===404){if(await saysMissing(r)&&await (opts.unknown||unknown)(d,ms))state='none';}
       else if(r.status===200){const j=await r.json(),named=String(j.ldhName||'').toLowerCase().replace(/\.$/,'');
         const e=(Array.isArray(j.events)?j.events:[]).find(x=>x&&x.eventAction==='registration'),t=Date.parse(e&&e.eventDate);
-        if(named===d&&t>0&&t<=now+DAY){date=new Date(t).toISOString().slice(0,10);state='found';}}
+        if(named===d&&t>0&&t<=now){date=new Date(t).toISOString().slice(0,10);state='found';}}
     }
   }catch(_){}
   const rec={d,date,state,at:now};if(kept.size>500)kept.clear();kept.set(d,rec);return rec;
