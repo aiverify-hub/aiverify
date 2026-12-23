@@ -52973,7 +52973,8 @@ async function v5143Settle(raw,body,got){
 // Bound to this question and to the exact words of the answer that was checked; any change of the answer drops it.
 function v5143SourceFor(raw,c){
   try{const sc=V5003_POLICY_CONTEXT.getStore(),s=sc&&sc.raw===String(raw)?sc.everydaySourceV5143:null;
-    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===clean(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s:null;}catch(_e){return null;}
+    return s&&s.url&&s.inputHash===v3700IntegrityHash(String(raw))&&s.answer===clean(c.answer)&&v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?s
+      :v5143SourceWanted(raw,Object.assign({},c,{source:'x — no external source verified',sourceUrl:''}))?require('./modules/answer-faults.cjs').endedCreditPage(raw,c.answer):null;}catch(_e){return null;}
 }
 async function v3700PublishInformationResponse(res,input,body,requestContext,finalizeAnalytics,extraHeaders,options){
   const scope=V5003_POLICY_CONTEXT.getStore();
@@ -63163,7 +63164,7 @@ function v5115PreparePublication(c,raw){
   else {let model='';try{model=v5102ModelLabel();}catch(_){}name=model?model+' — no external source verified':'AIVerify — no external source verified';}
   const pageV5143=basis==='NO_EXTERNAL_SOURCE_VERIFIED'?v5143SourceFor(raw,c):null;
   try{const s=basis==='NO_EXTERNAL_SOURCE_VERIFIED'&&V5003_POLICY_CONTEXT.getStore()?.everydaySourceV5143;if(s)c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5143Source:pageV5143?'PAGE':'NONE ('+String(s.step).slice(0,300)+')'});}catch(_e){}
-  if(pageV5143){name=pageV5143.name;url=pageV5143.url;basis='PAGE_READ_THIS_SCAN';}
+  if(pageV5143){name=pageV5143.name;url=pageV5143.url;basis=pageV5143.stored?'STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN':'PAGE_READ_THIS_SCAN';}
   if(/\b(?:Bible|KJV)\b/i.test(name)){name=url?(v3700ParsedSourceHost(url)||'Reference website'):'Scriptures';}
   // Cary (Dec 5): the source line names the companies only.
   name=p.wording(name).replace(/&#0?39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&').replace(/Claude \(Anthropic\)/g,'Anthropic').replace(/OpenAI \(ChatGPT\)/g,'OpenAI');

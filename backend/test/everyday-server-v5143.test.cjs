@@ -60,3 +60,11 @@ test('a saved Scripture answer that ends with a stray time zone is made again; o
   a.equal(T.libPut(q, good), true); a.equal(saved(), good);
   a.equal(T.libPut(q, make('Another answer.', {})), false); a.equal(saved(), good);
 });
+test('an ended federal tax credit names the IRS page that says so, and only then', () => {
+  const q = 'Can I still get a federal tax credit for solar panels?', no = 'No, not now: the federal credit is not allowed for solar put in service after December 31, 2025.';
+  const c = run(q, null, { answer: no, why: 'The credit ended.' });
+  a.equal(c.sourceUrl, 'https://www.irs.gov/credits-deductions/residential-clean-energy-credit'); a.match(c.sourceNote, /^Stored reference; not independently checked/); a.equal(c.sourceProvenanceV5115.referenceRetrievedThisScan, false);
+  const f = require('../modules/answer-faults.cjs').endedCreditPage;
+  a.match(f('Is there a tax credit for a new heat pump?', no).url, /home-improvement/);
+  for (const [x, y] of [[q, 'Yes, 30 percent through December 31, 2025.'], [q, 'No, it ended.'], ['Is there a state tax credit for solar panels?', no], ['Are free solar panels real?', no], ['Is there a tax credit for solar panels or a heat pump?', no], ['Do magnets work in space?', no]]) a.equal(f(x, y), null, x + y);
+});

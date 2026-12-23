@@ -118,7 +118,7 @@ function sourceForCheck(c,raw,scope,now=new Date()){
 function changingAmount(raw,quantifiedClaim,now=new Date()){
  const q=String(raw||'').trim();if(!q||q.length>160||NOT_PRICE.test(q))return false;
  const year=(q.match(/(?<![$\u00a3\u20ac]\s*|[\d.,])\b(?:1[6-9]\d\d|20\d\d)\b(?!\d|[.,]\d|\s*(?:(?:US|U\.S\.|American|Canadian|Australian)\s+)?(?:dollars?|cents?|percent|%|euros?|pounds?))/g)||[]).map(Number);if(year.some(y=>y<now.getFullYear()))return false;
- // A claim about money: an amount of money, or a percent change in a price, rate, wage or benefit. Nothing personal (\"my rent\").
+ // A claim about money: an amount of money, or a percent change in a price, rate, wage or benefit. Nothing personal ("my rent").
  if(quantifiedClaim)return !/\b(?:Us|us)\b/.test(q)&&!/\b(?:i|me|my|mine|myself|our|ours|we|your|yours|you|his|him|her|hers|their|theirs|they|them|he|she)\b/i.test(q)&&(/[$\u00a3\u20ac\u00a2]|\b(?:cents?|dollars?|pounds sterling|euros?)\b/i.test(q)||/%|\bpercent\b/i.test(q)&&/\b(?:prices?|costs?|(?:interest|mortgage|tax|exchange|inflation|unemployment|postage|postal|shipping|electric|electricity|utility|insurance|loan|savings|federal funds) rates?|fees?|fares?|wages?|salar(?:y|ies)|pay|benefits?|premiums?|postage|rent|inflation|tax(?:es)?|tolls?|tuition|deductibles?)\b/i.test(q));
  return /^(?:about |roughly )?(?:how much|what(?:'s|\u2019s| is| are) the)\b/i.test(q)&&/\b(?:postage|premiums?|fees?|fares?|tolls?|deductibles?|minimum wage|(?:interest|mortgage|mileage|exchange|unemployment|inflation|postage|postal|mailing|tax) rates?)\b/i.test(q);
 }
@@ -142,4 +142,15 @@ function withEndedCredits(payload,raw){
  if(!payload||typeof payload!=='object'||!ENERGY_BUY.test(String(raw||''))||JSON.stringify([payload.instructions,payload.input]).includes('ENDED FEDERAL TAX CREDITS'))return payload;
  return {...payload,input:Array.isArray(payload.input)?payload.input.concat([{role:'developer',content:ENDED_CREDITS}]):String(payload.input||'')+'\n'+ENDED_CREDITS};
 }
-module.exports={ENDED_CREDITS,withEndedCredits,changingAmount,asksPrice,PRICE_FRESHNESS_RULE,versesAreTheAnswer,priceQuestion,searchRecord,figureTokens,withLiveRule,liveRule,sourceForCheck,FAITH_RULES,SHOPPING_RULES,NUM,UNIT,withRangeStart,statesRange,withoutVerses,whereWords,shapeWhere,shapeFaith,informationOpening};
+// The IRS's own words for an ended credit, read on irs.gov Dec 23, 2026. Used only when the final answer says No and gives that same end date.
+const ENDED_CREDIT_PAGES=[
+  {ask:/\bsolar\b|\bgeothermal\b|\b(?:home|house|wall|battery)\s+(?:batter(?:y|ies)|storage)\b|\bpowerwall\b|\bwind turbine\b/i,date:/\bDec(?:ember|\.)?\s+31,\s+2025\b/i,url:'https://www.irs.gov/credits-deductions/residential-clean-energy-credit'} /* the page: "The credit is not available for any property placed in service after December 31, 2025." */,
+  {ask:/\bheat pumps?\b|\bwindows?\b|\bdoors?\b|\binsulation\b|\bfurnaces?\b|\bair condition(?:er|ers|ing)\b|\bwater heaters?\b/i,date:/\bDec(?:ember|\.)?\s+31,\s+2025\b/i,url:'https://www.irs.gov/credits-deductions/energy-efficient-home-improvement-credit'} /* the page: "You can claim the credit for improvements made through December 31, 2025." */
+];
+function endedCreditPage(raw,answer){
+  const q=String(raw||''),s=String(answer||'');
+  if(!/\btax credits?\b/i.test(q)||/\bstate\b|\blocal\b|\butility\b|\bleas(?:e|ed|ing)\b|\bbusiness\b/i.test(q)||!/^No\b/i.test(s.trim()))return null;
+  const fits=ENDED_CREDIT_PAGES.filter(x=>x.ask.test(q));
+  return fits.length===1&&fits[0].date.test(s)?{name:'IRS',url:fits[0].url,stored:true}:null;
+}
+module.exports={ENDED_CREDITS,endedCreditPage,withEndedCredits,changingAmount,asksPrice,PRICE_FRESHNESS_RULE,versesAreTheAnswer,priceQuestion,searchRecord,figureTokens,withLiveRule,liveRule,sourceForCheck,FAITH_RULES,SHOPPING_RULES,NUM,UNIT,withRangeStart,statesRange,withoutVerses,whereWords,shapeWhere,shapeFaith,informationOpening};
