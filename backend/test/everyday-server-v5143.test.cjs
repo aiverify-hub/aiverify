@@ -32,3 +32,10 @@ test('Fred 3: a changed minus sign drops the page', () => {
   const q = 'What temperature should I set my freezer to?', c = run(q, P(q, 'Set your freezer to -18 C.'), { answer: 'Set your freezer to 18 C.' });
   a.match(c.source, /no external source verified$/); a.equal(c.sourceUrl, '');
 });
+test('a busy search service gets one more try only inside the same time limit', async () => {
+  const real = global.fetch, busy = wait => { let n = 0; global.fetch = async () => { n++; await new Promise(d => setTimeout(d, wait)); return { ok: false, status: 429, json: async () => null }; }; return () => n; };
+  try {
+    let n = busy(900), t = Date.now(); a.deepEqual(await T.io.search('x', 2000), []); a.equal(n(), 1); a.ok(Date.now() - t < 1500);
+    n = busy(10); t = Date.now(); await T.io.search('x', 2600); a.equal(n(), 2); a.ok(Date.now() - t < 2600);
+  } finally { global.fetch = real; }
+});

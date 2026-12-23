@@ -52889,8 +52889,8 @@ function v5143Ordinary(raw,c){
 }
 const v5143Io={
   search:async function(query,ms,only,except){
-    const ask=function(){return fetch('https://api.exa.ai/search',{method:'POST',signal:AbortSignal.timeout(Math.max(500,ms)),headers:{'content-type':'application/json','x-api-key':envSecret('EXA_API_KEY')},body:JSON.stringify(Object.assign({query:query,type:'auto',numResults:10,userLocation:'US'},only?{includeDomains:only}:except&&except.length?{excludeDomains:except}:{}))});};
-    let r=await ask();if(r.status===429){await new Promise(function(done){setTimeout(done,700);});r=await ask();} // busy: one more try
+    const end=Date.now()+ms,ask=function(){return fetch('https://api.exa.ai/search',{method:'POST',signal:AbortSignal.timeout(Math.max(200,end-Date.now())),headers:{'content-type':'application/json','x-api-key':envSecret('EXA_API_KEY')},body:JSON.stringify(Object.assign({query:query,type:'auto',numResults:10,userLocation:'US'},only?{includeDomains:only}:except&&except.length?{excludeDomains:except}:{}))});};
+    let r=await ask();if(r.status===429&&end-Date.now()>1500){await new Promise(function(done){setTimeout(done,700);});r=await ask();} // busy: one more try
     const j=r.ok?await r.json():null,usd=Number(j&&j.costDollars&&j.costDollars.total);
     try{ANALYTICS_REVIEW_V2889.recordProviderOperation({provider:'exa',operation:'find a source page',actualRequest:true,requestCount:1,operations:1,status:r.ok?'COMPLETED':'FAILED',estimatedCostUsd:Number.isFinite(usd)?usd:0.007,costKnown:true,pricingSource:'search provider'});}catch(_e){}
     return j&&Array.isArray(j.results)?j.results:[];
@@ -63169,5 +63169,5 @@ function v5115LocalDefinitionsOnly(c){
   return defs.length>0&&String(c.supportingInformation||'').replace(/\.$/,'')==='Definitions: '+defs.join(' | ');
 }
 
-if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
+if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={io:v5143Io,topic:v5108TopicClassifyCore,wanted:v5143SourceWanted,words:clean};
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
