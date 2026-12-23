@@ -33,7 +33,7 @@ test('a pass opens the list and marks scans, and nothing else',async()=>{
 test('the list itself opens with a pass and stays shut without one',async()=>{
   a.equal((await get('/analytics/export',{})).statusCode,403);
   const r=await get('/analytics/export',{'x-aiv-review-pass':(await issue()).pass});a.equal(r.statusCode,200);
-  a.equal((await get('/analytics/visits',{})).statusCode,403);const v=await get('/analytics/visits',{'x-aiv-review-pass':(await issue()).pass});a.equal(v.statusCode,200);a.deepEqual(Object.keys(json(v).days[0]),['day','opened','tapped','used','left','answers','asked']);
+  a.equal((await get('/analytics/visits',{})).statusCode,403);const v=await get('/analytics/visits',{'x-aiv-review-pass':(await issue()).pass});a.equal(v.statusCode,200);a.deepEqual(Object.keys(json(v).days[0]),['day','opened','tapped','used','left','answers','asked','buttons']);
 });
 test('a changed, expired, future, over-long or wrongly used pass is refused, and a new admin token cancels old passes',async()=>{
   const {pass}=await issue(),[p,sig]=pass.split('.');

@@ -35,7 +35,7 @@ test('one connection cannot use up everyone\u2019s share, and its address is nev
 test('Answer Pages are counted apart from the site, and every one carries the count',async()=>{const x=setup();
  await x.send({events:['opened','opened:answers']});await x.send({events:['opened','opened:answers']});await x.send({events:['engaged','tapped','tapped:answer-ask']});
  await x.send({events:['opened','opened:home']});await x.send({events:['opened','opened:home']});await x.send({events:['engaged','tapped','tapped:questions']});
- a.deepEqual(x.counter.summary()[0],{day:'2026-12-21',opened:2,tapped:1,used:0,left:1,answers:2,asked:1});
+ a.deepEqual(x.counter.summary()[0],{day:'2026-12-21',opened:2,tapped:1,used:0,left:1,answers:2,asked:1,buttons:{questions:1,'how-to-videos':0,forms:0,'images-videos':0,'ad-scams':0,scriptures:0,answers:0}});
  const dir=path.join(__dirname,'../../answers');for(const f of fs.readdirSync(dir).filter(f=>f.endsWith('.html')))a.ok(fs.readFileSync(path.join(dir,f),'utf8').includes('<script src="/visit-count.js" defer></script><script src="/answers/visits.js" defer></script>'),f);
 });
 test('the Answer Page script skips our own devices, and counts one open and one ask',()=>{const code=['../../visit-count.js','../../answers/visits.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
@@ -43,3 +43,13 @@ test('the Answer Page script skips our own devices, and counts one open and one 
   vm.createContext(c);vm.runInContext(code[0],c);c.AivVisits=c.window.AivVisits;vm.runInContext(code[1],c);click();click();return sent;};
  a.equal(JSON.stringify(run(false)),JSON.stringify([['https://aiverify-backend.onrender.com/visit-count','opened','opened:answers'],['https://aiverify-backend.onrender.com/visit-count','engaged','tapped','tapped:answer-ask']]));a.equal(run(true).length,0);
 });
+test('every home page button and link is counted by name and shown in Scan Review',async()=>{const page=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),nav=page.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];
+ const names=[...nav.matchAll(/<a href="([^"]*)"/g)].map(m=>m[1].startsWith('#')?m[1].slice(1):'answers');a.equal(names.length,7);assertTap(page);
+ const x=setup();for(const n of names)a.equal((await x.send({events:['engaged','tapped','tapped:'+n]})).status,200,n);
+ const buttons=x.counter.summary()[0].buttons;a.deepEqual(Object.keys(buttons).sort(),[...names].sort());a.ok(Object.values(buttons).every(n=>n===1));
+ const src=page.slice(page.indexOf('async function aivLoadVisits'),page.indexOf('\n',page.indexOf('async function aivLoadVisits')));
+ const make=tag=>({tag,kids:[],textContent:'',append(...k){this.kids.push(...k);},replaceChildren(...k){this.kids=k;}}),root=make('root');
+ const load=vm.runInNewContext('('+src.trim()+')',{fetch:async()=>({ok:true,json:async()=>({days:x.counter.summary()})}),BACKEND_BASE_URL:'',aivReviewAdminHeaders:()=>({}),el:()=>root,document:{createElement:make}});await load();
+ a.deepEqual(root.kids.map(k=>k.tag),['h2','table','h2','table']);const rows=root.kids[3].kids;a.equal(rows.length,15);a.deepEqual(rows[0].kids.map(k=>k.textContent),['Day (Eastern)','Questions','How-To Videos','Forms','Images & Videos','Ad Scams','Scriptures','Popular answers']);a.deepEqual(rows[1].kids.map(k=>k.textContent).slice(1),Array(7).fill('1'));a.equal(root.kids[1].kids[1].kids[2].textContent,'7');
+});
+function assertTap(page){a.match(page,/homeVisits\.tap\(a\.hash\.slice\(1\)\|\|'answers'\)/);}
