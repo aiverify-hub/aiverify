@@ -63133,7 +63133,7 @@ function v5115PreparePublication(c,raw){
   delete c.sourceDecisionV3700;
   c.sourceProvenanceV5115={basis,referenceRetrievedThisScan:basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN'?false:pageV5143?true:null};
   if(basis==='STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN')c.sourceNote='Stored reference; not independently checked during this scan.';
-  else if(pageV5143)c.sourceNote='The page says: “'+pageV5143.quote+'”';
+  else if(pageV5143)c.sourceNote='“'+pageV5143.quote+'”';
   else delete c.sourceNote;
   v3700NormalizeSourceContract(raw,c);
   v5115AssertPublication(c,raw);

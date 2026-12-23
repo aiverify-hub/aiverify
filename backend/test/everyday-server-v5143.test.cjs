@@ -10,7 +10,7 @@ const Q = 'Do magnets work in space?', P = (raw, answer) => ({ inputHash: B.v370
 
 test('a matched page is shown with its name, link and words', () => {
   const c = run(Q, P(Q, 'Yes, magnets work in space.'));
-  a.equal(c.source, 'NASA'); a.equal(c.sourceUrl, 'https://www.nasa.gov/x'); a.match(c.sourceNote, /^The page says: “Magnets operate/);
+  a.equal(c.source, 'NASA'); a.equal(c.sourceUrl, 'https://www.nasa.gov/x'); a.match(c.sourceNote, /^“Magnets operate/);
 });
 test('a page matched to another answer or another question is never shown', () => {
   for (const p of [P(Q, 'Yes, always.'), P('Other question here?', 'Yes, magnets work in space.'), { ...P(Q, 'Yes, magnets work in space.'), url: '' }, null]) {
