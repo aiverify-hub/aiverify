@@ -152,6 +152,8 @@ function endedCreditPage(raw,answer){
   if(!/\btax credits?\b/i.test(q)||/\bstate\b|\blocal\b|\butility\b|\bleas(?:e|ed|ing)\b|\bbusiness\b/i.test(q)||!/^No\b/i.test(s.trim()))return null;
   const fits=ENDED_CREDIT_PAGES.filter(x=>x.ask.test(q));
   if(fits.length!==1||ENDED_CREDIT_PAGES.some(x=>x!==fits[0]&&x.ask.test(s))||/\b(?:before|prior to)\s+(?:Jan|Dec)/i.test(s)||!/\b(?:after|through|until|ended(?:\s+on)?|expired(?:\s+on)?)\s+Dec(?:ember|\.)?\s+31,\s+2025\b/i.test(s))return null;
-  return fits[0].ask.test(s)?{name:'IRS',url:fits[0].url,stored:true}:null;
+  const items=t=>new Set([...String(t).matchAll(new RegExp(fits[0].ask.source,'gi'))].map(m=>m[0].toLowerCase().replace(/ies$/,'y').replace(/(?:er|ers|ing|s)$/,'')));
+  const asked=items(q),said=items(s);
+  return asked.size&&said.size===asked.size&&[...asked].every(x=>said.has(x))?{name:'IRS',url:fits[0].url,stored:true}:null;
 }
 module.exports={ENDED_CREDITS,endedCreditPage,withEndedCredits,changingAmount,asksPrice,PRICE_FRESHNESS_RULE,versesAreTheAnswer,priceQuestion,searchRecord,figureTokens,withLiveRule,liveRule,sourceForCheck,FAITH_RULES,SHOPPING_RULES,NUM,UNIT,withRangeStart,statesRange,withoutVerses,whereWords,shapeWhere,shapeFaith,informationOpening};
