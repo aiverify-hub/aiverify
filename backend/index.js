@@ -26999,6 +26999,8 @@ function v5107FaithBody(body){
 // The same for a one-word Yes or No saved, before the full-sentence rule, above an explanation that limits it. Each is made again once.
 function v5143SavedStale(row){
   const body=String(row&&row.body||'');if(body.includes('"clockTimeZoneRule":"FALLBACK_ZONE_CONTEXT_ADDED"'))return true;
+  // Dec 23 (20-video test): a saved answer that ties marks on the body to the dead (Leviticus 19:28 ties only cuttings) is made again once.
+  try{if(!row.ownCondition&&v3700ContractLines(body).entries.some(function(e){const a=String(e.contract&&e.contract.answer||'');return /\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a);}))return true;}catch(_e){return false;}
   try{return !(row&&row.fullSentence)&&v3700ContractLines(body).entries.some(function(e){return v5143LimitedWord(e.contract);});}catch(_e){return false;}
 }
 function v5107FaithLibraryGet(input){
@@ -27013,7 +27015,7 @@ function v5107FaithLibraryPut(input,body){
   try{const dir=v5107FaithLibraryDir();require('fs').mkdirSync(dir,{recursive:true});const file=require('path').join(dir,key+'.json');
     let kept=null;try{kept=JSON.parse(require('fs').readFileSync(file,'utf8'));}catch(_e){}
     if(kept&&kept.policy===FAITH_LIBRARY_POLICY_V5107&&!v5143SavedStale(kept))return false; // the first verified answer is kept; improving one means removing its file or changing the policy
-    const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,fullSentence:true,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
+    const tmp=file+'.'+process.pid+'.tmp';require('fs').writeFileSync(tmp,JSON.stringify({policy:FAITH_LIBRARY_POLICY_V5107,fullSentence:true,ownCondition:true,question:String(input).slice(0,300),savedAt:new Date().toISOString(),backend:VERSION,body:text}));require('fs').renameSync(tmp,file);return true;}catch(_e){return false;}
 }
 function v3054FinalizedExactCachePut(input,requestContext,body){
   const ttl=v3054FinalizedExactCacheTtlMs(input),key=v3054FinalizedExactCacheKey(input,requestContext),text=String(body||'');
@@ -55947,6 +55949,8 @@ function checkVideoPublicSuggestRoomPh1(name){try{return require('fs').statSync(
 // Saved answers made before "Is it real?" only said AIVerify can't help, so they are checked again when that check is on.
 // A "not established" answer is looked at again after 30 days, because new evidence may have come out.
 function checkVideoStaleRealPh1(pub){
+  // Dec 23 (20-video test): a saved question back to the viewer, or marks on the body tied to the dead, is checked again once.
+  if(pub&&!pub.ownCondition&&Array.isArray(pub.teachings)&&pub.teachings.some(function(t){const a=String(t&&t.answer||'');return /^[^.!?]*\?/.test(a)||(/\b(?:tattoo\w*|mark(?:s|ing|ings)?)\b/i.test(a)&&/\b(?:dead|mourning)\b/i.test(a));}))return true;
   const on=!!process.env.GEMINI_API_KEY&&process.env.AIV_CHECK_VIDEO_REAL!=='0';
   if(pub&&(pub.realCheck||pub.talkOnly)&&!on)return true; // switched off: saved answers are not shown either
   if(pub&&pub.realCheck)return pub.realCheck.real==='not_established'&&!(Date.now()-Date.parse(pub.realCheck.at)<30*86400000);
@@ -56075,7 +56079,7 @@ async function checkVideoHandlePublicPh1(req,res,u){
   try{
     const r=await cv.run({url:yt.url},{shouldStop:function(){return state.closed;},policy:CHECK_VIDEO_PUBLIC_POLICY_PH1});
     if(r&&r.stage==='budget'&&/daily/i.test(String(r.error||'')))r.error='Check Video has reached its limit for today. Please try again tomorrow.';
-    const pub=checkVideoPublicResultPh1(r);
+    const pub=checkVideoPublicResultPh1(r);pub.ownCondition=true;
     if(r&&r.ok===true&&!r.stoppedEarly&&r.video&&/^[A-Za-z0-9_-]{11}$/.test(String(r.video.videoId||''))){
       if(CHECK_VIDEO_PUB_CACHE_PH1.size>=CHECK_VIDEO_PUB_RULES_PH1.cacheMax)CHECK_VIDEO_PUB_CACHE_PH1.delete(CHECK_VIDEO_PUB_CACHE_PH1.keys().next().value);
       CHECK_VIDEO_PUB_CACHE_PH1.set(r.video.videoId,{at:Date.now(),pub:pub});

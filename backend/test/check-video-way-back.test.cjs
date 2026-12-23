@@ -25,3 +25,9 @@ test('switched off, saved answers are not shown either; unsettled ones are redon
   assert.equal(keep({}, real({})), false); assert.equal(keep({ GEMINI_API_KEY: 'x', AIV_CHECK_VIDEO_REAL: '0' }, real({})), false);
   assert.equal(keep(on, real({ real: 'not_established' }, day(29))), true); assert.equal(keep(on, real({ real: 'not_established' }, day(31))), false); assert.equal(keep(on, real({}, day(300))), true);
 });
+test('a saved question back, or marks tied to the dead, is checked again once (Dec 23)', () => {
+  const keep = (answer, extra) => { const r = reader(on); r.put(ID, Object.assign({}, base, { policy: POLICY, teachings: [{ answer }] }, extra)); return !!r.get(ID); };
+  const back = 'Which part of Scriptures do you mean: a specific book or the whole?', tied = 'One law given to Israel forbids marks cut in the skin in connection with mourning the dead.';
+  assert.equal(keep(back), false); assert.equal(keep(tied), false); assert.equal(keep(tied, { ownCondition: true }), true);
+  assert.equal(keep('Yes, Scriptures say so.'), true); assert.equal(keep('Scriptures say the mark of the beast is given on the hand or forehead.'), true);
+});

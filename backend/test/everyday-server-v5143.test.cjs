@@ -74,6 +74,9 @@ test('a misleading one-word answer saved before the rule is made again once; oth
   const q1 = 'Is every kind of anger wrong for a believer?', word = make('Yes.', 'Not every anger is wrong; it depends on what it leads to.'), full = make('No, not every anger is wrong; it depends on what it leads to.', 'It depends on what it leads to.');
   old(q1, word); a.equal(T.libGet(q1), ''); a.equal(T.libPut(q1, full), true); a.equal(JSON.parse(fs.readFileSync(T.libFile(q1), 'utf8')).body, full);
   const q2 = 'Is it right to keep a promise to a friend?'; old(q2, make('Yes.', 'Keeping a promise shows faithfulness.')); a.equal(T.libPut(q2, full), false);
+  // Dec 23: an old saved tattoo answer that ties marks to the dead is made again once; a new one is kept.
+  const q4 = 'Is getting a tattoo a sin?', tied = make('One law given to Israel forbids marks cut in the skin in connection with the dead.'); old(q4, tied); a.equal(T.libGet(q4), '');
+  const apart = make('Scriptures have one law about this, given to Israel: it forbids marking the skin, and it separately forbids cutting the body in mourning for the dead.'); a.equal(T.libPut(q4, apart), true); a.equal(JSON.parse(fs.readFileSync(T.libFile(q4), 'utf8')).body, apart); a.equal(T.libPut(q4, tied), false);
   const q3 = 'Is it wrong to skip a promise to a friend?'; a.equal(T.libPut(q3, word), true); a.equal(T.libPut(q3, full), false);
 });
 test('the finished page never keeps the misleading word when the rewrite was rejected', () => {
