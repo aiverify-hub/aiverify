@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const PAGES=['home','questions','how-to-videos','forms','images-videos','image','ad-scams','scriptures','words','check-video','help','about','feedback'];
-const BUTTONS=['questions','how-to-videos','forms','images-videos','ad-scams','scriptures'];
+const PAGES=['home','questions','how-to-videos','forms','images-videos','image','ad-scams','scriptures','words','check-video','help','about','feedback','answers'];
+const BUTTONS=['questions','how-to-videos','forms','images-videos','ad-scams','scriptures','answer-ask'];
 const TOOLS=['questions','how-to-videos','forms','image','ad-picture','ad-scams','scriptures-ask','scriptures-find','words','check-video'];
 const EVENTS=new Set(['opened','tapped','used','engaged',...PAGES.map(x=>'opened:'+x),...BUTTONS.map(x=>'tapped:'+x),...TOOLS.map(x=>'used:'+x)]);
 const automated=ua=>/bot|crawler|spider|headless|webdriver|playwright|puppeteer|selenium|lighthouse|curl|wget|python|node-fetch/i.test(String(ua||''));
@@ -9,7 +9,7 @@ const day=now=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year
 module.exports=function createVisits(deps){
  const file=path.join(deps.dir,'visit-counts.json');let windowAt=0,requests=0,salt='',seen=new Map();
  function read(){if(!fs.existsSync(file))return {};const data=JSON.parse(fs.readFileSync(file,'utf8'));if(!data||Array.isArray(data)||typeof data!=='object')throw Error('Invalid visit totals');for(const [d,events]of Object.entries(data)){if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!events||typeof events!=='object'||Array.isArray(events))throw Error('Invalid visit day');for(const [e,n]of Object.entries(events))if(!EVENTS.has(e)||!Number.isSafeInteger(n)||n<0)throw Error('Invalid visit count');}return data;}
- function summary(){const data=read(),now=new Date(day(new Date(deps.now?deps.now():Date.now()))+'T12:00:00Z');return Array.from({length:14},(_,i)=>{const d=new Date(now.getTime()-i*86400000).toISOString().slice(0,10),r=data[d]||{};return {day:d,opened:r.opened||0,tapped:r.tapped||0,used:r.used||0,left:Math.max(0,(r.opened||0)-(r.engaged||0))};});}
+ function summary(){const data=read(),now=new Date(day(new Date(deps.now?deps.now():Date.now()))+'T12:00:00Z');return Array.from({length:14},(_,i)=>{const d=new Date(now.getTime()-i*86400000).toISOString().slice(0,10),r=data[d]||{};const answers=r['opened:answers']||0,asked=r['tapped:answer-ask']||0,opened=Math.max(0,(r.opened||0)-answers);return {day:d,opened,tapped:Math.max(0,(r.tapped||0)-asked),used:r.used||0,left:Math.max(0,opened-Math.max(0,(r.engaged||0)-asked)),answers,asked};});}
  async function route(req,res){
   const reply=(status,value)=>deps.send(res,status,'application/json; charset=utf-8',JSON.stringify(value),{'cache-control':'no-store'});
   if(req.method!=='POST')return reply(405,{ok:false});

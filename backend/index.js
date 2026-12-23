@@ -53677,10 +53677,10 @@ function v2872AnalyticsAuthorized(req,u){
   return v2872LocalAdminRequest(req);
 }
 // SCAN_REVIEW_PASS_V5134 (Cary, Dec 21): after the admin token is entered once, this computer gets a signed pass so the token
-// is not needed again for 180 days. It opens Scan Review only (read the list, mark scans Reviewed): never tester controls, new
+// is not needed again for 180 days. It opens Scan Review only (read the list, mark scans Reviewed, read the visit totals): never tester controls, new
 // rounds or cache resets. It is not the administrator name and 4-digit PIN, which is too weak to guard the scan history. It is
 // signed with a key made from the admin token, so changing that token in Render cancels every pass at once.
-const V5134_PASS_DAYS=180,V5134_PASS_PATHS=new Set(['/analytics/export','/analytics/review/update']);
+const V5134_PASS_DAYS=180,V5134_PASS_PATHS=new Set(['/analytics/export','/analytics/review/update','/analytics/visits']);
 function v5134PassSign(encoded){
   const key=v2872Crypto.createHmac('sha256',V2872_ANALYTICS_ADMIN_TOKEN).update('aiv-scan-review-pass-v1').digest();
   return v2872Crypto.createHmac('sha256',key).update(encoded).digest('hex');

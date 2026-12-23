@@ -32,3 +32,14 @@ test('one connection cannot use up everyone\u2019s share, and its address is nev
  for(let i=0;i<41;i++)last=await x.send({events:['opened','opened:home']});a.equal(last.status,429);who='203.0.113.8';a.equal((await x.send({events:['opened','opened:home']})).status,200);
  a.doesNotMatch(fs.readdirSync(x.dir).map(f=>fs.readFileSync(path.join(x.dir,f),'utf8')).join(''),/203\.0/);
 });
+test('Answer Pages are counted apart from the site, and every one carries the count',async()=>{const x=setup();
+ await x.send({events:['opened','opened:answers']});await x.send({events:['opened','opened:answers']});await x.send({events:['engaged','tapped','tapped:answer-ask']});
+ await x.send({events:['opened','opened:home']});await x.send({events:['opened','opened:home']});await x.send({events:['engaged','tapped','tapped:questions']});
+ a.deepEqual(x.counter.summary()[0],{day:'2026-12-21',opened:2,tapped:1,used:0,left:1,answers:2,asked:1});
+ const dir=path.join(__dirname,'../../answers');for(const f of fs.readdirSync(dir).filter(f=>f.endsWith('.html')))a.ok(fs.readFileSync(path.join(dir,f),'utf8').includes('<script src="/visit-count.js" defer></script><script src="/answers/visits.js" defer></script>'),f);
+});
+test('the Answer Page script skips our own devices, and counts one open and one ask',()=>{const code=['../../visit-count.js','../../answers/visits.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8'));
+ const run=ours=>{const sent=[];let click;const c={window:{},navigator:{userAgent:'Browser'},location:{hostname:'aiverify-tool.onrender.com'},localStorage:{getItem:k=>ours&&k==='aiv_ours_device'?'1':null},document:{visibilityState:'visible',addEventListener(){},querySelectorAll:()=>[{addEventListener:(_,f)=>click=f}]},Set,JSON,fetch:(u,o)=>{sent.push([u,...JSON.parse(o.body).events]);return Promise.resolve();}};
+  vm.createContext(c);vm.runInContext(code[0],c);c.AivVisits=c.window.AivVisits;vm.runInContext(code[1],c);click();click();return sent;};
+ a.equal(JSON.stringify(run(false)),JSON.stringify([['https://aiverify-backend.onrender.com/visit-count','opened','opened:answers'],['https://aiverify-backend.onrender.com/visit-count','engaged','tapped','tapped:answer-ask']]));a.equal(run(true).length,0);
+});
