@@ -6554,7 +6554,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         }
       }
       if(actionLinkUrl && /^https?:\/\//i.test(actionLinkUrl)) html+='<div class="aivActionLinkLine"><a class="aivActionLink" href="'+esc(actionLinkUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(actionLinkLabel||'Open Link')+'</a></div>';
-      if(c.askAgainV5146===true&&contracts.length===1) html+='<p class="aivAskAgain">For a fuller answer, try asking it another way, with a little more detail.</p>';
+      if(c.askAgainV5146===true&&contracts.length===1) html+='<p class="aivAskAgain">For additional information, try asking a slightly different question.</p>';
       const hasHelpfulActionOrVideoLink=(actionLinkUrl&&/^https?:\/\//i.test(actionLinkUrl))||!!howToVideoUrl;
       const genericOpenAISource=/^openai(?:\s+model\s+knowledge)?$/i.test(String(visibleSource||'').trim());
       // v2350: when practical help already includes a useful action/resource link or How-To Videos,
