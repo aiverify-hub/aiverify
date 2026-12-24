@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5145</title>
+<title>AIVerify | FE_AIV_v5146</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -477,6 +477,7 @@ button:active{transform:translateY(1px)}
 .faithSupportingNote{margin:3px 0 5px 18px;font-size:13px;line-height:1.25;color:#34424d;font-weight:800}
 .sourceToSupportingSpacer{height:6px}
 
+.aivTryAsking{margin:16px 0 6px}.aivTryAsking p{margin:0 0 8px;font-weight:bold}.aivTryAsking button{display:block;width:100%;max-width:420px;min-height:52px;padding:12px 16px;font:inherit;font-weight:bold;text-align:left;color:#123f68;background:#fff;border:2px solid #1d4e89;border-radius:12px;cursor:pointer}.aivTryAsking button:hover,.aivTryAsking button:focus{background:#eef4fb}
 .aivActionLinkLine{margin:9px 0 5px;text-align:left}.aivActionLink{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 15px;border-radius:9px;background:#1d6fb8;color:#fff!important;font-weight:900;text-decoration:none!important;box-shadow:0 2px 7px rgba(0,0,0,.16)}.aivActionLink:hover{text-decoration:underline!important}.aivActionLink:focus{outline:3px solid rgba(29,111,184,.25);outline-offset:2px}
 .err{color:#e74c3c;font-weight:900;font-size:24px}
 .version{position:absolute;top:12px;right:16px;max-width:46vw;font-size:13px;line-height:1.2;text-align:right;white-space:normal;color:#fff;opacity:.92;font-weight:700;text-shadow:0 1px 5px rgba(0,0,0,.24)}
@@ -1117,7 +1118,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5145</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5146</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1228,7 +1229,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5145";
+  const FRONTEND_VERSION="FE_AIV_v5146";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -6553,6 +6554,10 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         }
       }
       if(actionLinkUrl && /^https?:\/\//i.test(actionLinkUrl)) html+='<div class="aivActionLinkLine"><a class="aivActionLink" href="'+esc(actionLinkUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(actionLinkLabel||'Open Link')+'</a></div>';
+      const tryAsking=contracts.length===1&&/^[A-Z][A-Za-z' ,\u2019-]{9,109}\?$/.test(String(c.tryAskingV5146||''))?String(c.tryAskingV5146):'';
+      if(tryAsking) html+='<div class="aivTryAsking"><p>You could ask it this way:</p><button type="button" data-try-asking="'+esc(tryAsking)+'">'+esc(tryAsking)+'</button></div>';
+      const tryAdding=!tryAsking&&contracts.length===1&&/^[a-z][A-Za-z' ,\u2019-]{5,139}$/.test(String(c.tryAddingV5146||''))?String(c.tryAddingV5146):'';
+      if(tryAdding) html+='<div class="aivTryAsking"><p>For a better answer, ask again and include '+esc(tryAdding)+'.</p></div>';
       const hasHelpfulActionOrVideoLink=(actionLinkUrl&&/^https?:\/\//i.test(actionLinkUrl))||!!howToVideoUrl;
       const genericOpenAISource=/^openai(?:\s+model\s+knowledge)?$/i.test(String(visibleSource||'').trim());
       // v2350: when practical help already includes a useful action/resource link or How-To Videos,
@@ -7633,6 +7638,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     homeRoute();
     // V5139 visit totals: this computer's mark and any signed-in admin are left out.
     if(typeof AivVisits==='function')homeVisits=AivVisits({url:BACKEND_BASE_URL+'/visit-count',page:homePage,excluded:()=>aivOursDevice()||!!localStorage.getItem('aiv_beta_admin_session_v1')});
+    // V5146: tapping the suggested question puts it in the box and asks it.
+    document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-try-asking]');if(!b)return;const box=el('input');if(!box||el('analyzeBtn').disabled)return;box.value=b.getAttribute('data-try-asking');box.dispatchEvent(new Event('input',{bubbles:true}));newAnalyze();});
     for(const a of document.querySelectorAll('#homeNavigation a,#aboutScriptures a[href="/answers/"]'))a.addEventListener('click',()=>{if(homeVisits)homeVisits.tap(a.hash.slice(1)||'answers');});
   }
 
