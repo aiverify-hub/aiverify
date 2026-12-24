@@ -8016,12 +8016,7 @@ function looksLikeGibberishInput(value){
   if(words.length<=4 && compact.length>=6 && gibTokens.length>=1 && !looksLikeSemanticShortInput(raw)) return true;
   if(words.length<=3 && compact.length>=8 && symbolNoise+digitCount>=2 && !looksLikeSemanticShortInput(raw)) return true;
   if(letters>=8 && vowels/letters<0.18 && !looksLikeSemanticShortInput(raw)) return true;
-  // V5146: one or two words only. Every long real sentence repeats letters ("Am I praying the wrong way? Answer using Scriptures.").
-  // Longer text counts only when it holds no everyday word at all ("florb glorb blorg").
-  if((words.length<=2||!/\b(?:i|am|a|an|the|is|are|was|be|to|of|in|on|at|for|from|with|by|and|or|but|not|no|my|me|we|us|our|you|your|he|she|it|they|his|her|their|this|that|what|who|when|where|why|how|do|does|did|can|will|should|have|has|if|about|using|please|help)\b/i.test(raw)) && compact.length>=10 && !looksLikeSemanticShortInput(raw)){
-    const unique=new Set(compact.toLowerCase().split('')).size;
-    if(unique<=Math.max(5,Math.ceil(compact.length*0.55))) return true;
-  }
+  // V5146: counting how few different letters a text holds was removed; it rejected real requests ("Explain photosynthesis.").
   return false;
 }
 function looksLikeGenericCommandOnly(value){
@@ -53021,7 +53016,7 @@ function v5143SourceFor(raw,c){
 // V5146 (Cary, Dec 24, 2026): when we cannot answer because the question leaves something out or its meaning is unclear, one plain
 // line asks for it another way. Always the same words: no AI writes hints. Never under an answer, and never for someone in danger.
 const V5146_AGAIN='Please try asking it another way, with a little more detail.';
-const V5146_MISSING=/\bquestion\s+(?:does not|doesn[\u2019']?t|did not|didn[\u2019']?t)\s+(?:say|tell|identify|name|give|include)\b|\bnot enough (?:context|information|detail)|\b(?:isn[\u2019']?t|is not) enough (?:context|information|detail)|\bno (?:specific )?(?:act|action|conduct|details?|item|event|offer)\b[^.]{0,40}\b(?:described|given|named|included|provided)\b|\bdo not name (?:the act|what you)\b|\bno one can tell\b|^\s*(?:unclear|(?:we|i) (?:cannot|can[\u2019']?t) tell)\W*$/i;
+const V5146_MISSING=/\bquestion\s+(?:does not|doesn[\u2019']?t|did not|didn[\u2019']?t)\s+(?:say|tell|identify|name|give|include)\b|\bnot enough (?:context|information|detail)|\b(?:isn[\u2019']?t|is not) enough (?:context|information|detail)|\bno (?:specific )?(?:act|action|conduct|details?|item|event|offer)\b[^.]{0,40}\b(?:described|given|named|included|provided)\b|\bdo not name (?:the act|what you)\b|^\s*(?:unclear|(?:we|i) (?:cannot|can[\u2019']?t) tell)\W*$/i;
 function v5146Again(input,body,topic){
   try{
     if(v5102EmergencyLine(input)||v5116PersonHurtingPerson(input)||v5124HurtFixed(input)||v5108IsSafeTopic(topic))return body;

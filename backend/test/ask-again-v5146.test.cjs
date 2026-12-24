@@ -7,10 +7,10 @@ const x={v5102EmergencyLine:q=>/chest pain|dying/i.test(q),v5116PersonHurtingPer
 vm.createContext(x);vm.runInContext(cut('const V5146_AGAIN=','async function v3700PublishInformationResponse('),x);
 const run=(q,answer,o={})=>JSON.parse(x.v5146Again(q,JSON.stringify([{route:o.route||'f',answer,summary:'s'}]),o.topic))[0];
 test('when we cannot answer, the plain line is added and the answer stays',()=>{
-  for(const s of ['We cannot tell.','Unclear','We cannot say, because the question does not name the item.','There is not enough context.','No one can tell from this question whether he is lying.','Scriptures do not name the act, because no specific conduct was described in your question.','The question doesn\'t say what item you mean.']){const c=run('Will it fit?',s);a.equal(c.askAgainV5146,true,s);a.equal(c.answer,s);}
+  for(const s of ['We cannot tell.','Unclear','We cannot say, because the question does not name the item.','There is not enough context.','Scriptures do not name the act, because no specific conduct was described in your question.','The question doesn\'t say what item you mean.']){const c=run('Will it fit?',s);a.equal(c.askAgainV5146,true,s);a.equal(c.answer,s);}
 });
 test('an accurate answer never gets anything under it',()=>{
-  for(const s of ['Scriptures do not describe one correct form of prayer, so you can come to God as you are.','No, Scriptures say all have sinned.','Not settled: readers have conflicting interpretations.','Usually yes, but the question does not say what it is.','Paris','No one knows the day or the hour.'])a.equal(run('Am I praying wrong?',s).askAgainV5146,undefined,s);
+  for(const s of ['Scriptures do not describe one correct form of prayer, so you can come to God as you are.','No, Scriptures say all have sinned.','Not settled: readers have conflicting interpretations.','Usually yes, but the question does not say what it is.','Paris','No one can tell you the exact date of the return of Jesus.','No one knows the day or the hour.'])a.equal(run('Am I praying wrong?',s).askAgainV5146,undefined,s);
 });
 test('someone in danger never sees it',()=>{
   a.equal(run('Is my chest pain serious?','We cannot tell.').askAgainV5146,undefined);a.equal(run('Did he hit her?','We cannot tell.').askAgainV5146,undefined);a.equal(run('Is it bad?','We cannot tell.',{topic:'medical'}).askAgainV5146,undefined);
@@ -23,7 +23,7 @@ test('more than one result, or a failure, changes nothing',()=>{
 });
 test('real sentences are not taken for keyboard mashing, and nonsense still is',()=>{
   const g=cut('function looksLikeGibberishInput(','function looksLikeGenericCommandOnly('),y={clean:v=>String(v)};for(const n of [...new Set(g.match(/\b(?:looksLike|is)[A-Z]\w+(?=\()/g))])if(n!=='looksLikeGibberishInput')y[n]=()=>false;y.looksLikeGibberishToken=()=>false;vm.createContext(y);vm.runInContext(g,y);
-  for(const q of ['Am I praying the wrong way? Answer using Scriptures.','Am I a good person? Answer using Scriptures.','I am faint Answer using Scriptures.'])a.equal(y.looksLikeGibberishInput(q),false,q);
-  for(const q of ['florb glorb blorg','aaaa eeee iiii','zaza zizi zuzu'])a.equal(y.looksLikeGibberishInput(q),true,q);
+  for(const q of ['Am I praying the wrong way? Answer using Scriptures.','Am I a good person? Answer using Scriptures.','I am faint Answer using Scriptures.','Compare electric cars.','Explain photosynthesis.','Mississippi'])a.equal(y.looksLikeGibberishInput(q),false,q);
+  for(const q of ['asdf qwer','xkcdvbnm','bcdfgh'])a.equal(y.looksLikeGibberishInput(q),true,q);
 });
 test('the page shows only our own fixed words',()=>{a.match(page,/c\.askAgainV5146===true[^\n]*Please try asking it another way, with a little more detail\./);});
