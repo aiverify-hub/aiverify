@@ -61,8 +61,8 @@ test('How-To: a safety message is shown before the videos; without one the video
 });
 test('every Answer Page question that is live is in Samples',()=>{
  const S=harness().ctx.PUBLIC_SAMPLES,all=new Set(Object.values(S).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat()).map(x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,''))),dir=path.join(__dirname,'../../answers'),missing=[];
- // Said another way in Samples: a How-To job, and a question that needed clearer words.
- const other=new Set(['how do i use a 4foot level','am i praying the wrong way']);
+ // Said another way in Samples: a How-To job.
+ const other=new Set(['how do i use a 4foot level']);
  for(const d of fs.readdirSync(dir)){const f=path.join(dir,d,'index.html'),g=d.endsWith('.html')&&d!=='index.html'?path.join(dir,d):f;if(!fs.existsSync(g))continue;const t=fs.readFileSync(g,'utf8').match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').toLowerCase().replace(/[^a-z0-9 ]/g,'');if(!all.has(t)&&!other.has(t))missing.push(t);}
  a.deepEqual(missing,[]);
 });
