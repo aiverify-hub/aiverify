@@ -172,7 +172,7 @@ for(const kind of ['geo','population','tax','primary'])test('the '+kind+' correc
   B.correction('none');
 });
 test('version labels, CRLF and the audited bypasses remain correct',()=>{
-  a.equal(B.VERSION,'BE_AIV_v5144');a.doesNotMatch(source,/(?<!\r)\n/);
+  a.equal(B.VERSION,'BE_AIV_v5145');a.doesNotMatch(source,/(?<!\r)\n/);
   a.doesNotMatch(source.split('\n').filter(l=>!l.trimStart().startsWith('//')).join('\n'),/BE_AIV_v5134/);
   a.match(source,/const V5134_AD_SHAPE=/);a.match(source,/function v5134SearchLimit/);
   const contacts=source.slice(source.indexOf('const HELP_CONTACTS_V5126='),source.indexOf('globalThis.__aivServingV5102=true'));

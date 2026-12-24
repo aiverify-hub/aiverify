@@ -44,7 +44,7 @@ test('the Answer Page script skips our own devices, and counts one open and one 
  a.equal(JSON.stringify(run(false)),JSON.stringify([['https://aiverify-backend.onrender.com/visit-count','opened','opened:answers'],['https://aiverify-backend.onrender.com/visit-count','engaged','tapped','tapped:answer-ask']]));a.equal(run(true).length,0);
 });
 test('every home page button and link is counted by name and shown in Scan Review',async()=>{const page=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),nav=page.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];
- const names=[...nav.matchAll(/<a href="([^"]*)"/g)].map(m=>m[1].startsWith('#')?m[1].slice(1):'answers');a.equal(names.length,7);assertTap(page);
+ const names=[...nav.matchAll(/<a href="([^"]*)"/g)].map(m=>m[1].slice(1)).concat('answers');a.equal(names.length,7);a.match(page,/#homeNavigation a,#aboutScriptures a\[href="\/answers\/"\]/);assertTap(page);
  const x=setup();for(const n of names)a.equal((await x.send({events:['engaged','tapped','tapped:'+n]})).status,200,n);
  const buttons=x.counter.summary()[0].buttons;a.deepEqual(Object.keys(buttons).sort(),[...names].sort());a.ok(Object.values(buttons).every(n=>n===1));
  const src=page.slice(page.indexOf('async function aivLoadVisits'),page.indexOf('\n',page.indexOf('async function aivLoadVisits')));
