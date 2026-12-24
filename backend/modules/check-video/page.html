@@ -47,6 +47,7 @@
   .btn { font:800 14px Arial, Helvetica, sans-serif; padding:11px 18px; border:0; border-radius:9px; cursor:pointer; box-shadow:0 3px 9px rgba(0,0,0,.16); }
   .btn.go { background:#22b765; color:#fff; } .btn.clear { background:#fff; color:#17354c; border:2px solid #b8c4cc; } .btn.paste { background:#16a085; color:#fff; } .btn.samples { background:#aaa; color:#111; } .btn.blue { background:#3498db; color:#fff; }
   .btn[disabled] { opacity:.6; cursor:wait; }
+  /* same width, place and green as the front page buttons */ :root{--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){:root{--homeBtn:372px}} #go { width:var(--homeBtn); flex:0 0 var(--homeBtn); margin:0 calc(50% - var(--homeBtn)/2); padding:18px; font-size:25px; line-height:1.2; border-radius:15px; background:#188744; }
   .status { color:var(--muted); margin-top:10px; min-height:1.2em; text-align:center; font-size:15px; } .status:empty { display:none; }
   nav { margin-top:10px; } nav button { font:15px "Times New Roman", Times, serif; padding:7px 12px; margin-right:6px; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; cursor:pointer; }
   nav button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:700; }

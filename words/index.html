@@ -13,7 +13,7 @@ h1{font-size:34px;line-height:1.25;margin:0 0 16px}h2{font-size:26px;line-height
 button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",serif;padding:16px 22px;margin:16px 0 8px;border:2px solid #1d4e89;border-radius:12px;background:#1d4e89;color:#fff;cursor:pointer;text-decoration:none;max-width:100%;white-space:normal}button:disabled{opacity:.65;cursor:wait}button:hover,.ask:hover{background:#163c6a}:focus-visible{outline:3px solid #163c6a;outline-offset:4px}
 .answer{border:2px solid #1d4e89;background:#eef4fb;border-radius:12px;padding:16px 20px;margin-top:24px;overflow-wrap:anywhere}.answer:focus{outline:3px solid #65798e;outline-offset:3px}.verse{background:#fff;padding:12px 16px;border-radius:8px;margin:16px 0}.verse h3{font-size:22px;margin:0}.part{font-weight:bold}.small,footer{font-size:17px;color:#444}#shareStatus{font-size:18px}#result[hidden],button[hidden]{display:none}.differences{font-size:18px;padding-left:24px}
 @media(max-width:380px){main{padding:18px 16px 40px}h1{font-size:30px}.answer{padding:14px}button,.ask{width:100%}}
-.wordTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.wordTools button{font:700 18px Arial;padding:12px 2px;width:100%;margin:4px 0;background:#e6f1f8;color:#164b78;border:2px solid #a4bfce}.wordTools button:first-child{background:#fff;color:#333;border-color:#8a949c}#check{width:100%;background:#188744}dialog{max-width:calc(100vw - 32px);box-sizing:border-box}dialog button{font-size:18px;display:block} @media(max-width:340px){.wordTools{grid-template-columns:1fr 1fr}}
+.wordTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.wordTools button{font:700 18px Arial;padding:12px 2px;width:100%;margin:4px 0;background:#e6f1f8;color:#164b78;border:2px solid #a4bfce}.wordTools button:first-child{background:#fff;color:#333;border-color:#8a949c}:root{--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){:root{--homeBtn:372px}}#check{display:block;width:var(--homeBtn);max-width:none;margin-left:calc(50% - var(--homeBtn)/2);background:#188744;border-color:#188744}dialog{max-width:calc(100vw - 32px);box-sizing:border-box}dialog button{font-size:18px;display:block} @media(max-width:340px){.wordTools{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body><main>
@@ -33,7 +33,7 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 <a id="ask" class="ask" href="https://aiverify-tool.onrender.com/">Ask AIVerify if Scriptures say it another way</a><br>
 <button id="share" type="button">Make a picture to share</button><p id="shareStatus" role="status"></p>
 </section>
-<footer><p>In an emergency, call <a href="tel:911">911</a> &middot; <a href="/#help">Help contacts</a></p><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5143</p></footer>
+<footer><p>In an emergency, call <a href="tel:911">911</a> &middot; <a href="/#help">Help contacts</a></p><a href="https://aiverify-tool.onrender.com/answers/">More answers</a> · <a href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a><p>FE_AIV_v5144</p></footer>
 </main>
 <script src="/words/concordance.js"></script>
 <script src="/visit-count.js"></script>
@@ -75,7 +75,7 @@ async function searchWords(words=$('words').value,book){
   if(!book)wordVisits.use('words');const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;$('status').textContent='Checking the text…';
   try{
     const body=JSON.stringify({words,book,ours:stored(localStorage,'aiv_ours_device')==='1'});
-    const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5143'},body});
+    const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5144'},body});
     let r=await send(false);
     if(r.status===401&&mine===turn){
       memoryToken='';try{sessionStorage.removeItem(SESSION);}catch(_){}

@@ -70,6 +70,11 @@ test('route uses the visitor session, same origin and one zero-cost Ours/Visitor
   const ex=JSON.parse((await request(B,'/analytics/export',undefined,{'x-aiv-admin-token':'words-test-only'})).body).events.filter(e=>e.route==='words-check');
   a.equal(ex.length,2);a.deepEqual(ex.map(e=>e.ours),[false,true]);a.ok(ex.every(e=>e.providerUsage.length===1&&e.providerUsage[0].estimatedCostUsd===0&&!e.paidApiUse));a.ok(ex.every(e=>e.userVisibleResultExact.includes('love of money')));
 });
+test('look: missing words return found:false and are not recorded; found words are recorded once',async()=>{
+  const rows=async()=>JSON.parse((await request(B,'/analytics/export',undefined,{'x-aiv-admin-token':'words-test-only'})).body).events.filter(e=>e.route==='words-check').length,before=await rows();
+  for(const words of ['dinosaurs','can women preach','']){const r=await request(B,'/words-check',{words,look:true},headers);a.equal(r.statusCode,200);a.deepEqual(JSON.parse(r.body),{ok:true,found:false});}a.equal(await rows(),before);
+  const r=JSON.parse((await request(B,'/words-check',{words:'forgiveness',look:true},headers)).body);a.equal(r.status,'EXACT');a.equal(r.count,7);a.equal(await rows(),before+1);
+});
 test('route rejects invalid requests, escapes output and limits each connection',async()=>{
   a.equal((await request(B,'/words-check',undefined,headers)).statusCode,405);
   for(const body of [{words:''},{words:[]},{words:'x'.repeat(2001)},'{bad'])a.equal((await request(B,'/words-check',body,headers)).statusCode,400);
@@ -81,7 +86,7 @@ test('static page, links, version and script are valid',async()=>{
   new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   a.ok(!/innerHTML|https?:\/\/[^" ]+\.js|fonts\.google/.test(html));a.match(html,/c.width=c.height=1080/);a.match(html,/data.answer/);a.match(html,/result'\).focus/);
   for(const url of ['/words/','/words','/words/index.html']){const res=await request(B,url);a.equal(res.statusCode,200);a.ok(res.body.includes('<h1>Are These Words in Scriptures?</h1>'));}
-  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5143/);
+  a.match(fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),/FE_AIV_v5144/);
 });
 test.after(()=>{if(B)B.server.close();});
 
