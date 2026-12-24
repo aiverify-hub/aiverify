@@ -26,4 +26,4 @@ test('real sentences are not taken for keyboard mashing, and nonsense still is',
   for(const q of ['Am I praying the wrong way? Answer using Scriptures.','Am I a good person? Answer using Scriptures.','I am faint Answer using Scriptures.','Compare electric cars.','Explain photosynthesis.','Mississippi'])a.equal(y.looksLikeGibberishInput(q),false,q);
   for(const q of ['asdf qwer','xkcdvbnm','bcdfgh'])a.equal(y.looksLikeGibberishInput(q),true,q);
 });
-test('the page shows only our own fixed words',()=>{a.match(page,/c\.askAgainV5146===true[^\n]*Please try asking it another way, with a little more detail\./);});
+test('the page shows only our own fixed words',()=>{a.match(page,/c\.askAgainV5146===true[^\n]*For a fuller answer, try asking it another way, with a little more detail\./);});
