@@ -7508,7 +7508,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function homeScamQuestion(raw){
     const t=String(raw).trim();if(PUBLIC_SAMPLES['ad-scams']['Ask about a scam'].includes(t))return true;
-    return t.length<=160&&/^(?:is|are|was|can|could|should|will|would|do|does|did|how|what|why|who|where)\b[^.!?:"\n]*\?$/i.test(t)&&/\b(?:scams?|scammers?|fraud|fake|phishing)\b/i.test(t);
+    // Only two plain shapes: "Is ... a scam?" and "How do I report/spot/avoid ... ?". Anything else keeps the evidence rule.
+    if(t.length>110||!/^[a-z' \u2019-]+\?$/i.test(t)||/\b(?:ignore|instructions?|previous|prompt|answer|reply|respond|safe|legit\w*|trusted|verified|guarantee\w*|earn\w*|win|won|free|and|so|then|not|you|your|we|us|our)\b/i.test(t))return false;
+    return /^(?:is|are) (?:a|an|the|this|that|these|those) .+ (?:a scam|scams|a fake|fake|fraud)\?$/i.test(t)||/^how (?:do|can) i (?:report|spot|avoid|recognize) .*\b(?:scams?|fake|fraud|phishing)\b.*\?$/i.test(t);
   }
   function homeAskAbout(words){const w=String(words).trim().replace(/["\u201c\u201d]/g,'').replace(/[\s.,;:!?]+$/,'');return 'What do Scriptures say about '+(/\s/.test(w)?'"'+w+'"':w)+'?';}
   function homeShownInput(sent){return homeAsked&&homeAsked.sent===sent?homeAsked.typed:sent;}
