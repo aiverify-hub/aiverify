@@ -24,7 +24,7 @@ test('ours/admin callback, automation, hidden and prerendered pages are excluded
 test('admin-only integration and legal disclosure remain explicit',()=>{const source=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8');a.match(source,/pathname==='\/analytics\/visits'\)\{if\(!v2872AnalyticsAccess\(req,res,u\)\)return/);a.match(fs.readFileSync(path.join(__dirname,'../../legal.html'),'utf8'),/These are totals only; they do not say who you are/);});
 test('the home page starts the count, counts each button and each use, and skips our own computers',()=>{const page=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
  a.match(page,/homeVisits=AivVisits\(\{url:BACKEND_BASE_URL\+'\/visit-count',page:homePage,excluded:\(\)=>aivOursDevice\(\)\|\|!!localStorage\.getItem\('aiv_beta_admin_session_v1'\)\}\)/);
- a.match(page,/#homeNavigation a'\)\)a\.addEventListener\('click',\(\)=>\{if\(homeVisits\)homeVisits\.tap/);
+ a.match(page,/#homeNavigation a,[^\n]*?'\)\)a\.addEventListener\('click',\(\)=>\{if\(homeVisits\)homeVisits\.tap/);
  for(const tool of ['how-to-videos','scriptures-find','image','ad-picture'])a.ok(page.includes("homeVisits.use('"+tool+"')"),tool);
  a.doesNotMatch(page,/in the Scriptures/);
 });
