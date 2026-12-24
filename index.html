@@ -7466,7 +7466,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const hurt=/\b(?:suicid\w*|kill\w*|die|dying|dead|death|hurt\w*|abus\w*|rap(?:e|ed|ing)|beat\w*|hit|hits|weary|hopeless|despair\w*|depress\w*|alone|lonely|afraid|scared|terrified|hate|danger\w*|emergency|faint\w*|bleed\w*|blood|sick|pain|poison\w*|violen\w*|threat\w*|attack\w*|save|rescue|deliver|end (?:my|it)|life|live|living|help)\b/i;
     if(hurt.test(t)&&(all.length===1||mine))return '';
     // A few words about oneself ("I am faint") may be a plea, not a quotation.
-    if(mine&&all.length<5)return '';
+    if(all.length<5&&/^(?:i am|i['\u2019]?m|we are|we['\u2019]re|i (?:feel|need|want|can['\u2019]?t|cannot))\b(?! the\b)/i.test(t))return '';
     if(/^(?:is|are) .+ in (?:the )?(?:bible|scriptures?)\s*\?*$/i.test(t))return t;
     if(/^(?:where in (?:the )?(?:bible|scriptures?) does it say|does (?:the )?(?:bible|scriptures?) say|what verse says) ./i.test(t))return t;
     if(/^(?:is|are|am|was|were|can|could|should|shall|does|did|will|would|might|must|has|had)\b/i.test(t)||/^(?:do|have|may) (?:i|we|you|they|people|christians|the|scriptures?)\b/i.test(t))return '';
@@ -7536,6 +7536,17 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     return true;
   }
   // The count shows only near the limit, so nothing moves while someone types.
+  // The new tab is in front, so the safety message and the button to the videos are shown there.
+  function homeHowToNotice(tab,answer,url){
+    const D=tab.document,add=(parent,tag,text,css)=>{const n=D.createElement(tag);n.textContent=text;n.style.cssText=css;parent.append(n);return n;};
+    const view=D.createElement('meta');view.name='viewport';view.content='width=device-width,initial-scale=1';D.head.append(view);
+    D.title='Before you start | AIVerify';D.body.textContent='';D.body.style.cssText='margin:0;padding:40px 18px;background:#4a76a5;box-sizing:border-box';
+    const card=add(D.body,'div','','max-width:600px;margin:0 auto;padding:28px 22px;border-radius:20px;background:#fff;color:#17354c;text-align:center;overflow-wrap:anywhere;box-sizing:border-box');
+    add(card,'h1','Before you start','font:700 28px/1.25 Arial,sans-serif;margin:0 0 16px');
+    add(card,'p',answer,'font:26px/1.4 Georgia,serif;margin:0 0 26px');
+    const go=add(card,'a','Show the Videos','display:block;max-width:372px;margin:0 auto;padding:18px;border-radius:15px;background:#188744;color:#fff;text-decoration:none;font:700 25px/1.2 Arial,sans-serif;box-sizing:border-box');
+    go.href=url;go.rel='noopener noreferrer';go.focus();
+  }
   function homeCounts(){const meta=document.querySelector('.informationInputBox .meta');if(meta)meta.classList.toggle('nearLimit',input().value.length>homeLimit()*.9);}
   function homeSamples(box,key){
     setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='Choose an example, then change it if you wish.';el('sampleBackBtn').hidden=true;
@@ -7572,7 +7583,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const tab=window.open('about:blank','_blank');if(tab){tab.opener=null;tab.document.title='Finding videos';tab.document.body.textContent='Finding videos…';}
       const root=el('howToResult'),button=e.currentTarget.querySelector('button');button.disabled=true;root.hidden=false;root.textContent='Finding videos…';
       try{const d=await homeLocalRequest('/how-to-videos',{job});root.replaceChildren();if(d.answer){const note=document.createElement('p');note.textContent=d.answer;root.append(note);}
-        if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent='How-To Videos';root.append(link);if(tab&&!tab.closed)tab.location.replace(u.href);}else if(tab)tab.close();
+        if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent=d.answer?'Show the Videos':'How-To Videos';if(d.answer){link.className='homeSubmit';link.style.textAlign='center';link.style.textDecoration='none';}root.append(link);
+          // A safety message is shown first; the visitor goes on to the videos with the button.
+          if(tab&&!tab.closed){if(d.answer)homeHowToNotice(tab,d.answer,u.href);else tab.location.replace(u.href);}}else if(tab)tab.close();
       }catch(err){if(tab)tab.close();root.textContent=err.message;}finally{button.disabled=false;if(homePage==='how-to-videos'){root.focus();root.scrollIntoView({block:'start'});}}
     };
     window.addEventListener('hashchange',homeRoute);
