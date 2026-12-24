@@ -53026,7 +53026,7 @@ function v5146Wanted(input,c){
   if(!q||q.length>220||/https?:|www\.|@|\d{5}/i.test(q)||/^(?:Find the official form|Is this ad a scam\? Everything)/i.test(String(input)))return false;
   if(v5102EmergencyLine(input)||v5116PersonHurtingPerson(input)||v5124HurtFixed(input))return false;
   if(/^request-boundary\/unusable-input\//.test(String(c&&c.route||'')))return true;
-  if(/^\s*unclear\b|\b(?:cannot|can[\u2019']?t|could not|couldn[\u2019']?t|unable to|no way to)\s+(?:\w+\s+)?(?:tell|know|say|judge|determine|identify|answer)\b|\b(?:question|you)\s+(?:does not|doesn[\u2019']?t|did not|didn[\u2019']?t)\s+(?:say|identify|name|give|include)\b|\bnot enough (?:context|information|detail)/i.test(String(c&&c.answer||'')))return true;
+  if(/^\s*unclear\b|\b(?:cannot|can[\u2019']?t|could not|couldn[\u2019']?t|unable to|no way to)\s+(?:\w+\s+)?(?:tell|know|say|judge|determine|identify|answer)\b|\b(?:question|you)\s+(?:does not|doesn[\u2019']?t|did not|didn[\u2019']?t)\s+(?:say|identify|name|give|include)\b|\bnot enough (?:context|information|detail)|\b(?:cannot|can[\u2019']?t|could not) be (?:judged|told|known|determined|answered|given|identified)\b/i.test(String(c&&c.answer||'')))return true;
   if(/^\s*(?:yes|no)\b/i.test(String(c&&c.answer||'')))return false; // answered plainly
   return /^(?:(?:so|and|but|well|god|lord)[, ]+)?(?:am i|was i|did i|do i|have i|will i|is (?:he|she|it|this|that|my)|was (?:he|she|it|this|that)|are (?:they|these|those|we)|does (?:he|she|it)|did (?:he|she|it|they)|why (?:did|is|was|does) (?:it|he|she|this|that|they)|should (?:i|we))\b/i.test(q)&&q.split(/\s+/).length<=14;
 }
