@@ -477,7 +477,7 @@ button:active{transform:translateY(1px)}
 .faithSupportingNote{margin:3px 0 5px 18px;font-size:13px;line-height:1.25;color:#34424d;font-weight:800}
 .sourceToSupportingSpacer{height:6px}
 
-.aivTryAsking{margin:16px 0 6px}.aivTryAsking p{margin:0 0 8px!important;font-size:18px!important;line-height:1.35!important;font-weight:bold!important}.aivTryAsking button{display:block;width:100%;max-width:420px;min-height:52px;padding:12px 16px;font:inherit;font-weight:bold;text-align:left;color:#123f68;background:#fff;border:2px solid #1d4e89;border-radius:12px;cursor:pointer}.aivTryAsking button:hover,.aivTryAsking button:focus{background:#eef4fb}
+.aivAskAgain{margin:14px 0 6px!important;font-size:18px!important;line-height:1.35!important;font-weight:bold!important}
 .aivActionLinkLine{margin:9px 0 5px;text-align:left}.aivActionLink{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 15px;border-radius:9px;background:#1d6fb8;color:#fff!important;font-weight:900;text-decoration:none!important;box-shadow:0 2px 7px rgba(0,0,0,.16)}.aivActionLink:hover{text-decoration:underline!important}.aivActionLink:focus{outline:3px solid rgba(29,111,184,.25);outline-offset:2px}
 .err{color:#e74c3c;font-weight:900;font-size:24px}
 .version{position:absolute;top:12px;right:16px;max-width:46vw;font-size:13px;line-height:1.2;text-align:right;white-space:normal;color:#fff;opacity:.92;font-weight:700;text-shadow:0 1px 5px rgba(0,0,0,.24)}
@@ -6554,10 +6554,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         }
       }
       if(actionLinkUrl && /^https?:\/\//i.test(actionLinkUrl)) html+='<div class="aivActionLinkLine"><a class="aivActionLink" href="'+esc(actionLinkUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(actionLinkLabel||'Open Link')+'</a></div>';
-      const tryAsking=contracts.length===1&&/^[A-Z][A-Za-z' ,\u2019-]{9,109}\?$/.test(String(c.tryAskingV5146||''))?String(c.tryAskingV5146):'';
-      if(tryAsking) html+='<div class="aivTryAsking"><p>You could ask it this way:</p><button type="button" data-try-asking="'+esc(tryAsking)+'">'+esc(tryAsking)+'</button></div>';
-      const tryAdding=!tryAsking&&contracts.length===1&&/^[a-z][A-Za-z' ,\u2019-]{5,139}$/.test(String(c.tryAddingV5146||''))?String(c.tryAddingV5146):'';
-      if(tryAdding) html+='<div class="aivTryAsking"><p>For a better answer, ask again and include '+esc(tryAdding)+'.</p></div>';
+      if(c.askAgainV5146===true&&contracts.length===1) html+='<p class="aivAskAgain">Please try asking it another way, with a little more detail.</p>';
       const hasHelpfulActionOrVideoLink=(actionLinkUrl&&/^https?:\/\//i.test(actionLinkUrl))||!!howToVideoUrl;
       const genericOpenAISource=/^openai(?:\s+model\s+knowledge)?$/i.test(String(visibleSource||'').trim());
       // v2350: when practical help already includes a useful action/resource link or How-To Videos,
@@ -7638,8 +7635,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     homeRoute();
     // V5139 visit totals: this computer's mark and any signed-in admin are left out.
     if(typeof AivVisits==='function')homeVisits=AivVisits({url:BACKEND_BASE_URL+'/visit-count',page:homePage,excluded:()=>aivOursDevice()||!!localStorage.getItem('aiv_beta_admin_session_v1')});
-    // V5146: tapping the suggested question puts it in the box and asks it.
-    document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-try-asking]');if(!b)return;const box=el('input');if(!box||el('analyzeBtn').disabled)return;box.value=b.getAttribute('data-try-asking');box.dispatchEvent(new Event('input',{bubbles:true}));newAnalyze();});
     for(const a of document.querySelectorAll('#homeNavigation a,#aboutScriptures a[href="/answers/"]'))a.addEventListener('click',()=>{if(homeVisits)homeVisits.tap(a.hash.slice(1)||'answers');});
   }
 
