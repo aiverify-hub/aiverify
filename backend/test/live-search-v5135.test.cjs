@@ -18,7 +18,7 @@ v5132OfficialQuote=async function(){return null;};
 const originalReader=extractJsonObjectFromText;
 extractJsonObjectFromText=function(t){const p=originalReader(t);readSeen(p);return p;};
 return {server,VERSION,normalize:v5135SearchJsonRequest,read:v5135SearchJsonResult,send:openaiApiRequestJson,
-  limit:v5134SearchLimit,key:v2776PaidApiRequestKey,cache:PAID_API_RESULT_CACHE_V2776,inflight:PAID_API_IN_FLIGHT_V2776,
+  timed:v5148TimedPayload,limit:v5134SearchLimit,key:v2776PaidApiRequestKey,cache:PAID_API_RESULT_CACHE_V2776,inflight:PAID_API_IN_FLIGHT_V2776,
   sources:collectOpenAISourceObjects,parse:v3279ContractFromBody,context:V5003_POLICY_CONTEXT,
   safe:v5135SafeScamCheck,supplied:v5134SuppliedScamCheck,decline:v5109EarlyDecline,finish:v5106SafeModeFinish,
   decision:v5120Decision,enforce:v5120EnforceFinal,combine:v5119Combine,verdict:V5120_SD.verdict,judgeKey:v5119Key,
@@ -55,15 +55,15 @@ test('an existing JSON-only instruction is not repeated; string and message inpu
   a.deepEqual(B.normalize(p).input,[...input,{role:'developer',content:'Return only one JSON object, with no other text.'}]);a.equal(input.length,1);
   a.equal(B.normalize(payload({input,instructions:'Return only one JSON object, with no other text.'})).input,input);
 });
-test('non-search requests stay byte-identical; search schema and text requests gain only the date rule',async()=>{
+test('all writing requests gain the server clock; other non-search fields and schemas stay identical',async()=>{
   for(const p of [payload({tools:undefined}),payload({tools:[]}),payload({tools:[{type:'file_search'}]}),payload({text:{format:{type:'json_schema',name:'result',strict:true,schema:{type:'object'}}},max_tool_calls:2}),payload({text:{format:{type:'text'}},max_tool_calls:1})]){
-    const r=reply('plain response'),before=JSON.stringify(B.limit(liveRules.withLiveRule(p)));reset(r);
+    const r=reply('plain response'),before=JSON.stringify(B.limit(liveRules.withLiveRule(B.timed(p))));reset(r);
     a.equal(B.normalize(p),p);const got=await B.send(p);a.equal(JSON.stringify(calls[0]),before);a.deepEqual(got,r);
   }
 });
 test('Claude-eligible requests keep JSON mode and their original input byte for byte',async()=>{
   const p=payload({tools:undefined}),r={...reply('Claude text unchanged'),providerV5102:'claude'};reset(r);process.env.ANTHROPIC_API_KEY='offline-placeholder';
-  const got=await B.send(p);a.equal(JSON.stringify(calls[0]),JSON.stringify(p));a.deepEqual(got,r);delete process.env.ANTHROPIC_API_KEY;
+  const got=await B.send(p);a.equal(JSON.stringify(calls[0]),JSON.stringify(B.timed(p)));a.deepEqual(got,r);delete process.env.ANTHROPIC_API_KEY;
 });
 test('the paid cache key describes the sent request, including the existing three-search limit',async()=>{
   const p=payload(),before=JSON.stringify(p);reset(reply('{"answer":"first"}'));
@@ -98,7 +98,7 @@ test('malformed JSON fails, carries no raw reply and is never cached; a later va
   }
 });
 test('a raw cached or in-flight plain-search reply cannot bypass JSON validation for an affected caller',async()=>{
-  const p=payload(),sent=B.limit(B.normalize(liveRules.withLiveRule(p))),key=B.key(sent);reset();
+  const p=payload(),sent=B.limit(B.normalize(liveRules.withLiveRule(B.timed(p)))),key=B.key(sent);reset();
   B.cache.set(key,{savedAt:Date.now(),value:reply('not JSON')});a.equal((await B.send(p)).ok,false);a.equal(calls.length,0);
   B.cache.clear();B.inflight.set(key,Promise.resolve(reply('not JSON')));a.equal((await B.send(p)).ok,false);a.equal(calls.length,0);B.inflight.clear();
 });
@@ -172,7 +172,7 @@ for(const kind of ['geo','population','tax','primary'])test('the '+kind+' correc
   B.correction('none');
 });
 test('version labels, CRLF and the audited bypasses remain correct',()=>{
-  a.equal(B.VERSION,'BE_AIV_v5147');a.doesNotMatch(source,/(?<!\r)\n/);
+  a.equal(B.VERSION,'BE_AIV_v5148');a.doesNotMatch(source,/(?<!\r)\n/);
   a.doesNotMatch(source.split('\n').filter(l=>!l.trimStart().startsWith('//')).join('\n'),/BE_AIV_v5134/);
   a.match(source,/const V5134_AD_SHAPE=/);a.match(source,/function v5134SearchLimit/);
   const contacts=source.slice(source.indexOf('const HELP_CONTACTS_V5126='),source.indexOf('globalThis.__aivServingV5102=true'));
