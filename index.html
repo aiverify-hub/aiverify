@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5146</title>
+<title>AIVerify | FE_AIV_v5147</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -968,7 +968,7 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
    return {recorded:str(e.outcome)||'Unknown',published:states[e.publicationStatus]||(e.outcome==='VALIDATION_FAILURE'?'Unknown - validation failed; contract declared '+(declared||'unknown'):'Not recorded separately'+(declared?' (contract declared '+declared+')':''))};
  }
  function automatic(e){return !!(e.automaticFlag||e.reviewRequired||e.failureCategory);}
- function flagged(e){return !!e.userFlag?.flagged||['Needs Improvement','Incorrect'].includes(e.testerFeedback?.rating);}
+ function flagged(e){return !!e.userFlag?.flagged||!!e.betterSource?.url||['Needs Improvement','Incorrect'].includes(e.testerFeedback?.rating);}
  function match(e,f){
    switch(f){case'unreviewed':return !e.review?.reviewed;case'reviewed':return !!e.review?.reviewed;case'user-flagged':return flagged(e);case'automatic-flags':return automatic(e);case'acceptable':return e.testerFeedback?.rating==='Acceptable';case'needs-improvement':return e.testerFeedback?.rating==='Needs Improvement';case'incorrect':return e.testerFeedback?.rating==='Incorrect';default:return true;}
  }
@@ -998,7 +998,7 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
    return '<details class="betaTechnicalDetails"><summary>'+(e.rawDataSaved===false?'Short technical summary (raw data is not saved)':'Raw backend wording and internal diagnostics')+'</summary><pre>'+esc(JSON.stringify(raw,null,2))+'</pre></details>';
  }
  function runHtml(e){const v=visible(e),s=status(e),f=e.testerFeedback||{};
-   return '<div class="t494RunMeta"><b>Recorded status:</b> '+esc(s.recorded)+' · <b>Published status:</b> '+esc(s.published)+'<br><b>Response time:</b> '+esc(time(e.durationMs))+' · <b>Application cache:</b> '+esc(e.cacheStatus||'Unknown')+'<br><b>Versions:</b> '+esc(e.frontendVersion||'FE unavailable')+' / '+esc(e.backendVersion||'BE unavailable')+'<br><b>Recorded scan cost:</b> '+esc(costs(e))+'</div><div class="betaSimpleLabel">Exact input</div><div class="betaSimpleInput">'+esc(e.inputExact)+'</div><div class="betaSimpleLabel">'+esc(v.label)+'</div><div class="betaSimpleResult" data-t494-display="'+v.exact+'">'+esc(v.text)+'</div><div class="t494Feedback"><b>Optional rating:</b> '+esc(f.rating||'Unrated')+(f.comment?'<br><b>Feedback:</b> '+esc(f.comment):'')+(e.failureCategory?'<br><b>Recorded limitation/flag:</b> '+esc(e.failureCategory):'')+'</div>'+diagnostics(e);
+   return '<div class="t494RunMeta"><b>Recorded status:</b> '+esc(s.recorded)+' · <b>Published status:</b> '+esc(s.published)+'<br><b>Response time:</b> '+esc(time(e.durationMs))+' · <b>Application cache:</b> '+esc(e.cacheStatus||'Unknown')+'<br><b>Versions:</b> '+esc(e.frontendVersion||'FE unavailable')+' / '+esc(e.backendVersion||'BE unavailable')+'<br><b>Recorded scan cost:</b> '+esc(costs(e))+'</div><div class="betaSimpleLabel">Exact input</div><div class="betaSimpleInput">'+esc(e.inputExact)+'</div><div class="betaSimpleLabel">'+esc(v.label)+'</div><div class="betaSimpleResult" data-t494-display="'+v.exact+'">'+esc(v.text)+'</div><div class="t494Feedback"><b>Optional rating:</b> '+esc(f.rating||'Unrated')+(f.comment?'<br><b>Feedback:</b> '+esc(f.comment):'')+(e.betterSource?.url?'<br><b>Visitor says a better source is:</b> '+esc(e.betterSource.url):'')+(e.failureCategory?'<br><b>Recorded limitation/flag:</b> '+esc(e.failureCategory):'')+'</div>'+diagnostics(e);
  }
  const api={esc,date,time,visible,costs,status,project,runHtml,groupKey};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.AIVReviewT494=api;
 })(typeof window==='undefined'?globalThis:window);
@@ -1008,7 +1008,7 @@ body:not(.t494Manage) #t494TesterContent{display:none!important}body.t494Manage 
 (function(root){'use strict';
 const base=typeof module!=='undefined'&&module.exports?require('../../t494-analytics-review/review-model.cjs'):root.AIVReviewT494;
 const categories=['all','unreviewed','reviewed','user-flagged','automatic-flags','acceptable','needs-improvement','incorrect'];
-function match(e,f){switch(f){case'unreviewed':return !e.review?.reviewed;case'reviewed':return !!e.review?.reviewed;case'user-flagged':return !!e.userFlag?.flagged||['Needs Improvement','Incorrect'].includes(e.testerFeedback?.rating);case'automatic-flags':return !!(e.automaticFlag||e.reviewRequired||e.failureCategory);case'acceptable':return e.testerFeedback?.rating==='Acceptable';case'needs-improvement':return e.testerFeedback?.rating==='Needs Improvement';case'incorrect':return e.testerFeedback?.rating==='Incorrect';default:return true;}}
+function match(e,f){switch(f){case'unreviewed':return !e.review?.reviewed;case'reviewed':return !!e.review?.reviewed;case'user-flagged':return !!e.userFlag?.flagged||!!e.betterSource?.url||['Needs Improvement','Incorrect'].includes(e.testerFeedback?.rating);case'automatic-flags':return !!(e.automaticFlag||e.reviewRequired||e.failureCategory);case'acceptable':return e.testerFeedback?.rating==='Acceptable';case'needs-improvement':return e.testerFeedback?.rating==='Needs Improvement';case'incorrect':return e.testerFeedback?.rating==='Incorrect';default:return true;}}
 const groups=['everyone','visitors','ours'];
 // V5128: who made a scan. 'ours' only when the device or test said so; a scan saved before marking began (no field) is never called a visitor's.
 function who(e){if(e.ours===true)return 'ours';if(e.frontendVersion==='check-video-internal')return 'site';return e.ours===false?'visitors':'unmarked';}
@@ -1118,7 +1118,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5146</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5147</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1229,7 +1229,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5146";
+  const FRONTEND_VERSION="FE_AIV_v5147";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -1852,6 +1852,26 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     }catch(error){if(statusNode){statusNode.style.color='#9b2d23';statusNode.textContent=String(error&&error.message||error||'Rating could not be removed.');}return false;}
     finally{if(controlNode)controlNode.disabled=false;}
   }
+  // V5147 (Cary, Dec 25), on trial: a visitor can name a better source. It is kept for review and never changes an answer.
+  function aivBetterSource(eventId){
+    const box=document.createElement('details'),title=document.createElement('summary'),form=document.createElement('form'),label=document.createElement('label'),field=document.createElement('input'),send=document.createElement('button'),status=document.createElement('p');
+    box.className='aivBetterSource';title.textContent='Know a better source?';
+    label.textContent='Paste its web address. We will check which source is better.';
+    field.type='text';field.inputMode='url';field.maxLength=500;field.autocapitalize='off';field.spellcheck=false;label.appendChild(field);
+    send.type='submit';send.textContent='Send';status.setAttribute('role','status');
+    form.append(label,send,status);box.append(title,form);
+    form.onsubmit=async function(event){
+      event.preventDefault();if(!field.value.trim()){status.textContent='Please paste a web address first.';field.focus();return;}
+      send.disabled=true;status.textContent='Sending…';
+      try{
+        const response=await fetch(BACKEND_BASE_URL+'/analytics/better-source',{method:'POST',cache:'no-store',mode:'cors',headers:Object.assign({},aivSessionHeaders(),{'content-type':'application/json'}),body:JSON.stringify({eventId:eventId,url:field.value.trim()})});
+        const data=await response.json().catch(function(){return {};});
+        if(!response.ok||!data.ok)throw new Error(response.status===400&&data.error||'That could not be sent. Please try again.');
+        form.replaceChildren(status);status.textContent='Thank you. We will check it.';
+      }catch(error){send.disabled=false;status.textContent=error&&error.name==='TypeError'?'That could not be sent. Please try again.':error.message;}
+    };
+    return box;
+  }
   function aivRenderReviewPanel(containerId,eventIds,visibleNode){
     const node=el(containerId);if(!node)return;
     const mediaRequest=aivActiveMediaRequest;
@@ -1865,6 +1885,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     node.dataset.aivSavedRating='';
     node.dataset.aivSaving='false';
 
+    if(containerId==='responseReviewPanel')node.appendChild(aivBetterSource(ids[0]));
     const rateDetails=document.createElement('details');rateDetails.className='aivRateDetails';
     const rateSummary=document.createElement('summary');rateSummary.textContent='Rate This Result (Optional)';rateDetails.appendChild(rateSummary);
     node.appendChild(rateDetails);
@@ -7575,17 +7596,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     return true;
   }
   // The count shows only near the limit, so nothing moves while someone types.
-  // The new tab is in front, so the safety message and the button to the videos are shown there.
-  function homeHowToNotice(tab,answer,url){
-    const D=tab.document,add=(parent,tag,text,css)=>{const n=D.createElement(tag);n.textContent=text;n.style.cssText=css;parent.append(n);return n;};
-    const view=D.createElement('meta');view.name='viewport';view.content='width=device-width,initial-scale=1';D.head.append(view);
-    D.title='Before you start | AIVerify';D.body.textContent='';D.body.style.cssText='margin:0;padding:40px 18px;background:#4a76a5;box-sizing:border-box';
-    const card=add(D.body,'div','','max-width:600px;margin:0 auto;padding:28px 22px;border-radius:20px;background:#fff;color:#17354c;text-align:center;overflow-wrap:anywhere;box-sizing:border-box');
-    add(card,'h1','Before you start','font:700 28px/1.25 Arial,sans-serif;margin:0 0 16px');
-    add(card,'p',answer,'font:26px/1.4 Georgia,serif;margin:0 0 26px');
-    const go=add(card,'a','Show the Videos','display:block;max-width:372px;margin:0 auto;padding:18px;border-radius:15px;background:#188744;color:#fff;text-decoration:none;font:700 25px/1.2 Arial,sans-serif;box-sizing:border-box');
-    go.href=url;go.rel='noopener noreferrer';go.focus();
-  }
   function homeCounts(){const meta=document.querySelector('.informationInputBox .meta');if(meta)meta.classList.toggle('nearLimit',input().value.length>homeLimit()*.9);}
   function homeSamples(box,key){
     setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='Choose an example, then change it if you wish.';el('sampleBackBtn').hidden=true;
@@ -7609,7 +7619,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
     el('sampleBtn').textContent='Samples';el('adPictureBtn').textContent='Upload a picture of the ad';
     // The full privacy explanation precedes the chooser and remains after its status changes.
-    const ad=document.querySelector('.adPictureRow'),notice=document.createElement('p');notice.className='adPicturePrivacy';notice.textContent=el('adPictureStatus').textContent;ad.prepend(notice);el('adPictureStatus').textContent='';el('informationModePanel').prepend(ad);
+    const ad=document.querySelector('.adPictureRow'),notice=document.createElement('p');notice.className='adPicturePrivacy';notice.textContent=el('adPictureStatus').textContent;const short=document.createElement('p');short.className='adPictureShort';short.textContent='Pictures go to Anthropic, our AI provider, to be read. Crop out private details first.';ad.prepend(short,notice);el('adPictureStatus').textContent='';el('informationModePanel').prepend(ad);
     el('homeCheckVideo').href=BACKEND_BASE_URL+'/check-video'+(aivOursDevice()?'?ours=1':'');
     homeBoxControls();
     
@@ -7623,8 +7633,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const root=el('howToResult'),button=e.currentTarget.querySelector('button');button.disabled=true;root.hidden=false;root.textContent='Finding videos…';
       try{const d=await homeLocalRequest('/how-to-videos',{job});root.replaceChildren();if(d.answer){const note=document.createElement('p');note.textContent=d.answer;root.append(note);}
         if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent=d.answer?'Show the Videos':'How-To Videos';if(d.answer){link.className='homeSubmit';link.style.textAlign='center';link.style.textDecoration='none';}root.append(link);
-          // A safety message is shown first; the visitor goes on to the videos with the button.
-          if(tab&&!tab.closed){if(d.answer)homeHowToNotice(tab,d.answer,u.href);else tab.location.replace(u.href);}}else if(tab)tab.close();
+          // A safety message stays on this page, and the visitor goes on to the videos with the button.
+          if(tab&&!tab.closed){if(d.answer)tab.close();else tab.location.replace(u.href);}}else if(tab)tab.close();
       }catch(err){if(tab)tab.close();root.textContent=err.message;}finally{button.disabled=false;if(homePage==='how-to-videos'){root.focus();root.scrollIntoView({block:'start'});}}
     };
     window.addEventListener('hashchange',homeRoute);
@@ -7693,6 +7703,26 @@ body[data-home-page="home"] #homeNavigation .homeDescription{font-size:14px!impo
 body[data-home-page="home"] #homeNavigation>a{padding:9px 20px!important;margin-top:6px!important;margin-bottom:6px!important}
 body:not(.aivReviewOnly)[data-home-page="home"] #aivLegalFooter{font-size:12px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}
 body[data-home-page="home"] #aivLegalFooter p{margin:3px 0!important}}
+
+.adPictureShort{display:none}
+/* v5147: phones: Back is in the top right corner and the box is smaller, so every button shows without scrolling */
+@media(max-width:480px){body:not(.aivReviewOnly):not([data-home-page="home"]) .headerWrap{padding:10px 14px 6px!important}
+#viewBack{position:absolute;top:10px;right:14px;padding:6px 0 6px 14px!important;line-height:32px}
+#viewTitle{font-size:28px!important;line-height:1.2!important;margin:4px 0 8px!important}
+body:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input,#howToJob{height:auto!important;min-height:118px!important;max-height:300px;field-sizing:content;padding:13px 16px!important}
+body:not(.aivReviewOnly) .homeBoxTools{margin:8px 0 14px}
+body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit{padding:15px!important;margin-top:6px!important;margin-bottom:8px!important}
+#howToForm label{margin-bottom:6px!important}
+body:not(.aivReviewOnly) .informationInputBox .meta{min-height:0}body:not(.aivReviewOnly) #lastAction:empty{display:none}body[data-home-page="scriptures"] [data-home-view] .homeCard{margin:6px 0 16px;padding:12px!important}
+/* Ad Scams: the short note is above the picture button and the full one is under the box */
+body[data-home-page="ad-scams"] #informationModePanel{display:flex!important;flex-direction:column}body[data-home-page="ad-scams"] .adPictureRow{display:contents}
+body[data-home-page="ad-scams"] .adPictureShort{display:block;margin:0 0 6px;color:#fff;font:16px/1.3 Georgia,serif}body[data-home-page="ad-scams"] .adPicturePrivacy{order:3;color:#fff;margin:4px 0 0}
+body[data-home-page="ad-scams"] .adPictureStatus{margin:0 0 8px!important}body[data-home-page="ad-scams"] #input{min-height:86px!important}
+body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools button{font-size:14px!important;padding:10px 0!important}
+/* Check an Image: the title already says it, so the second heading is left out */
+body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro+.aiMediaIntro{display:none}
+body:not(.aivReviewOnly) #aiMediaButton{font-size:21px!important;padding:15px 6px!important;margin:0 0 0 calc(50% - var(--homeBtn)/2)!important}.homeMediaSamples{margin:4px 12px 10px}}
+.aivBetterSource{margin:14px 0;color:#164b78;font:18px/1.4 Georgia,serif}.aivBetterSource summary{cursor:pointer;padding:8px 0;text-decoration:underline}.aivBetterSource input{display:block;box-sizing:border-box;width:100%;margin:8px 0;padding:12px;border:2px solid #9db6c8;border-radius:10px;font:18px/1.4 Georgia,serif;color:#17354c;background:#fff}.aivBetterSource button{padding:12px 26px;min-height:46px;border:0;border-radius:11px;background:#188744;color:#fff;font:700 18px Arial,sans-serif;cursor:pointer}.aivBetterSource p{margin:8px 0;font-size:18px}
 /* v5144: every green button has the same width and place as the front page buttons */
 body:not(.aivReviewOnly){--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){body:not(.aivReviewOnly){--homeBtn:372px}}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit,body:not(.aivReviewOnly) #aiMediaButton{width:var(--homeBtn)!important;max-width:none!important;flex:0 0 auto!important;margin-left:calc(50% - var(--homeBtn)/2)!important;margin-right:0!important}

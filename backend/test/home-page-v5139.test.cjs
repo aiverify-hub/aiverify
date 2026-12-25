@@ -9,7 +9,7 @@ function harness(){
 }
 test('home has exactly six ordered destinations and approved wording; pages parse',()=>{
  const nav=html.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];a.deepEqual([...nav.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]),['questions','how-to-videos','forms','images-videos','ad-scams','scriptures']);a.doesNotMatch(nav,/<textarea|versionBadge|resultBox/);a.match(nav,/check images, videos and ad scams/);a.doesNotMatch(nav,/answers\//);a.match(html.match(/<section id="aboutScriptures"[\s\S]*?<\/section>/)[0],/<a href="\/answers\/">/);
- for(const page of [html,words])for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new vm.Script(m[1]);a.match(html,/<title>AIVerify \| FE_AIV_v5146/);a.match(html,/&middot; <a href="#feedback">Feedback/);
+ for(const page of [html,words])for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new vm.Script(m[1]);a.match(html,/<title>AIVerify \| FE_AIV_v5147/);a.match(html,/&middot; <a href="#feedback">Feedback/);
 });
 test('hash routes select views, focus titles, keep results out of home and use the proper question box label',()=>{
  const p=harness();for(const route of ['home','questions','forms','image','images-videos','ad-scams','scriptures','how-to-videos','help','about','feedback']){p.ctx.location.hash='#'+route;p.run('homeRoute()');a.equal(p.ctx.document.body.dataset.homePage,route);a.equal(p.get('homeNavigation').hidden,route!=='home');if(route!=='home')a.equal(p.get('viewTitle').focused,true);}
@@ -54,10 +54,10 @@ test('Enter submits the How-To box; Shift+Enter does not',()=>{
  a.match(html,/el\('howToJob'\)\.onkeydown=e=>\{if\(e\.key==='Enter'&&!e\.shiftKey&&!e\.isComposing\)\{e\.preventDefault\(\);el\('howToForm'\)\.requestSubmit\(\);\}\};/);a.match(html,/i\.onkeydown=function\(e\)\{if\(e\.key==="Enter"&&!e\.shiftKey\)/);
  a.doesNotMatch(html,/Access is not ready\. Please wait or refresh/);
 });
-test('How-To: a safety message is shown before the videos; without one the videos open at once',()=>{
- a.match(html,/if\(d\.answer\)homeHowToNotice\(tab,d\.answer,u\.href\);else tab\.location\.replace\(u\.href\);/);
- const p=harness(),all=[],make=tag=>{const n={tag,style:{},textContent:'',append(...x){n.kids=(n.kids||[]).concat(x);},focus(){}};all.push(n);return n;};p.ctx.fake={document:{createElement:make,head:make('head'),body:make('body')},location:{replace(){throw Error('must not jump');}}};
- p.run("homeHowToNotice(fake,'Turn off the breaker first.','https://www.youtube.com/results?search_query=x')");a.ok(all.some(n=>n.tag==='p'&&n.textContent==='Turn off the breaker first.'));a.equal(all.find(n=>n.tag==='a').href,'https://www.youtube.com/results?search_query=x');
+test('How-To: a safety message stays on the same page with the button; without one the videos open at once',()=>{
+ a.match(html,/if\(d\.answer\)tab\.close\(\);else tab\.location\.replace\(u\.href\);/);a.doesNotMatch(html,/homeHowToNotice|Before you start/);
+ a.match(html,/link\.textContent=d\.answer\?'Show the Videos':'How-To Videos'/);
+ a.match(fs.readFileSync(path.join(__dirname,'../modules/how-to-videos.cjs'),'utf8'),/Turn off the breaker first, and make sure the power is off\./);
 });
 test('every Answer Page question that is live is in Samples',()=>{
  const S=harness().ctx.PUBLIC_SAMPLES,all=new Set(Object.values(S).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat()).map(x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,''))),dir=path.join(__dirname,'../../answers'),missing=[];

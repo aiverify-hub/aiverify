@@ -714,6 +714,18 @@ function normalizeTesterFeedback(value) {
   };
 }
 
+// A plain web address, or '' when it is not one. A name and password written into it are dropped.
+function betterSourceUrl(value) {
+  const typed = text(value || '').trim();
+  if (!typed || typed.length > 500 || /\s/.test(typed)) return '';
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed);
+    if (!/^https?:$/.test(url.protocol) || !/^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]+$/i.test(url.hostname)) return '';
+    url.username = ''; url.password = '';
+    return url.toString();
+  } catch (_error) { return ''; }
+}
+
 function normalizeOverallFeedback(value) {
   const source = value && typeof value === 'object' ? value : {};
   return {
@@ -1596,6 +1608,17 @@ function createAnalyticsReviewFoundation(options) {
     });
   }
 
+  // V5147 (Cary, Dec 25): a visitor may name a source they think is better. It is only kept for review; it never changes an answer.
+  function betterSourceEvent(details) {
+    const data = details && typeof details === 'object' ? details : {};
+    const url = betterSourceUrl(data.url);
+    return changeOne(data.eventId, function (event) {
+      if (!data.testerId || event.testerId !== data.testerId) return Object.assign({}, FORBIDDEN);
+      if (!url) return { ok: false, status: 400, error: 'Please enter a web address, such as cdc.gov' };
+      event.betterSource = { url: url, at: new Date().toISOString() };
+    }, function (event) { return { ok: true, eventId: event.eventId }; });
+  }
+
   function feedbackEvent(details) {
     const data = details && typeof details === 'object' ? details : {};
     const rating = clean(data.rating);
@@ -1846,7 +1869,7 @@ function createAnalyticsReviewFoundation(options) {
     };
     let source = grouped.filter(function (event) {
       const reviewed = !!(event.review && event.review.reviewed);
-      const userFlagged = !!(event.userFlag && event.userFlag.flagged);
+      const userFlagged = !!(event.userFlag && event.userFlag.flagged || event.betterSource && event.betterSource.url);
       const automaticallyFlagged = !!(event.automaticFlag || event.reviewRequired || event.failureCategory);
       if (filter === 'unreviewed') return !reviewed;
       if (filter === 'reviewed') return reviewed;
@@ -2026,6 +2049,7 @@ function createAnalyticsReviewFoundation(options) {
     updateVisibleResult: historyOperation(updateVisibleResult, "updateVisibleResult", "days"),
     flagEvent: historyOperation(flagEvent, "flagEvent", "days"),
     feedbackEvent: historyOperation(feedbackEvent, "feedbackEvent", "days"),
+    betterSourceEvent: historyOperation(betterSourceEvent, "betterSourceEvent", "days"),
     saveOverallFeedback: saveOverallFeedback,
     startReviewRound: startReviewRound,
     reviewRounds: publicReviewRounds,
