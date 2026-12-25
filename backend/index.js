@@ -56039,7 +56039,7 @@ function checkVideoPublicLimitPh1(req,res,kind,reply){
   let row=CHECK_VIDEO_PUB_LIMITS_PH1.get(key);
   if(row&&now-row.start>=3600000&&row.active===0){CHECK_VIDEO_PUB_LIMITS_PH1.delete(key);row=null;}
   if(!row){if(CHECK_VIDEO_PUB_LIMITS_PH1.size>=10000){reply(429,{ok:false,error:'Check Video is busy right now. Please try again in a few minutes.'});return null;}row={start:now,count:0,active:0};CHECK_VIDEO_PUB_LIMITS_PH1.set(key,row);}
-  if(rule.active&&row.active>=rule.active){reply(429,{ok:false,error:'Please wait for your current check to finish.'});return null;}
+  if(rule.active&&row.active>=rule.active){reply(429,{ok:false,code:'active',error:'Please wait for your current check to finish.'});return null;}
   if(row.count>=rule.perHour){reply(429,{ok:false,error:kind==='check'?'You have reached the limit of '+rule.perHour+' new checks an hour. Please try again later.':'Thank you. Please try again later.'});return null;}
   return row;
 }

@@ -37,7 +37,8 @@
   .btnRow { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:12px; }
   .btn { font:800 14px Arial, Helvetica, sans-serif; padding:11px 18px; border:0; border-radius:9px; cursor:pointer; box-shadow:0 3px 9px rgba(0,0,0,.16); }
   .btn.go { background:#22b765; color:#fff; } .btn.clear { background:#fff; color:#17354c; border:2px solid #b8c4cc; } .btn.paste { background:#16a085; color:#fff; } .btn.samples { background:#aaa; color:#111; } .btn.blue { background:#3498db; color:#fff; }
-  .btn[disabled] { opacity:.6; cursor:wait; }
+  .btn[disabled] { opacity:.6; cursor:wait; filter:grayscale(1); }
+  .cancelCheck { display:block; width:100%; min-height:48px; margin:8px auto 0; font-size:22px; }
   /* same width, place and green as the front page buttons */ :root{--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){:root{--homeBtn:372px}} #go { width:var(--homeBtn); flex:0 0 var(--homeBtn); margin:0 calc(50% - var(--homeBtn)/2); padding:18px; font-size:25px; line-height:1.2; border-radius:15px; background:#188744; }
   .status { color:var(--muted); margin-top:10px; min-height:1.2em; text-align:center; font-size:15px; } .status:empty { display:none; }
   nav { margin-top:10px; } nav button { font:15px Georgia, "Times New Roman", serif; padding:7px 12px; margin-right:6px; border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:8px; cursor:pointer; }
@@ -509,14 +510,17 @@
   function reveal(node) {
     node.scrollIntoView({block:'start', behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
   }
-  function startCartoons(t0) {
+  function startCartoons(t0, cancel) {
     var stopped=false, moved=false, initialTop;
     var box=el('div', {cls:'card cartoon', role:'status'}), frame=el('div', {cls:'frame'});
     var img=el('img', {alt:''}), cap=el('p', {cls:'cap', text:'Watching the video...'});
     var tick=el('p', {cls:'small', text:'0 seconds so far.'});
     frame.appendChild(img); box.appendChild(frame); box.appendChild(cap);
     box.appendChild(el('p', {cls:'small', text:'This might take a minute. Longer videos can take longer.'}));
-    box.appendChild(tick); $('result').appendChild(box);
+    box.appendChild(tick);
+    var cancelButton=el('button',{id:'cancelCheck',type:'button',cls:'btn cancelCheck',text:'Cancel'});
+    cancelButton.addEventListener('click',cancel); box.appendChild(cancelButton);
+    $('result').appendChild(box);
     function userMoved(e) { if(e.type!=='keydown'||['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].indexOf(e.key)>=0) moved=true; }
     var events=['wheel','touchmove','pointerdown','keydown'];
     events.forEach(function(name){window.addEventListener(name,userMoved,{passive:true});});
@@ -526,28 +530,68 @@
     };
     img.src='/check-video/img/scene-1.webp';
     reveal(box);
-    var iv=setInterval(function(){tick.textContent=Math.round((Date.now()-t0)/1000)+' seconds so far.';},1000);
-    return function stop(){stopped=true;img.onload=null;clearInterval(iv);events.forEach(function(name){window.removeEventListener(name,userMoved);});if(box.parentNode)box.parentNode.removeChild(box);};
+    var iv=setInterval(function(){var seconds=Math.round((Date.now()-t0)/1000);tick.textContent=seconds+(seconds===1?' second':' seconds')+' so far.';},1000);
+    function stop(){stopped=true;img.onload=null;clearInterval(iv);events.forEach(function(name){window.removeEventListener(name,userMoved);});if(box.parentNode)box.parentNode.removeChild(box);}
+    stop.caption=function(text){if(!stopped)cap.textContent=text;};
+    return stop;
   }
 
+  var activeCheck = null, lastCanceledAt = null;
+  function setCheckBusy(busy) {
+    ['go','clearBtn','pasteBtn','samplesBtn'].forEach(function(id){$(''+id).disabled=busy;});
+  }
   function runCheck(given) {
+    if(activeCheck) return;
     var url = (typeof given === 'string' ? given : $('url').value).trim(); if (!url) { $('status').textContent = 'Paste a YouTube link first.'; reveal($('status')); return; }
+    $('url').value=url;
     $('url').blur(); if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     visits.use('check-video');
-    VIEW.gen++;
-    $('go').disabled = true; $('samplesBtn').disabled = true; $('result').textContent = ''; $('samples').hidden = true; $('status').textContent = '';
-    var stop = startCartoons(Date.now());
-    fetch('/check-video/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(PUBLIC ? { url: url, ours: OURS } : { url: url, transcript: $('tx').value, ours: true }) })
-      .then(function (x) { return x.json(); })
-      .then(function (r) { stop(); renderAndRecord(r); })
-      .catch(function () { stop(); $('status').textContent = 'The check failed. Please try again.'; reveal($('status')); })
-      .then(function () { $('go').disabled = false; $('samplesBtn').disabled = false; });
+    var run={gen:++VIEW.gen,controller:new AbortController(),stop:null}; activeCheck=run;
+    function current(){return activeCheck===run && VIEW.gen===run.gen;}
+    function finish(){clearTimeout(run.retry);clearTimeout(run.captionTimer);clearTimeout(run.deadlineTimer);run.stop();activeCheck=null;setCheckBusy(false);}
+    function cancel(){
+      if(!current())return;
+      lastCanceledAt=Date.now();++VIEW.gen;run.controller.abort();finish();
+      $('status').textContent='Check canceled.';
+      $('go').focus({preventScroll:true}); // not the box: that would open the phone keyboard
+      $('url').scrollIntoView({block:'start',behavior:'instant'});
+    }
+    setCheckBusy(true); $('result').textContent = ''; $('samples').hidden = true; $('status').textContent = '';
+    run.stop = startCartoons(Date.now(),cancel);
+    var body=JSON.stringify(PUBLIC ? { url: url, ours: OURS } : { url: url, transcript: $('tx').value, ours: true });
+    function expire(){
+      if(!current())return;
+      run.controller.abort();finish();renderAndRecord(run.refusal);
+    }
+    function attempt(){
+      if(!current())return;
+      if(run.deadline && Date.now()>=run.deadline){expire();return;}
+      if(run.deadline)run.captionTimer=setTimeout(function(){if(current())run.stop.caption('Watching the video...');},2000);
+      fetch('/check-video/run', {method:'POST',signal:run.controller.signal,headers:{'content-type':'application/json'},body:body})
+        .then(function(x){return x.json().then(function(r){return {status:x.status,result:r};});})
+        .then(function(reply){
+          if(!current())return;
+          clearTimeout(run.captionTimer);
+          var r=reply.result;
+          if(PUBLIC && reply.status===429 && r && r.code==='active' &&
+              (run.deadline || (lastCanceledAt!==null && Date.now()-lastCanceledAt<180000))){
+            run.refusal=r;
+            if(!run.deadline){run.deadline=Date.now()+180000;run.deadlineTimer=setTimeout(expire,180000);}
+            if(Date.now()>=run.deadline){expire();return;}
+            run.stop.caption('Finishing the canceled check. Yours is next.');
+            run.retry=setTimeout(attempt,3000);return;
+          }
+          run.stop.caption('Watching the video...');finish();renderAndRecord(r);
+        })
+        .catch(function(){if(!current())return;finish();$('status').textContent='The check failed. Please try again.';reveal($('status'));});
+    }
+    attempt();
   }
   $('go').addEventListener('click', runCheck);
   // Cary (Dec 5): Clear and Paste work like the main page's buttons.
   $('clearBtn').addEventListener('click', function () { $('url').value = ''; $('result').innerHTML = ''; $('url').focus(); });
   $('pasteBtn').addEventListener('click', function () {
-    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { $('url').value = String(t || '').trim(); $('url').focus(); }).catch(function () { $('url').focus(); });
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { if(activeCheck)return; $('url').value = String(t || '').trim(); $('url').focus(); }).catch(function () { $('url').focus(); });
     else $('url').focus();
   });
   $('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runCheck(); } });
