@@ -7619,7 +7619,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
     el('sampleBtn').textContent='Samples';el('adPictureBtn').textContent='Upload a picture of the ad';
     // The full privacy explanation precedes the chooser and remains after its status changes.
-    const ad=document.querySelector('.adPictureRow'),notice=document.createElement('p');notice.className='adPicturePrivacy';notice.textContent=el('adPictureStatus').textContent;const short=document.createElement('p');short.className='adPictureShort';short.textContent='Pictures go to Anthropic, our AI provider, to be read. Crop out private details first.';ad.prepend(short,notice);el('adPictureStatus').textContent='';el('informationModePanel').prepend(ad);
+    const ad=document.querySelector('.adPictureRow'),notice=document.createElement('p');notice.className='adPicturePrivacy';notice.textContent=el('adPictureStatus').textContent;const short=document.createElement('p');short.className='adPictureShort';short.textContent='Pictures go to Anthropic, our AI provider, to be read. The words are saved with your scan. Crop out private details first.';ad.prepend(short,notice);el('adPictureStatus').textContent='';el('informationModePanel').prepend(ad);
     el('homeCheckVideo').href=BACKEND_BASE_URL+'/check-video'+(aivOursDevice()?'?ours=1':'');
     homeBoxControls();
     
@@ -7709,7 +7709,7 @@ body[data-home-page="home"] #aivLegalFooter p{margin:3px 0!important}}
 @media(max-width:480px){body:not(.aivReviewOnly):not([data-home-page="home"]) .headerWrap{padding:10px 14px 6px!important}
 #viewBack{position:absolute;top:10px;right:14px;padding:6px 0 6px 14px!important;line-height:32px}
 #viewTitle{font-size:28px!important;line-height:1.2!important;margin:4px 0 8px!important}
-body:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input,#howToJob{height:auto!important;min-height:118px!important;max-height:300px;field-sizing:content;padding:13px 16px!important}
+body:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input,#howToJob{height:auto!important;min-height:118px!important;max-height:calc(100vh - 384px);field-sizing:content;padding:13px 16px!important}
 body:not(.aivReviewOnly) .homeBoxTools{margin:8px 0 14px}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit{padding:15px!important;margin-top:6px!important;margin-bottom:8px!important}
 #howToForm label{margin-bottom:6px!important}
@@ -7717,7 +7717,7 @@ body:not(.aivReviewOnly) .informationInputBox .meta{min-height:0}body:not(.aivRe
 /* Ad Scams: the short note is above the picture button and the full one is under the box */
 body[data-home-page="ad-scams"] #informationModePanel{display:flex!important;flex-direction:column}body[data-home-page="ad-scams"] .adPictureRow{display:contents}
 body[data-home-page="ad-scams"] .adPictureShort{display:block;margin:0 0 6px;color:#fff;font:16px/1.3 Georgia,serif}body[data-home-page="ad-scams"] .adPicturePrivacy{order:3;color:#fff;margin:4px 0 0}
-body[data-home-page="ad-scams"] .adPictureStatus{margin:0 0 8px!important}body[data-home-page="ad-scams"] #input{min-height:86px!important}
+body[data-home-page="ad-scams"] .adPictureStatus{margin:0 0 8px!important}body[data-home-page="ad-scams"] #input{min-height:86px!important;max-height:calc(100vh - 418px)!important}body[data-home-page="scriptures"] #input{max-height:calc(100vh - 344px)!important}
 body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools button{font-size:14px!important;padding:10px 0!important}
 /* Check an Image: the title already says it, so the second heading is left out */
 body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro+.aiMediaIntro{display:none}
