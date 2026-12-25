@@ -1,5 +1,8 @@
 'use strict';
 const calendar = require('./holiday-dates.json');
+const moons = require('./full-moon-dates.json');
+const NIST = { name: 'National Institute of Standards and Technology', url: 'https://www.nist.gov/pml/owm/metric-si/si-units' };
+const stepsSource = { name: 'University of Iowa Health Care', url: 'https://uihc.org/' };
 const { clock } = require('./current-clock.cjs');
 const kitchen = { kind: 'kitchen', title: 'See the kitchen measurement chart', heading: 'U.S. liquid measures', rows: [
   ['1 tablespoon', '3 teaspoons'], ['1 fluid ounce', '2 tablespoons = 6 teaspoons'],
@@ -23,14 +26,14 @@ function kitchenInput(raw) {
   if (!/teaspoon|tsp|tablespoon|tbsp|fluid|fl oz|cup|pint|quart|gallon/.test(m[1] + ' ' + m[3])) return '';
   const n = m[2].trim(), values = { '': 1, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, half: .5, 'half a': .5, 'a half': .5, quarter: .25, 'quarter a': .25, 'quarter of a': .25, 'quarter of one': .25, 'a quarter': .25, '1/2': .5, '1/4': .25, '3/4': .75 };
   const qty = Object.hasOwn(values, n) ? values[n] : Number(n);
-  if (!Number.isFinite(qty) || qty <= 0) return '';
+  if (!Number.isFinite(qty) || qty <= 0 || qty > Number.MAX_VALUE / 768) return '';
   const expand = u => /^(?:ounces?|oz)$/.test(u) ? 'fluid ounces' : u;
   return 'How many ' + expand(m[1]) + ' in ' + qty + ' ' + expand(m[3]) + '?';
 }
 function distanceAnswer(raw) {
   const q = normalized(raw);
   let m = q.match(/^(?:how (?:long|far) is|what is the (?:length|distance) of|how many (?:miles|kilometers|kilometres|km) (?:are |is )?(?:in )?)\s*(?:a |an |one )?(5k|10k|half marathon|marathon)(?: (?:race|run))?(?: in (?:miles|kilometers|kilometres|km))?$/);
-  if (m) { const row = distance.rows[['5k','10k','half marathon','marathon'].indexOf(m[1])]; return row[0] + ': ' + row[1] + '.'; }
+  if (m) { const i = ['5k','10k','half marathon','marathon'].indexOf(m[1]); return ['A 5K is 5 kilometers, or about 3.1 miles.','A 10K is 10 kilometers, or about 6.2 miles.','A half marathon is 21.0975 kilometers, or about 13.1 miles.','A marathon is 42.195 kilometers, or about 26.2 miles.'][i]; }
   m = q.match(/^how many (feet|yards|steps) (?:are there |are |is there )?in (?:a|one|1) mile$/);
   if (m) return m[1] === 'steps' ? 'About 2,000 to 2,500 walking steps make a mile, depending on stride length.' : 'One mile is ' + (m[1] === 'feet' ? '5,280 feet.' : '1,760 yards.');
   return '';
@@ -49,7 +52,11 @@ function requestedDay(when, today) {
   if (m) { let delta = (weekdays.indexOf(m[2]) - new Date(today + 'T12:00:00Z').getUTCDay() + 7) % 7; if (m[1] === 'next' && delta === 0) delta = 7; return addDays(today, delta); }
   if (/^\d{4}-\d{2}-\d{2}$/.test(when)) { const d = new Date(when + 'T12:00:00Z'); return Number.isFinite(+d) && d.toISOString().slice(0, 10) === when ? when : ''; }
   const named = when.match(/^(january|february|march|april|may|june|july|august|september|october|november|december) (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/);
-  if (named) { const mo = ['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(named[1]) + 1; return requestedDay((named[3] || today.slice(0,4)) + '-' + String(mo).padStart(2,'0') + '-' + named[2].padStart(2,'0'), today); }
+  if (named) { const mo = ['january','february','march','april','may','june','july','august','september','october','november','december'].indexOf(named[1]) + 1; const suffix = '-' + String(mo).padStart(2,'0') + '-' + named[2].padStart(2,'0');
+    if (named[3]) return requestedDay(named[3] + suffix, today);
+    // Use the next valid occurrence, including today (February 29 can skip years).
+    for (let year = Number(today.slice(0,4)); year <= Number(today.slice(0,4)) + 8; year++) { const day = requestedDay(year + suffix, today); if (day && day >= today) return day; }
+    return ''; }
   return '';
 }
 function dateLabel(day) { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(day + 'T12:00:00Z')); }
@@ -66,17 +73,36 @@ function closingAnswer(raw, today = clock().day) {
   if (!day || day < calendar.from || day > calendar.through) return null;
   const row = calendar.days.find(x => x.date === day), weekday = new Date(day + 'T12:00:00Z').getUTCDay(), weekend = weekday === 0 || weekday === 6;
   const status = row ? row[intent.entity] : 'open';
-  const prefix = dateLabel(day) + ' (America/New_York): ';
+  const label = (day === today ? 'today, ' : day === addDays(today,1) ? 'tomorrow, ' : '') + dateLabel(day);
+  const reason = row && status !== 'open' ? ', for ' + row.name.replace(/ \(Saturday\)| \(Sunday\)/g,'') : '';
   let words;
-  if (intent.entity === 'banks') words = status === 'closed' || weekday === 0 ? 'most banks are closed. Individual bank hours vary.' : weekday === 6 ? 'some banks open for limited Saturday hours; others are closed. Check your bank’s hours.' : 'most banks are normally open. Individual bank hours vary.';
-  if (intent.entity === 'market') words = status === 'closed' || weekend ? 'the NYSE stock market is closed.' : status !== 'open' ? 'the NYSE stock market has a shortened session; it ' + status + '.' : 'the NYSE stock market has a normal trading day (9:30 AM–4:00 PM Eastern).';
-  if (intent.entity === 'post') words = status === 'closed' || weekday === 0 ? 'most post offices are closed; some deliveries may still operate.' : 'post offices are normally open' + (weekday === 6 ? ' with local Saturday hours' : '') + '; local hours vary.';
-  if (intent.entity === 'offices') words = status === 'closed' || weekend ? 'most federal offices are closed. State and local government offices may follow different schedules.' : 'most federal offices are normally open. State and local government offices may follow different schedules.';
-  return { answer: prefix + words + (row ? ' ' + row.name + '.' : ''), chart, entity: intent.entity, source: calendar.sources[intent.entity] };
+  if (intent.entity === 'banks') words = status === 'closed' || weekday === 0 ? 'Most banks are closed ' + label + reason + '. Hours can vary, so check with your bank.' : weekday === 6 ? 'Some banks are open ' + label + ' for limited Saturday hours; others are closed. Check with your bank.' : 'Most banks are open ' + label + '. Hours can vary, so check with your bank.';
+  if (intent.entity === 'market') words = status === 'closed' || weekend ? 'The stock market (NYSE) is closed ' + label + reason + '.' : status !== 'open' ? 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 1:00 PM Eastern time for ' + row.name + '. Eligible options close at 1:15 PM Eastern time.' : 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 4:00 PM Eastern time.';
+  if (intent.entity === 'post') words = status === 'closed' || weekday === 0 ? 'Most post offices are closed ' + label + reason + '. Some deliveries may still operate.' : 'Post offices are normally open ' + label + '. Local' + (weekday === 6 ? ' Saturday' : '') + ' hours can vary.';
+  if (intent.entity === 'offices') words = 'Most federal offices are ' + (status === 'closed' || weekend ? 'closed ' : 'open ') + label + reason + '. State and local government offices may follow different schedules.';
+  return { answer: words, chart, entity: intent.entity, source: calendar.sources[intent.entity] };
 }
-function chartFor(raw, today = clock().day) {
+function kitchenAnswer(raw) {
+  const input = kitchenInput(raw);
+  if (!input) return null;
+  const m = input.match(/^How many (.+) in ([\d.e+\-]+) (.+)\?$/);
+  if (!m) return null;
+  const units = u => /^(teaspoon|tsp)/.test(u) ? ['teaspoon',1] : /^(tablespoon|tbsp)/.test(u) ? ['tablespoon',3] : /^(fluid ounce|fl oz)/.test(u) ? ['fluid ounce',6] : /^cup/.test(u) ? ['cup',48] : /^pint/.test(u) ? ['pint',96] : /^quart/.test(u) ? ['quart',192] : /^gallon/.test(u) ? ['gallon',768] : null;
+  const target=units(m[1]), source=units(m[3]), qty=Number(m[2]);
+  if (!target || !source) return null;
+  const value=qty*source[1]/target[1], number=n=>String(Number(n.toPrecision(12))), label=(u,n)=>u+(n===1?'':'s');
+  return {answer:(qty===1?'One':number(qty))+' U.S. '+label(source[0],qty)+' equals '+number(value)+' U.S. '+label(target[0],value)+'.', source:NIST};
+}
+function moonAnswer(raw, now = new Date()) {
+  if (!/^(?:when is|what (?:date|day) is) the next full moon$/.test(normalized(raw))) return null;
+  const at = new Date(now), rows = moons.utc.filter(t=>new Date(t)>=at);
+  if (!Number.isFinite(+at) || at < new Date(moons.utc[0].slice(0,10)+'T00:00:00Z') || !rows.length) return null;
+  const label=t=>new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(t))+' Eastern time';
+  return {answer:'The next full moon is '+label(rows[0])+'.',source:moons.source,chart:{kind:'moons',title:'See the full moon dates',heading:'Full moon dates in Eastern time',expiresAt:moons.utc.at(-1),rows:rows.map(t=>[label(t),'Full moon']),note:'Times are converted from the U.S. Naval Observatory table of Universal Time.'}};
+}
+function chartFor(raw, today = clock().day, now = new Date()) {
   if (kitchenInput(raw)) return kitchen;
   if (distanceAnswer(raw)) return distance;
-  return closingAnswer(raw, today)?.chart || null;
+  return closingAnswer(raw, today)?.chart || moonAnswer(raw,now)?.chart || null;
 }
-module.exports = { kitchenInput, distanceAnswer, closingIntent, requestedDay, closingAnswer, chartFor, holidayChart, calendar };
+module.exports = { kitchenInput, kitchenAnswer, distanceAnswer, closingIntent, requestedDay, closingAnswer, chartFor, holidayChart, moonAnswer, calendar, NIST, stepsSource };

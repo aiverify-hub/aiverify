@@ -7086,7 +7086,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function renderReferenceChartV5148(c){
     const chart=c&&c.referenceChartV5148;
-    if(!chart||!['kitchen','distance','holidays'].includes(chart.kind)||!Array.isArray(chart.rows))return '';
+    if(!chart||!['kitchen','distance','holidays','moons'].includes(chart.kind)||!Array.isArray(chart.rows))return '';
+    if(chart.kind==='moons'&&(!chart.expiresAt||new Date()>new Date(chart.expiresAt)))return '';
     // A saved holiday result cannot keep showing an expired calendar.
     if(chart.kind==='holidays'&&new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())>chart.through)return '';
     return '<details class="referenceChartV5148"><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+chart.rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+esc(row[0])+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';

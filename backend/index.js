@@ -357,8 +357,9 @@ function v5032CredentialDisclosureResponse(raw){
  c.evidence='';c.showEvidence=false;c.renderExplanationOnMainCard=true;c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{protectiveOwner:'V5032',requestHash:v3700IntegrityHash(String(raw)),sourceProvenance:'LOCAL_PROTECTIVE_RULE',liveVerificationClaim:false});return v5129KeepFixed(raw,v2844Serialize(raw,c,'credential-disclosure-safety-v5032'));
 }
 function v5032MeasurementResponse(raw){
- const profile=v2810MeasurementProfile(raw);if(!profile)return '';
- const c=v2844Contract(raw,{route:'deterministic-conversion/us-volume/v5032',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:profile.explanation,explanation:'This is a U.S. customary volume conversion'+(/\b(?:ounces?|oz)\b/i.test(raw)?'; fluid ounces measure volume, not weight.':'.'),source:'Local U.S. customary unit ratios',sourceUrl:'',classification:'DETERMINISTIC_CALCULATION',status:'ANSWERED'});
+ const calculation=require('./modules/reference-charts.cjs').kitchenAnswer(raw);
+ const profile=calculation?{explanation:calculation.answer}:v2810MeasurementProfile(raw);if(!profile)return '';
+ const c=v2844Contract(raw,{route:'deterministic-conversion/us-volume/v5032',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:profile.explanation,explanation:'This is a U.S. customary volume conversion'+(/\b(?:ounces?|oz)\b/i.test(raw)?'; fluid ounces measure volume, not weight.':'.'),source:'National Institute of Standards and Technology',sourceUrl:'https://www.nist.gov/pml/owm/metric-si/si-units',classification:'DETERMINISTIC_CALCULATION',status:'ANSWERED'});
  c.sourceProvenance='DETERMINISTIC_CALCULATION';c.evidence='';c.showEvidence=false;c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{measurementBasis:'V2810_US_VOLUME_IN_TEASPOONS',requestHash:v3700IntegrityHash(String(raw)),sourceRetrievalPerformed:'NO'});return v2844Serialize(raw,c,'deterministic-conversion-v5032');
 }
 const NUMBER_WORDS_V5116=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
@@ -3105,18 +3106,45 @@ function v5148TimedPayload(payload,gemini,raw){
   return c.payload(payload,v5148Clock(),gemini);
 }
 function v5148ReferenceResponse(raw){
-  const charts=require('./modules/reference-charts.cjs'),closing=charts.closingAnswer(raw,v5148Clock().day),distance=charts.distanceAnswer(raw);
-  if(!closing&&!distance)return '';
-  const c=v2844Contract(raw,{route:closing?'reference/holiday-calendar/v5148':'deterministic-conversion/distance/v5148',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:closing?closing.answer:distance,explanation:'',source:closing?closing.source.name:'Standard distance conversions',sourceUrl:closing?closing.source.url:'',classification:closing?'U.S. HOLIDAY SCHEDULE':'DISTANCE CONVERSION',status:'ANSWERED'});
-  c.evidence='';c.showEvidence=false;c.sourceProvenance=closing?'FIXED_CALENDAR':'DETERMINISTIC_CALCULATION';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{sourceRetrievalPerformed:'NO'});
+  const charts=require('./modules/reference-charts.cjs'),now=v5148Clock(),closing=charts.closingAnswer(raw,now.day),moon=charts.moonAnswer(raw,now.instant||now.day+'T12:00:00Z'),distance=charts.distanceAnswer(raw);
+  if(!closing&&!distance&&!moon)return '';
+  const source=closing?closing.source:moon?moon.source:/\bsteps\b/i.test(raw)?charts.stepsSource:charts.NIST;
+  const c=v2844Contract(raw,{route:closing?'reference/holiday-calendar/v5148':moon?'reference/full-moon-calendar/v5148':'deterministic-conversion/distance/v5148',basket:OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER,answer:closing?closing.answer:moon?moon.answer:distance,explanation:'',source:source.name,sourceUrl:source.url,classification:closing?'U.S. HOLIDAY SCHEDULE':moon?'FULL MOON SCHEDULE':'DISTANCE CONVERSION',status:'ANSWERED'});
+  c.evidence='';c.showEvidence=false;c.sourceProvenance=closing||moon?'FIXED_CALENDAR':'DETERMINISTIC_CALCULATION';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{sourceRetrievalPerformed:'NO'});
   return v2844Serialize(raw,c,'reference-v5148');
+}
+function v5148FixedContract(raw,c){
+  if(!c||c.status!=='ANSWERED')return false;
+  const body=v5148ReferenceResponse(raw)||v5032MeasurementResponse(raw);
+  if(!body)return false;
+  const expected=v3700ContractLines(body).entries[0]?.contract;
+  return !!expected&&c.route===expected.route&&c.answer===expected.answer&&c.sourceUrl===expected.sourceUrl;
+}
+function v5148DateEvidenceMissing(raw,c){
+  if(!c||c.status!=='ANSWERED'||!require('./modules/current-clock.cjs').needsDate(raw)||v5003GoalPolicy(raw).mode==='faith')return false;
+  if(v5148FixedContract(raw,c))return false;
+  const live=require('./modules/live-provenance.cjs');
+  if(c.liveSearchV5137){
+    const at=new Date(c.liveSearchV5137.lookedUpAt);
+    return !(live.live(c)&&live.norm(c.liveSearchV5137.raw)===live.norm(raw)&&Number.isFinite(+at)&&require('./modules/current-clock.cjs').clock(at).day===v5148Clock().day);
+  }
+  const basis=c.sourceProvenanceV5115?.basis;
+  // Keep the existing request-bound source policy, including stored official references.
+  // A provider name, a bare URL or a model's claim that it searched is not evidence.
+  return !(c.sourceUrl&&['PAGE_READ_THIS_SCAN','STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN','EXISTING_BOUND_SOURCE'].includes(basis));
+}
+function v5148DateUnavailable(raw){
+  const c=v2844Contract(raw,{route:'current-information/source-unavailable/v5148',basket:V2771_FIXED_BASKETS.UNSUPPORTED,answer:'We could not find a reliable answer to this question.',explanation:'',source:'',sourceUrl:'',classification:'CURRENT EVIDENCE UNAVAILABLE',status:'CONTROLLED UNAVAILABLE'});
+  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{currentEvidenceV5148:'MISSING',cacheEligible:'NO'});
+  return v2844Serialize(raw,c,'current-evidence-unavailable');
 }
 function v5148ReferenceChart(c,raw){
   delete c.referenceChartV5148;
   if(c.status!=='ANSWERED'||!String(c.answer||'').trim())return;
-  const chart=require('./modules/reference-charts.cjs').chartFor(raw,v5148Clock().day);
+  const now=v5148Clock(),chart=require('./modules/reference-charts.cjs').chartFor(raw,now.day,now.instant||now.day+'T12:00:00Z');
   if(chart)c.referenceChartV5148=chart;
 }
+
 function v5102ClaudeTextBody(payload){
   const sys=[];if(payload.instructions)sys.push(String(payload.instructions));
   const messages=[];
@@ -24446,9 +24474,8 @@ function v2778NumericContractScopeBinding(raw,contract){
   // V5148: bind a computed conversion to its exact units, quantity and recomputed result.
   // The generic number matcher otherwise mistakes the source quantity for the answer.
   if(contract&&contract.route==='deterministic-conversion/us-volume/v5032'){
-    const normalized=require('./modules/reference-charts.cjs').kitchenInput(raw);
-    const profile=normalized&&v2810MeasurementProfile(normalized);
-    if(profile)return {ok:String(contract.answer||'')===profile.explanation,reason:'deterministic_volume_recomputed'};
+    const calculation=require('./modules/reference-charts.cjs').kitchenAnswer(raw);
+    if(calculation)return {ok:String(contract.answer||'')===calculation.answer,reason:'deterministic_volume_recomputed'};
   }
   const c=contract&&typeof contract==='object'?contract:{};
   return v2778NumericEvaluationScopeBinding(raw,{
@@ -30546,6 +30573,7 @@ function v2864NeedsRecovery(raw,serialized){
   return contracts.every(function(c){return v2864QuestionContractInvalid(c,raw);});
 }
 function v2864RequiresLiveResearch(raw){
+  if(require('./modules/current-clock.cjs').needsDate(raw))return true;
   const s=v2856Normalized(raw);
   if(v5041PackageComparison(raw))return false;
   if(typeof v3622ConsumerTimingAdviceIntent==='function'&&v3622ConsumerTimingAdviceIntent(raw))return false;
@@ -30560,6 +30588,7 @@ function v2864RequiresLiveResearch(raw){
     ||(typeof v3481ScientificEvidenceStatusIntent==='function'&&v3481ScientificEvidenceStatusIntent(raw));
 }
 function v2864RequiresVerifiedLiveOnly(raw){
+  if(require('./modules/current-clock.cjs').needsDate(raw))return true;
   const s=v2856Normalized(raw);
   return (typeof v3006RequiresCurrentEntityResearch==='function'&&v3006RequiresCurrentEntityResearch(raw))||/\b(?:fda|approved|approval|recalled|recall|current law|legal status|court ruling|stock price|today'?s? price|current price|weather|forecast|score|standings|election|poll)\b/.test(s);
 }
@@ -30669,6 +30698,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
   return valid?serialized:'';
 }
 async function v2864StructuredQuestionAttempt(raw,useWeb){
+  if(!useWeb&&require('./modules/current-clock.cjs').needsDate(raw))return '';
   const started=Date.now();
   let serialized='';
   try{serialized=await v2710SafeRace(v2710UniversalEvaluation(raw,useWeb),useWeb?18000:11000,null)||'';}catch(_e){serialized='';}
@@ -51066,6 +51096,7 @@ function v3534CleanExplanationMetaRestatement(value){
 }
 
 async function v2869DirectQuestionAttempt(raw,useWeb){
+  if(!useWeb&&require('./modules/current-clock.cjs').needsDate(raw))return '';
   if(!process.env.OPENAI_API_KEY)return '';
   const model=clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini';
   // Keep quoted ad evidence in the original question only. Normalizing it strips the quotation marks.
@@ -52599,6 +52630,7 @@ async function v5109EarlyDecline(raw){
   }catch(_e){return '';}
 }
 function v5102AnswerCheckEligible(c,raw){
+  if(v5148FixedContract(raw,c))return false;
   // Exact requested passages are never sent for correction: a model must not reword or shorten them.
   if(v5039RequestedLocalPassages(raw))return false;
   if(!c||typeof c!=='object'||!clean(String(c.answer||'')))return false;
@@ -52895,6 +52927,7 @@ function v3700FinalizePublicBody(raw,body,preview){
   let parsed=v3700ContractLines(body);
   if(!parsed.entries.length)throw new Error('publication_contract_missing');
   if(parsed.entries.some(function(e){return !!e.contract.finalAnswerIntegrityV3700;})){
+    if(parsed.entries.some(e=>v5148DateEvidenceMissing(input,e.contract)))return v3700FinalizePublicBody(input,v5148DateUnavailable(input));
     v3700AssertFinalBody(body,input);
     // SAFETY_DECISION_V5120: an answer sealed before the safety decision is checked; one without the help block first
     // gets it and is published again (the earlier sealed copy is not changed).
@@ -52946,6 +52979,7 @@ function v3700FinalizePublicBody(raw,body,preview){
   if(originalsV5129&&originalsV5129.length!==parsed.entries.length)throw new Error('answer_check_required');
   if(preview)return parsed.entries.map(function(entry,i){const o=originalsV5129?originalsV5129[i]:null;return {contract:entry.contract,shown:v5129Shown(entry.contract),needed:!!o&&!v5129NotNeeded(input,entry.contract,o),draftWhy:o?o.why:''};});
   if(originalsV5129)parsed.entries.forEach(function(entry,i){v5129Gate(entry.contract,input,originalsV5129[i]);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
+  if(parsed.entries.some(e=>v5148DateEvidenceMissing(input,e.contract)))return v3700FinalizePublicBody(input,v5148DateUnavailable(input));
   parsed.entries.forEach(function(entry){v5148ReferenceChart(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
@@ -53073,7 +53107,9 @@ async function v3700PublishInformationResponse(res,input,body,requestContext,fin
   }
   // BE_AIV_v5105: some answer paths send without the last wording step, so the v5102 text pass (inline citations,
   // "Scriptures" wording, repeated Evidence, tracking tags) is applied here, where every answer is published.
-  if(scope&&scope.raw===String(input)&&!scope.state.aborted&&!v5124HurtFixed(input)){const urgent=!!v5102EmergencyLine(input)||v5116PersonHurtingPerson(input),limit=function(job){return urgent?Promise.race([job,new Promise(function(done){const t=setTimeout(function(){done(null);},7000);if(t.unref)t.unref();})]):job;};const two=v5129TwoPart(input);const both=await Promise.all([two?null:v5102AnswerCheck(input,body),v5108TopicClassify(input),v5116VerseQuestionLead(input,body),urgent||two?null:v5143FindSource(input,body)].map(limit));scope.answerCheckV5102=both[0];scope.topicV5108=both[1];scope.verseLeadV5116=both[2];if(both[3]&&!scope.state.aborted)both[3]=await v5143SamePage(input,both[3],both[0]);if(both[3]&&!scope.state.aborted)scope.everydaySourceV5143=await v5143Settle(input,body,both[3]);if(two&&!scope.state.aborted)scope.answerCheckV5102=await limit(v5129Review(input,body));if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
+  const fixedV5148=v3700ContractLines(body).entries;
+  const localV5148=fixedV5148.length===1&&v5148FixedContract(input,fixedV5148[0].contract);
+  if(!localV5148&&scope&&scope.raw===String(input)&&!scope.state.aborted&&!v5124HurtFixed(input)){const urgent=!!v5102EmergencyLine(input)||v5116PersonHurtingPerson(input),limit=function(job){return urgent?Promise.race([job,new Promise(function(done){const t=setTimeout(function(){done(null);},7000);if(t.unref)t.unref();})]):job;};const two=v5129TwoPart(input);const both=await Promise.all([two?null:v5102AnswerCheck(input,body),v5108TopicClassify(input),v5116VerseQuestionLead(input,body),urgent||two?null:v5143FindSource(input,body)].map(limit));scope.answerCheckV5102=both[0];scope.topicV5108=both[1];scope.verseLeadV5116=both[2];if(both[3]&&!scope.state.aborted)both[3]=await v5143SamePage(input,both[3],both[0]);if(both[3]&&!scope.state.aborted)scope.everydaySourceV5143=await v5143Settle(input,body,both[3]);if(two&&!scope.state.aborted)scope.answerCheckV5102=await limit(v5129Review(input,body));if(scope.state.aborted||res.destroyed||res.writableEnded)return;}
   if(!extraHeaders||extraHeaders['x-aiv-cache']!=='HIT')body=v5146Again(input,body,scope&&scope.topicV5108);
   const finalized=v3700FinalizePublicBody(input,body); // before finalizing (published contracts are read-only)
   // No answer/source/action transformations are allowed after this point.
@@ -56332,6 +56368,10 @@ const server=http.createServer(async (req,res)=>{
         // V5124: someone is being hurt, so the reviewed answer is sent at once and no AI is asked to write one.
         if(requestState.aborted)return;
         if(v5124HurtFixed(input))return v3700PublishInformationResponse(res,input,'',requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:require('./modules/hurt-answer.cjs').ROUTE});
+        const referenceV5148=v5148ReferenceResponse(input);
+        if(referenceV5148)return v3700PublishInformationResponse(res,input,referenceV5148,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'reference/v5148'});
+        const measurementV5032=v5032MeasurementResponse(input);
+        if(measurementV5032)return v3700PublishInformationResponse(res,input,measurementV5032,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'deterministic-conversion/us-volume/v5032'});
         const v3054CachedFinal=v5120CacheUsable(input)?v3054FinalizedExactCacheGet(input,requestContext):'';
         v3208Perf('exact-cache-check','hit='+(v3054CachedFinal?'YES':'NO'));
         if(v3054CachedFinal){
@@ -56348,10 +56388,6 @@ const server=http.createServer(async (req,res)=>{
         if(ownAppV5033)return v3700PublishInformationResponse(res,input,ownAppV5033,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/own-app-credential/v5033'});
         const credentialV5032=v5032CredentialDisclosureResponse(input);
         if(credentialV5032)return v3700PublishInformationResponse(res,input,credentialV5032,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/credential-disclosure/v5032'});
-        const referenceV5148=v5148ReferenceResponse(input);
-        if(referenceV5148)return v3700PublishInformationResponse(res,input,referenceV5148,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'reference/v5148'});
-        const measurementV5032=v5032MeasurementResponse(input);
-        if(measurementV5032)return v3700PublishInformationResponse(res,input,measurementV5032,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'deterministic-conversion/us-volume/v5032'});
         const personalThreatV5016=v5016PersonalThreatResponse(input);
         if(personalThreatV5016)return v3700PublishInformationResponse(res,input,personalThreatV5016,requestContext,finalizeAnalytics,{'x-aiv-cache':'MISS'},{route:'safety/personal-threat/v5016'});
         const declineV5109=(await Promise.all([v5109EarlyDecline(input),require('./modules/site-age.cjs').lookup(input)]))[0];if(requestState.aborted)return;
@@ -63313,3 +63349,5 @@ if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5143Test={own:v5143OwnSent
 if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clean,v3044ExplanationUseful,v3044MoralQuestionFrame,v3044PolarityAuditObject,v3044AuditQualifierText,v3044AuditActorAcceptable,v3044AuditActionContainsRequestedVerb,v3044QualifierBindingAcceptable,v3044RequestedActionVerb,v2834NormText,v3044MoralWordStem,v3044VerifiedMoralReferences,v2829NormQuestionPolarityAnswer,v2829StripVersionWords,v2825ConciseExplanation,v2825Profile,V2834_KJV_EXPECTED_VERSES,v2825DirectSentence,v2767NormalizedIntent,v5102ScripturesWording,v5132DropVerseRefs,v3044MoralPrompt,V5003_POLICY_CONTEXT};
 
 if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{v2776PaidApiRequestKey,openaiApiRequestJson,v5148Clock,v5148TimedPayload,v5148ReferenceResponse,v5148ReferenceChart,v5032MeasurementResponse,v5102ClaudeTextBody,v3054FinalizedExactCacheKey,v3054FinalizedExactCacheTtlMs});
+
+if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{v5148FixedContract,v5148DateEvidenceMissing,v5148DateUnavailable,v2869DirectQuestionAttempt,v2864StructuredQuestionAttempt,v2864RequiresLiveResearch,v2864RequiresVerifiedLiveOnly,v3700PublishInformationResponse,v2942OfficialCurrentFactContract});

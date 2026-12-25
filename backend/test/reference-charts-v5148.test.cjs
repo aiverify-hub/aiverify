@@ -14,13 +14,13 @@ test('kitchen conversions use the original ratios and preserve the original sour
   ]) {
     const before=decode(B.v5032MeasurementResponse(q)), after=finish(q,B.v5032MeasurementResponse(q));
     a.match(before.answer,words,q);a.equal(after.answer,before.answer);a.equal(after.referenceChartV5148.kind,'kitchen');
-    a.equal(before.source,'Local U.S. customary unit ratios');a.equal(before.sourceUrl,'');
+    a.equal(before.source,'National Institute of Standards and Technology');a.match(before.sourceUrl,/nist.gov/);
     a.doesNotThrow(()=>B.v3700AssertFinalBody(B.v3700FinalizePublicBody(q,B.v5032MeasurementResponse(q)),q));
   }
 });
 test('provider-owned kitchen answers retain their own words and NIST source when the chart is attached',()=>{
   for(const [q,answer] of [['How many ounces are in a gallon?','One U.S. gallon contains 128 fluid ounces.'],['How many tablespoons are in a quarter cup?','There are 4 tablespoons in a quarter cup.']]){
-    a.equal(B.v5032MeasurementResponse(q),'','original provider route is preserved');
+    a.ok(B.v5032MeasurementResponse(q),'Round 3 now computes this conversion locally');
     const original={schema:'AIV_RESULT_CONTRACT_V1',status:'ANSWERED',analysisResult:'Answer',route:'stable-fast/test',answer,source:'National Institute of Standards and Technology',sourceUrl:'https://www.nist.gov/pml/owm',why:'U.S. liquid measure conversion.',validationErrors:[],contractValidated:true};
     const c={...original};inScope('2026-12-25T15:00:00Z',()=>B.v5148ReferenceChart(c,q));
     a.equal(c.answer,answer);a.equal(c.source,original.source);a.equal(c.sourceUrl,original.sourceUrl);a.equal(c.referenceChartV5148.kind,'kitchen');
@@ -37,37 +37,37 @@ test('wrong computed quantities fail validation rather than bypassing numeric sa
 });
 test('holiday answers and their list survive the real publication and sealing boundary',()=>{
   const q='Are banks open today?',body=inScope('2026-12-25T15:00:00Z',()=>B.v5148ReferenceResponse(q));
-  const c=finish(q,body);a.match(c.answer,/December 25, 2026.*most banks are closed/);a.equal(c.referenceChartV5148.kind,'holidays');
+  const c=finish(q,body);a.match(c.answer,/Most banks are closed.*December 25, 2026/);a.equal(c.referenceChartV5148.kind,'holidays');
   a.ok(c.finalAnswerIntegrityV3700);a.equal(c.validationErrors.length,0);
 });
 test('distance answers and approximate steps appear before a closed chart',()=>{
-  for(const [q, words] of [['How long is a 5K?',/5 kilometers; about 3.107 miles/],['How many miles are in a 10K?',/6.214 miles/],['How far is a half marathon?',/21.0975 kilometers/],['How long is a marathon in miles?',/26.219 miles/],['How many feet are in a mile?',/5,280 feet/],['How many yards in one mile?',/1,760 yards/],['How many steps are in a mile?',/About 2,000 to 2,500/]]) {
+  for(const [q, words] of [['How long is a 5K?',/5 kilometers, or about 3.1 miles/],['How many miles are in a 10K?',/6.2 miles/],['How far is a half marathon?',/21.0975 kilometers/],['How long is a marathon in miles?',/26.2 miles/],['How many feet are in a mile?',/5,280 feet/],['How many yards in one mile?',/1,760 yards/],['How many steps are in a mile?',/About 2,000 to 2,500/]]) {
     const c=finish(q,inScope('2026-12-25T15:00:00Z',()=>B.v5148ReferenceResponse(q)));
     a.match(c.answer,words,q);a.equal(c.referenceChartV5148.kind,'distance');
   }
 });
 test('holiday rules distinguish four calendars, weekend observation and early trading closes',()=>{
   const answer=(q)=>R.closingAnswer(q,'2026-12-25').answer;
-  a.match(answer('Are banks open on 2027-06-18?'),/most banks are normally open/);
-  a.match(answer('Are government offices closed on 2027-06-18?'),/most federal offices are closed/);
-  a.match(answer('Is the post office open on 2027-06-18?'),/post offices are normally open/);
-  a.match(answer('Is the post office open on 2027-06-19?'),/most post offices are closed/);
-  a.match(answer('Are banks open on 2026-07-03?'),/most banks are normally open/);
-  a.match(answer('Is the stock market open on 2027-03-26?'),/NYSE stock market is closed/);
-  a.match(answer('Are banks open on 2027-03-26?'),/most banks are normally open/);
-  for(const day of ['2027-10-11','2027-11-11','2027-12-31'])a.match(answer('Is the stock market open on '+day+'?'),/normal trading day/);
-  for(const day of ['2026-11-27','2026-12-24','2027-11-26'])a.match(answer('Is the stock market open on '+day+'?'),/closes at 1:00 PM EST/);
-  a.match(answer('Are government offices closed on 2027-12-31?'),/most federal offices are closed/);
-  a.match(answer('Are banks open on 2027-12-24?'),/most banks are normally open/);
-  a.match(answer('Is the stock market open on 2027-12-24?'),/NYSE stock market is closed/);
+  a.match(answer('Are banks open on 2027-06-18?'),/Most banks are open/);
+  a.match(answer('Are government offices closed on 2027-06-18?'),/Most federal offices are closed/);
+  a.match(answer('Is the post office open on 2027-06-18?'),/Post offices are normally open/);
+  a.match(answer('Is the post office open on 2027-06-19?'),/Most post offices are closed/);
+  a.match(answer('Are banks open on 2026-07-03?'),/Most banks are open/);
+  a.match(answer('Is the stock market open on 2027-03-26?'),/stock market \(NYSE\) is closed/);
+  a.match(answer('Are banks open on 2027-03-26?'),/Most banks are open/);
+  for(const day of ['2027-10-11','2027-11-11','2027-12-31'])a.match(answer('Is the stock market open on '+day+'?'),/from 9:30 AM to 4:00 PM Eastern time/);
+  for(const day of ['2026-11-27','2026-12-24','2027-11-26'])a.match(answer('Is the stock market open on '+day+'?'),/to 1:00 PM Eastern time/);
+  a.match(answer('Are government offices closed on 2027-12-31?'),/Most federal offices are closed/);
+  a.match(answer('Are banks open on 2027-12-24?'),/Most banks are open/);
+  a.match(answer('Is the stock market open on 2027-12-24?'),/stock market \(NYSE\) is closed/);
 });
 test('asked day is resolved in Eastern time; ordinary weekends count',()=>{
   a.equal(C.clock('2026-12-26T02:00:00Z').day,'2026-12-25');
-  a.match(R.closingAnswer('Are banks open today?',C.clock('2026-12-26T02:00:00Z').day).answer,/Friday, December 25, 2026.*most banks are closed/);
-  a.match(R.closingAnswer('Are banks open tomorrow?','2026-12-26').answer,/Sunday, December 27, 2026.*most banks are closed/);
-  a.match(R.closingAnswer('Are banks open tomorrow?','2026-12-25').answer,/some banks open for limited Saturday hours/);
-  a.match(R.closingAnswer('Are government offices closed on Monday?','2026-12-25').answer,/Monday, December 28, 2026.*normally open/);
-  a.match(R.closingAnswer('Is the stock market open tomorrow?','2026-12-25').answer,/NYSE stock market is closed/);
+  a.match(R.closingAnswer('Are banks open today?',C.clock('2026-12-26T02:00:00Z').day).answer,/Most banks are closed.*Friday, December 25, 2026/);
+  a.match(R.closingAnswer('Are banks open tomorrow?','2026-12-26').answer,/Most banks are closed.*Sunday, December 27, 2026/);
+  a.match(R.closingAnswer('Are banks open tomorrow?','2026-12-25').answer,/Some banks are open.*for limited Saturday hours/);
+  a.match(R.closingAnswer('Are government offices closed on Monday?','2026-12-25').answer,/Most federal offices are open.*Monday, December 28, 2026/);
+  a.match(R.closingAnswer('Is the stock market open tomorrow?','2026-12-25').answer,/stock market \(NYSE\) is closed/);
   a.equal(R.requestedDay('february 30, 2027','2026-12-25'),'');
   a.equal(R.requestedDay('next monday','2026-12-28'),'2027-01-04');
 });

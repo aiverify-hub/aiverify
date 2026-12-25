@@ -3,6 +3,7 @@ const ZONE = 'America/New_York';
 function clock(now = new Date()) {
   const date = new Date(now);
   return {
+    instant: date.toISOString(),
     day: new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date),
     label: new Intl.DateTimeFormat('en-US', { timeZone: ZONE, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(date),
     zone: ZONE
