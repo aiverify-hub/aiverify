@@ -22,12 +22,10 @@ test('saved compact holiday list drops past days in renderer without exposing un
  const ctx={Intl,Date:FixedDate,esc:s=>String(s).replace(/</g,'&lt;').replace(/>/g,'&gt;')};vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
  const out=ctx.renderReferenceChartV5148({referenceChartV5148:R.holidayChart('2026-12-25')});a.doesNotMatch(out,/Good Friday|Christmas Day.*2026|<details[^>]*\bopen\b/);a.match(out,/Memorial Day/);
 });
-test('last/latest/most recent questions share evidence gating and day-scoped cache across domains',async()=>{
+test('last/latest/most recent questions share live-first routing and day-scoped cache across domains',async()=>{
  for(const q of ['Who won the last Super Bowl?','Who won the last election?','What was the last software release?','Who won the most recent film festival?','Who won the latest season?','What happened at the last summit?'])await scope(q,async()=>{
-  a.equal(C.needsDate(q),true,q);a.equal(B.v2864RequiresLiveResearch(q),true);a.equal(B.v2864RequiresVerifiedLiveOnly(q),true);a.equal(await B.v2869DirectQuestionAttempt(q,false),'');a.equal(await B.v2864StructuredQuestionAttempt(q,false),'');
-  const c=B.v2844Contract(q,{route:'general-question-routing/direct-stable-v2869',answer:'An old remembered result.',source:'Anthropic',sourceUrl:'',status:'ANSWERED'});const out=decode(B.v3700FinalizePublicBody(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(c)));a.equal(out.status,'CONTROLLED UNAVAILABLE');a.doesNotMatch(out.answer,/old remembered/);
+  a.equal(C.needsDate(q),true,q);a.equal(B.v2864RequiresLiveResearch(q),true);
   const one=B.v3054FinalizedExactCacheKey(q,{serverClockV5148:C.clock('2026-12-25T15:00:00Z')}),two=B.v3054FinalizedExactCacheKey(q,{serverClockV5148:C.clock('2026-12-26T15:00:00Z')});a.notEqual(one,two);
-  const live={status:'ANSWERED',answer:'A verified result.',sourceUrl:'https://example.org/event',sourceProvenanceV5115:{basis:'EXISTING_BOUND_SOURCE'},liveSearchV5137:{raw:q,answer:'A verified result.',url:'https://example.org/event',lookedUpAt:'2026-12-25T14:00:00Z'}};a.equal(B.v5148DateEvidenceMissing(q,live),false);live.liveSearchV5137.lookedUpAt='2026-12-24T14:00:00Z';a.equal(B.v5148DateEvidenceMissing(q,live),true);
  });
 });
 test('positional, biographical and explicitly dated history stay timeless',()=>{

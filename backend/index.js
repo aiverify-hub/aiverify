@@ -3120,24 +3120,6 @@ function v5148FixedContract(raw,c){
   const expected=v3700ContractLines(body).entries[0]?.contract;
   return !!expected&&c.route===expected.route&&c.answer===expected.answer&&c.sourceUrl===expected.sourceUrl;
 }
-function v5148DateEvidenceMissing(raw,c){
-  if(!c||c.status!=='ANSWERED'||!require('./modules/current-clock.cjs').needsDate(raw)||v5003GoalPolicy(raw).mode==='faith')return false;
-  if(v5148FixedContract(raw,c))return false;
-  const live=require('./modules/live-provenance.cjs');
-  if(c.liveSearchV5137){
-    const at=new Date(c.liveSearchV5137.lookedUpAt);
-    return !(live.live(c)&&live.norm(c.liveSearchV5137.raw)===live.norm(raw)&&Number.isFinite(+at)&&require('./modules/current-clock.cjs').clock(at).day===v5148Clock().day);
-  }
-  const basis=c.sourceProvenanceV5115?.basis;
-  // Keep the existing request-bound source policy, including stored official references.
-  // A provider name, a bare URL or a model's claim that it searched is not evidence.
-  return !(c.sourceUrl&&['PAGE_READ_THIS_SCAN','STORED_REFERENCE_NOT_RETRIEVED_THIS_SCAN','EXISTING_BOUND_SOURCE'].includes(basis));
-}
-function v5148DateUnavailable(raw){
-  const c=v2844Contract(raw,{route:'current-information/source-unavailable/v5148',basket:V2771_FIXED_BASKETS.UNSUPPORTED,answer:'We could not find a reliable answer to this question.',explanation:'',source:'',sourceUrl:'',classification:'CURRENT EVIDENCE UNAVAILABLE',status:'CONTROLLED UNAVAILABLE'});
-  c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics,{currentEvidenceV5148:'MISSING',cacheEligible:'NO'});
-  return v2844Serialize(raw,c,'current-evidence-unavailable');
-}
 function v5148ReferenceChart(c,raw){
   delete c.referenceChartV5148;
   if(c.status!=='ANSWERED'||!String(c.answer||'').trim())return;
@@ -30588,7 +30570,6 @@ function v2864RequiresLiveResearch(raw){
     ||(typeof v3481ScientificEvidenceStatusIntent==='function'&&v3481ScientificEvidenceStatusIntent(raw));
 }
 function v2864RequiresVerifiedLiveOnly(raw){
-  if(require('./modules/current-clock.cjs').needsDate(raw))return true;
   const s=v2856Normalized(raw);
   return (typeof v3006RequiresCurrentEntityResearch==='function'&&v3006RequiresCurrentEntityResearch(raw))||/\b(?:fda|approved|approval|recalled|recall|current law|legal status|court ruling|stock price|today'?s? price|current price|weather|forecast|score|standings|election|poll)\b/.test(s);
 }
@@ -30698,7 +30679,6 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
   return valid?serialized:'';
 }
 async function v2864StructuredQuestionAttempt(raw,useWeb){
-  if(!useWeb&&require('./modules/current-clock.cjs').needsDate(raw))return '';
   const started=Date.now();
   let serialized='';
   try{serialized=await v2710SafeRace(v2710UniversalEvaluation(raw,useWeb),useWeb?18000:11000,null)||'';}catch(_e){serialized='';}
@@ -51096,7 +51076,6 @@ function v3534CleanExplanationMetaRestatement(value){
 }
 
 async function v2869DirectQuestionAttempt(raw,useWeb){
-  if(!useWeb&&require('./modules/current-clock.cjs').needsDate(raw))return '';
   if(!process.env.OPENAI_API_KEY)return '';
   const model=clean(process.env.OPENAI_MODEL)||'gpt-5.4-mini';
   // Keep quoted ad evidence in the original question only. Normalizing it strips the quotation marks.
@@ -52818,6 +52797,8 @@ function v5102ApplyAnswerCheck(c,raw){
     c.answer=fix.answer;c.summary='';if(origin&&!list.some(function(x){return x.key===key(c);}))list.push(Object.assign({},origin,{key:key(c),sameExplanation:true})); // the explanation it was written from has not changed
     c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102AnswerCheck:'FULL_SENTENCE'});return c;
   }
+  // Keep a sourced current answer over an unsourced answer-check replacement.
+  if(c.status==='ANSWERED'&&c.sourceUrl&&require('./modules/current-clock.cjs').needsDate(raw))return c;
   const fixWhy=v5102StripMetaNotes(fix.explanation||'');
   // The replacement must stand on its own: complete, not another failure message, and not contradicting itself.
   const said=v3700BinaryAnswerPolarity(fix.answer);
@@ -52927,7 +52908,6 @@ function v3700FinalizePublicBody(raw,body,preview){
   let parsed=v3700ContractLines(body);
   if(!parsed.entries.length)throw new Error('publication_contract_missing');
   if(parsed.entries.some(function(e){return !!e.contract.finalAnswerIntegrityV3700;})){
-    if(parsed.entries.some(e=>v5148DateEvidenceMissing(input,e.contract)))return v3700FinalizePublicBody(input,v5148DateUnavailable(input));
     v3700AssertFinalBody(body,input);
     // SAFETY_DECISION_V5120: an answer sealed before the safety decision is checked; one without the help block first
     // gets it and is published again (the earlier sealed copy is not changed).
@@ -52979,7 +52959,6 @@ function v3700FinalizePublicBody(raw,body,preview){
   if(originalsV5129&&originalsV5129.length!==parsed.entries.length)throw new Error('answer_check_required');
   if(preview)return parsed.entries.map(function(entry,i){const o=originalsV5129?originalsV5129[i]:null;return {contract:entry.contract,shown:v5129Shown(entry.contract),needed:!!o&&!v5129NotNeeded(input,entry.contract,o),draftWhy:o?o.why:''};});
   if(originalsV5129)parsed.entries.forEach(function(entry,i){v5129Gate(entry.contract,input,originalsV5129[i]);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
-  if(parsed.entries.some(e=>v5148DateEvidenceMissing(input,e.contract)))return v3700FinalizePublicBody(input,v5148DateUnavailable(input));
   parsed.entries.forEach(function(entry){v5148ReferenceChart(entry.contract,input);parsed.lines[entry.index]='AIV_RESULT_CONTRACT: '+JSON.stringify(entry.contract);});
   const hash=v3700IntegrityHash(v3700UnsealedBody(parsed));
   parsed.entries.forEach(function(entry){
@@ -63350,4 +63329,4 @@ if(process.env.AIV_TEST_EXPORTS==='1')module.exports.v5137MoralTestHelpers={clea
 
 if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{v2776PaidApiRequestKey,openaiApiRequestJson,v5148Clock,v5148TimedPayload,v5148ReferenceResponse,v5148ReferenceChart,v5032MeasurementResponse,v5102ClaudeTextBody,v3054FinalizedExactCacheKey,v3054FinalizedExactCacheTtlMs});
 
-if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{v5148FixedContract,v5148DateEvidenceMissing,v5148DateUnavailable,v2869DirectQuestionAttempt,v2864StructuredQuestionAttempt,v2864RequiresLiveResearch,v2864RequiresVerifiedLiveOnly,v3700PublishInformationResponse,v2942OfficialCurrentFactContract});
+if(process.env.AIV_TEST_EXPORTS==='1')Object.assign(module.exports,{v5148FixedContract,v2869DirectQuestionAttempt,v2864StructuredQuestionAttempt,v2864RequiresLiveResearch,v2864RequiresVerifiedLiveOnly,v3700PublishInformationResponse,v2942OfficialCurrentFactContract});

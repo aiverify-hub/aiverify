@@ -43,15 +43,8 @@ test('distance answers have plain wording and separate NIST versus Iowa sources'
  for(const [q,want] of [['How long is a 5K?','A 5K is 5 kilometers, or about 3.1 miles.'],['How long is a 10K?','A 10K is 10 kilometers, or about 6.2 miles.'],['How long is a marathon?','A marathon is 42.195 kilometers, or about 26.2 miles.']])scope(q,()=>{const c=final(q,B.v5148ReferenceResponse(q));a.equal(c.answer,want);a.equal(c.source,R.NIST.name);a.equal(c.sourceUrl,R.NIST.url);});
  const q='How many steps are in a mile?';scope(q,()=>{const c=final(q,B.v5148ReferenceResponse(q));a.match(c.answer,/2,000 to 2,500/);a.equal(c.source,R.stepsSource.name);a.equal(c.sourceUrl,R.stepsSource.url);});
 });
-test('date-dependent memory-only answers are unavailable, including sealed legacy answers; timeless controls stay answered',()=>{
- for(const q of ['Why are flags at half-staff today?','When is the next comet visible?','What is the weather tomorrow?'])scope(q,()=>{
-  const c=B.v2844Contract(q,{route:'general-question-routing/direct-stable-v2869',answer:'December 26, 2026.',source:'Anthropic',sourceUrl:'',status:'ANSWERED'}),body='AIV_RESULT_CONTRACT: '+JSON.stringify(c);
-  const out=final(q,body);a.equal(out.status,'CONTROLLED UNAVAILABLE');a.match(out.answer,/could not find/);a.doesNotMatch(JSON.stringify(out),/December 26/);a.equal(out.referenceChartV5148,undefined);
- });
- const q='How do magnets work?';scope(q,()=>{const c=B.v2844Contract(q,{route:'test',answer:'Magnets exert forces through magnetic fields.',source:'Anthropic',sourceUrl:'',status:'ANSWERED'});a.equal(final(q,'AIV_RESULT_CONTRACT: '+JSON.stringify(c)).status,'ANSWERED');});
-});
-test('current questions require live research and never enter stable direct/structured writer',async()=>{
- for(const q of ['Why are flags at half-staff today?','When is the next full moon?']){a.equal(B.v2864RequiresLiveResearch(q),true);a.equal(B.v2864RequiresVerifiedLiveOnly(q),true);a.equal(await B.v2869DirectQuestionAttempt(q,false),'');a.equal(await B.v2864StructuredQuestionAttempt(q,false),'');}
+test('current questions select existing live research first',()=>{
+ for(const q of ['Why are flags at half-staff today?','When is the next full moon?'])a.equal(B.v2864RequiresLiveResearch(q),true);
 });
 test('existing stored official president reference is preserved through publication',()=>{
  const q='Who is the president of the United States?';scope(q,()=>{const c=B.v2942OfficialCurrentFactContract(q,{officeholder:true},{answer:'Donald Trump',officialName:'Donald J. Trump',ordinalText:'45th and 47th',source:'The White House',sourceUrl:'https://www.whitehouse.gov/administration/donald-j-trump/',verifiedAt:'2026-12-25T14:00:00Z'});const out=final(q,typeof c==='string'?c:'AIV_RESULT_CONTRACT: '+JSON.stringify(c));a.equal(out.status,'ANSWERED');a.match(out.answer,/Donald Trump/);a.match(out.sourceUrl,/whitehouse.gov/);});
@@ -69,14 +62,6 @@ test('moon dropdown uses existing escaped, closed, responsive renderer and suppr
  const chart=R.moonAnswer('When is the next full moon?','2026-12-25T15:00:00Z').chart;chart.expiresAt='2099-01-01T00:00:00Z';const out=ctx.renderReferenceChartV5148({referenceChartV5148:chart});a.match(out,/See the full moon dates/);a.doesNotMatch(out,/<details[^>]*\bopen\b/);chart.expiresAt='2000-01-01T00:00:00Z';a.equal(ctx.renderReferenceChartV5148({referenceChartV5148:chart}),'');
 });
 
-test('live evidence must bind the answer, URL, question and current day; unsupported bare links do not pass',()=>{
- const q='When is the next comet visible?';scope(q,()=>{
-  const c={status:'ANSWERED',answer:'January 1, 2027.',sourceUrl:'https://example.org/calendar',sourceProvenanceV5115:{basis:'EXISTING_BOUND_SOURCE'},liveSearchV5137:{raw:q,answer:'January 1, 2027.',url:'https://example.org/calendar',lookedUpAt:'2026-12-25T14:00:00Z'}};
-  a.equal(B.v5148DateEvidenceMissing(q,c),false);
-  for(const patch of [{answer:'January 2, 2027.'},{url:'https://example.org/other'},{raw:'Another question?'},{lookedUpAt:'2026-12-24T14:00:00Z'},{lookedUpAt:'invalid'}])a.equal(B.v5148DateEvidenceMissing(q,{...c,liveSearchV5137:{...c.liveSearchV5137,...patch}}),true);
-  a.equal(B.v5148DateEvidenceMissing(q,{status:'ANSWERED',answer:c.answer,sourceUrl:c.sourceUrl}),true);
- });
-});
 test('small and large accepted decimal kitchen quantities are calculated, never handed to a writer',()=>{
  for(const n of ['0.000000001','1000000000000000000000000000000']){const q='How many cups are in '+n+' gallons?';a.ok(R.kitchenInput(q));a.ok(R.kitchenAnswer(q));a.ok(B.v5032MeasurementResponse(q));}
 });
