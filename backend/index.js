@@ -16843,6 +16843,7 @@ async function v2710UniversalEvaluation(primary, useWeb){
     payload.tool_choice='auto';
     payload.include=['web_search_call.action.sources'];
   }
+  if(useWeb&&v5149LastEvent(raw))payload.max_output_tokens=2500;
   const resp=await openaiApiRequestJson(v5148TimedPayload(payload,false,primary),useWeb?17500:14500);
   if(!resp || !resp.ok) return null;
   const parsed=extractJsonObjectFromText(extractOpenAIOutputText(resp.json));
@@ -30644,7 +30645,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
     secondTry?'An earlier draft gave only a label or no answer. State in ANSWER what the text itself shows, any specific warning sign or that none appears, and the one safe next step.':'',
     'Question: '+v5149Question(raw,useWeb)
   ].join('\n');
-  const payload={model:model,input:prompt,max_output_tokens:700};
+  const payload={model:model,input:prompt,max_output_tokens:useWeb&&v5149LastEvent(raw)?2500:700};
   // Search discovery is retrieval, not analysis. Remove reasoning latency on current GPT-5.6
   // search models; preserve the prior low setting only for older GPT-5-family overrides.
   if(/^gpt-5\.6/i.test(model))payload.reasoning={effort:'none'};
@@ -47985,7 +47986,7 @@ function v5149Question(raw,useWeb){
   const q=clean(raw);if(!useWeb||!v5149LastEvent(q))return q;
   const c=v5148Clock(),year=c.day.slice(0,4);
   const date=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'}).format(new Date(c.day+'T12:00:00Z'));
-  return q+' (Asked on '+date+', in the United States; use U.S. or worldwide meaning unless the question names another place. Find the newest one that has already happened by this date and put its year in the answer. Check whether there was one in '+year+'; if there was not, the older one is right.)';
+  return q+' (Asked on '+date+', by someone in the United States. Elections, officials, shows and services mean the U.S. ones unless another place is named. Search '+year+' first. Give the newest one that has already happened by this date, with its year; if there was none in '+year+', give the older one.)';
 }
 function v5149LastEventSource(raw,json,answer,sources,evidence){
   if(!v5149LastEvent(raw))return null;
@@ -51148,7 +51149,7 @@ async function v2869DirectQuestionAttempt(raw,useWeb){
     'Original question: '+v5149Question(raw,useWeb),
     normalizedIntent&&normalizedIntent!==clean(raw).toLowerCase()?'Normalized intent: '+normalizedIntent:''
   ].filter(Boolean).join('\n');
-  const payload={model:model,input:prompt,max_output_tokens:850,text:{format:{type:'json_object'}}};
+  const payload={model:model,input:prompt,max_output_tokens:useWeb&&v5149LastEvent(raw)?2500:850,text:{format:{type:'json_object'}}};
   if(/^gpt-5\.6/i.test(model))payload.reasoning={effort:'none'};
   else if(/^gpt-5/i.test(model))payload.reasoning={effort:'low'};
   if(useWeb){payload.tools=[{type:'web_search',search_context_size:'low'}];payload.tool_choice='auto';payload.include=['web_search_call.action.sources'];}
