@@ -2,7 +2,7 @@
 const calendar = require('./holiday-dates.json');
 const moons = require('./full-moon-dates.json');
 const NIST = { name: 'National Institute of Standards and Technology', url: 'https://www.nist.gov/pml/owm/metric-si/si-units' };
-const stepsSource = { name: 'University of Iowa Health Care', url: 'https://uihc.org/' };
+const stepsSource = { name: 'University of Iowa', url: 'https://hwc.public-health.uiowa.edu/moving-more-in-the-workplace/ideas-for-moving-more/how-many-steps/' };
 const { clock } = require('./current-clock.cjs');
 const kitchen = { kind: 'kitchen', title: 'See the kitchen measurement chart', heading: 'U.S. liquid measures', rows: [
   ['1 tablespoon', '3 teaspoons'], ['1 fluid ounce', '2 tablespoons = 6 teaspoons'],
@@ -62,9 +62,16 @@ function requestedDay(when, today) {
 function dateLabel(day) { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(day + 'T12:00:00Z')); }
 function holidayChart(today) {
   if (today < calendar.from || today > calendar.through) return null;
-  return { kind: 'holidays', title: 'See the holiday closings list', heading: 'U.S. holiday closings through 2027', through: calendar.through,
-    rows: calendar.days.filter(x => x.date >= today).map(x => [dateLabel(x.date) + ' — ' + x.name, ['Most banks (Federal Reserve): ' + x.banks, 'Stock market (NYSE): ' + x.market, 'Post office (USPS): ' + x.post, 'Federal offices (OPM): ' + x.offices].join('\n')]),
-    note: 'Regular weekends: most banks are closed Sunday; Saturday bank hours vary. NYSE and most federal offices are closed Saturday and Sunday. Most post offices are closed Sunday; Saturday hours vary. Individual banks and local offices choose their hours. Essential services and some USPS deliveries may continue.' };
+  const names = { banks: 'most banks', market: 'stock market', post: 'post offices', offices: 'federal offices' };
+  const shortDate = day => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', weekday: 'short' }).format(new Date(day + 'T12:00:00Z'));
+  const shortName = name => name.replace('Martin Luther King Jr. Day','MLK Jr. Day').replace('Washington’s Birthday / Presidents Day','Presidents Day').replace('Juneteenth National Independence Day','Juneteenth').replace(/ observed by (?:NYSE and OPM|OPM)| observed/g,' (obs.)').replace(/ \(Saturday\)| \(Sunday\)/g,'');
+  return { kind: 'holidays', title: 'See the holiday closings list', heading: 'Most banks, stock market, post offices, federal offices', through: calendar.through,
+    rows: calendar.days.filter(x => x.date >= today).map(x => {
+      const closed = Object.keys(names).filter(k => x[k] === 'closed');
+      const status = closed.length === 4 ? 'All four closed' : closed.length === 3 && x.market === 'open' ? 'All except stock market closed' : closed.length ? 'Closed: ' + closed.map(k => names[k]).join(', ') : 'Stock market closes at 1:00 PM';
+      return [shortDate(x.date) + ': ' + shortName(x.name), status, x.date];
+    }),
+    note: 'Times are Eastern; eligible options close at 1:15 PM on early-close days. Weekend and local hours vary; check your bank or office.' };
 }
 function closingAnswer(raw, today = clock().day) {
   const intent = closingIntent(raw), chart = holidayChart(today);
@@ -91,7 +98,10 @@ function kitchenAnswer(raw) {
   const target=units(m[1]), source=units(m[3]), qty=Number(m[2]);
   if (!target || !source) return null;
   const value=qty*source[1]/target[1], number=n=>String(Number(n.toPrecision(12))), label=(u,n)=>u+(n===1?'':'s');
-  return {answer:(qty===1?'One':number(qty))+' U.S. '+label(source[0],qty)+' equals '+number(value)+' U.S. '+label(target[0],value)+'.', source:NIST};
+  const original = normalized(raw).match(new RegExp(' in (' + amount + ')(' + unit + ')$'));
+  const words = original[1].trim() || 'one', fraction = /half|quarter/.test(words);
+  const subject = words.charAt(0).toUpperCase() + words.slice(1) + ' ' + label(source[0],fraction ? 1 : qty);
+  return {answer:subject+(qty===1||fraction?' equals ':' equal ')+number(value)+' '+label(target[0],value)+'.', source:NIST};
 }
 function moonAnswer(raw, now = new Date()) {
   if (!/^(?:when is|what (?:date|day) is) the next full moon$/.test(normalized(raw))) return null;

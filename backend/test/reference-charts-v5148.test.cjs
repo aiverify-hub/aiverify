@@ -9,8 +9,8 @@ const inScope = (at, fn) => B.V5003_POLICY_CONTEXT.run({raw:'',state:{},clockV51
 const finish = (q, body, at='2026-12-25T15:00:00Z') => inScope(at,()=>decode(B.v3700FinalizePublicBody(q,body)));
 test('kitchen conversions use the original ratios and preserve the original source',()=>{
   for(const [q, words] of [
-    ['How many cups are in a quart?',/4 U.S. cups/],['How many teaspoons are in a tablespoon?',/3 U.S. teaspoons/],
-['How many cups are in 2 quarts?',/8 U.S. cups/]
+    ['How many cups are in a quart?',/4 cups/],['How many teaspoons are in a tablespoon?',/3 teaspoons/],
+['How many cups are in 2 quarts?',/8 cups/]
   ]) {
     const before=decode(B.v5032MeasurementResponse(q)), after=finish(q,B.v5032MeasurementResponse(q));
     a.match(before.answer,words,q);a.equal(after.answer,before.answer);a.equal(after.referenceChartV5148.kind,'kitchen');
@@ -75,7 +75,7 @@ test('every fixed holiday has four explicit statuses and official source pages; 
   a.equal(R.calendar.days.length,32);a.equal(new Set(R.calendar.days.map(x=>x.date)).size,32);
   for(const d of R.calendar.days){a.equal(R.requestedDay(d.date,'2026-12-25'),d.date);for(const key of ['banks','market','post','offices']){a.ok(d[key]);a.match(R.calendar.sources[key].url,/^https:\/\//);}}
   const rows=R.holidayChart('2026-12-25').rows;
-  a.equal(rows.length,18);a.match(rows[0][0],/December 25, 2026/);a.match(rows.at(-1)[0],/December 31, 2027/);
+  a.equal(rows.length,18);a.match(rows[0][0],/Dec 25, 2026/);a.match(rows.at(-1)[0],/Dec 31, 2027/);
   a.equal(R.holidayChart('2028-01-01'),null);a.equal(R.closingAnswer('Are banks open today?','2028-01-01'),null);
   a.equal(R.closingAnswer('Are banks open on 2028-01-01?','2027-12-31'),null);
   a.equal(inScope('2028-01-01T12:00:00Z',()=>B.v5148ReferenceResponse('Are banks open today?')),'');
