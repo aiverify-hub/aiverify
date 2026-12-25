@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5149</title>
+<title>AIVerify | FE_AIV_v5150</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -392,7 +392,7 @@ body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;backgroun
 .container{width:min(1180px,calc(100% - 32px));max-width:1180px;margin:12px auto 0}
 h2{margin:0 0 14px;font-size:clamp(24px,2.2vw,31px);line-height:1.15;text-shadow:0 2px 8px rgba(0,0,0,.15);overflow-wrap:anywhere}
 .box,.resultBox{background:#f2f4f6;color:#000;width:100%;max-width:100%;margin:14px auto;padding:18px 20px;border-radius:14px;box-shadow:0 12px 28px rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.45)}
-textarea{width:100%;height:112px;border-radius:10px;padding:14px;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:18px;line-height:1.28;border:1px solid #bac6d0;outline:none;background:#fff;color:#111}
+textarea{resize:none;width:100%;height:112px;border-radius:10px;padding:14px;box-sizing:border-box;font-family:"Times New Roman",Times,serif;font-size:18px;line-height:1.28;border:1px solid #bac6d0;outline:none;background:#fff;color:#111}
 textarea:focus{border-color:#2ecc71;box-shadow:0 0 0 3px rgba(46,204,113,.18)}
 button{margin:6px 5px;padding:12px 18px;border:none;border-radius:9px;cursor:pointer;font-weight:800;font-size:14px;box-shadow:0 3px 9px rgba(0,0,0,.16)}
 button:active{transform:translateY(1px)}
@@ -755,7 +755,7 @@ a.workflowChoice{font:800 14px Arial,sans-serif;text-decoration:none}
 .responseReviewRating input{width:17px;height:17px;margin:0;accent-color:#26734d}
 .responseReviewCommentLabel{font-weight:900;color:#173b56;margin-bottom:5px}
 .responseReviewCommentHelp{font-size:12px;color:#526877;margin-bottom:7px}
-.responseReviewComment{display:block;width:min(560px,100%);min-height:70px;resize:vertical;padding:9px 10px;border:1px solid #9baab6;border-radius:7px;background:#fff;color:#111;font:inherit}
+.responseReviewComment{display:block;width:min(560px,100%);min-height:70px;resize:none;padding:9px 10px;border:1px solid #9baab6;border-radius:7px;background:#fff;color:#111;font:inherit}
 .responseReviewStatus{margin:7px 0 0;font-weight:800;color:#176b39}
 .responseReviewCommentStatus{margin:6px 0 0;font-size:12px;font-weight:800;color:#176b39}
 body.aivReviewOnly .headerWrap,body.aivReviewOnly .container,body.aivReviewOnly .bottomBorder{display:none!important}
@@ -800,7 +800,7 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .betaReturnedCheck{background:#fff8e7;border:1px solid #d9bb78;border-radius:10px;padding:10px 11px;margin:0 0 13px;color:#4a3a18}
 .betaReturnedTitle{font-weight:900;color:#173f5f;margin-bottom:4px}
 .betaReturnedHelp{font-size:12px;color:#5d6670;margin-bottom:7px;line-height:1.35}
-.betaReturnedInput{width:100%;min-height:52px;resize:vertical;border:1px solid #b9c8d3;border-radius:7px;padding:7px 9px;font:12px/1.3 Consolas,monospace;box-sizing:border-box;background:#fff}
+.betaReturnedInput{width:100%;min-height:52px;resize:none;border:1px solid #b9c8d3;border-radius:7px;padding:7px 9px;font:12px/1.3 Consolas,monospace;box-sizing:border-box;background:#fff}
 .betaReturnedActions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:7px}
 .betaReturnedButton{border:0;border-radius:7px;background:#1f76a7;color:#fff;font-weight:800;padding:8px 11px;cursor:pointer}
 .betaReturnedButton.secondary{background:#6a7480}
@@ -874,7 +874,7 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .overallTesterFeedback{margin:14px 0 0;background:rgba(244,247,250,.97);border:1px solid #c9d8e3;border-radius:12px;padding:14px 16px;color:#17354c;box-shadow:0 5px 16px rgba(15,48,72,.1)}
 .overallTesterFeedbackTitle{font-size:16px;font-weight:900;color:#123e5c}
 .overallTesterFeedbackHelp{margin:5px 0 9px;font-size:13px;line-height:1.35;color:#496577}
-.overallTesterFeedbackText{display:block;width:100%;min-height:88px;resize:vertical;border:1px solid #b9c9d5;border-radius:8px;background:#fff;padding:9px 10px;font:14px/1.4 Arial,Helvetica,sans-serif;color:#111}
+.overallTesterFeedbackText{display:block;width:100%;min-height:88px;resize:none;border:1px solid #b9c9d5;border-radius:8px;background:#fff;padding:9px 10px;font:14px/1.4 Arial,Helvetica,sans-serif;color:#111}
 .overallTesterFeedbackActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px}
 .overallTesterFeedbackSave{margin:0!important;background:#2478a4!important;color:#fff!important;font-size:13px!important;padding:9px 13px!important}
 .overallTesterFeedbackStatus{font-size:12px;font-weight:800;color:#176b39}
@@ -1051,7 +1051,7 @@ body:not(.aivReviewOnly) :focus-visible{outline:3px solid #ffc94b;outline-offset
 body:not(.aivReviewOnly) .informationCheck{background:transparent;border:0;box-shadow:none;overflow:visible}
 body:not(.aivReviewOnly) .informationHeading,body:not(.aivReviewOnly) .informationIntro{display:none}
 body:not(.aivReviewOnly) .informationBody,body:not(.aivReviewOnly) .informationInputBox{padding:0;border:0;background:transparent;box-shadow:none}
-body:not(.aivReviewOnly) textarea{box-sizing:border-box;max-width:100%;width:100%;font:24px/1.4 Georgia,serif;padding:18px;border-radius:16px;border:2px solid #9db6c8;color:#17354c;background:white;resize:vertical}
+body:not(.aivReviewOnly) textarea{box-sizing:border-box;max-width:100%;width:100%;font:24px/1.4 Georgia,serif;padding:18px;border-radius:16px;border:2px solid #9db6c8;color:#17354c;background:white;resize:none}
 body:not(.aivReviewOnly) #input{min-height:210px}body:not(.aivReviewOnly) .meta{font-size:14px;color:white;padding:8px 0}body:not(.aivReviewOnly) .metaVersion{display:none}
 body:not(.aivReviewOnly) .actionButtons{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:6px 0 20px}
 body:not(.aivReviewOnly) #analyzeBtn,.homeSubmit{width:100%;padding:20px;background:#188744!important;color:white!important;border:0;border-radius:16px;font:bold 28px/1.3 Arial,sans-serif;cursor:pointer;margin:12px 0}
@@ -1126,7 +1126,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5149</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5150</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1237,7 +1237,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5149";
+  const FRONTEND_VERSION="FE_AIV_v5150";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.

@@ -24,6 +24,6 @@ test('no-source current and timeless answers retain existing answer-check correc
 });
 test('live-first recovery and empty-live fallback match v5147 routing functions',()=>{
  const cp=require('child_process'),old=cp.execFileSync('git',['show','1cbdedf:backend/index.js'],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8',maxBuffer:12000000});
- function fn(text,name){const start=text.indexOf('function '+name+'(');return text.slice(start,text.indexOf('\n}',start)+2).replace(/\r/g,'').replaceAll('BE_AIV_v5149','BE_AIV_v5148').replace(/v5148TimedPayload\(payload,false,raw\)/g,'payload');}
+ function fn(text,name){const start=text.indexOf('function '+name+'(');return text.slice(start,text.indexOf('\n}',start)+2).replace(/\r/g,'').replaceAll('BE_AIV_v5150','BE_AIV_v5148').replace(/v5148TimedPayload\(payload,false,raw\)/g,'payload');}
  for(const n of ['v2869RecoverGeneralQuestion','v2864RequiresVerifiedLiveOnly','v2864StructuredQuestionAttempt','v3579SharedDynamicFactResponse'])a.equal(fn(source,n),fn(old,n),n);
 });

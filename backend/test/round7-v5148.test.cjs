@@ -6,7 +6,7 @@ m._compile(source+`\nmodule.exports.r7={intent:v3579SharedDynamicFactIntent,veri
 const B=m.exports.r7;
 const body=q=>B.body(q,{route:'general-question-routing/direct-stable-v2869',answer:'A complete handler answer.',source:'Anthropic',status:'ANSWERED'});
 const baseline=cp.execFileSync('git',['show','d39a50e:backend/index.js'],{cwd:path.resolve(__dirname,'../..'),encoding:'utf8',maxBuffer:12000000});
-function fn(text,name){const p=text.indexOf('function '+name+'(');return text.slice(p,text.indexOf('\n}',p)+2).replace(/\r/g,'').replaceAll('BE_AIV_v5149','BE_AIV_v5148');}
+function fn(text,name){const p=text.indexOf('function '+name+'(');return text.slice(p,text.indexOf('\n}',p)+2).replace(/\r/g,'').replaceAll('BE_AIV_v5150','BE_AIV_v5148');}
 test('last/latest/most recent factual events enter existing shared intent; timeless near cases stay out',()=>{
  for(const q of ['Who won the last World Series?','Who won the last championship?','What was the last spacecraft launch?','Who won the latest election?','Who won the most recent championship?'])a.equal(B.intent(q),true,q);
  for(const q of ['What is the last book of the Bible?','What is the last book of the trilogy?','What were the last words of Lincoln?','Who won the World Series in 2025?','How long does paint last?','What does last mean?','Write a prayer about the last day.'])a.equal(B.intent(q),false,q);
@@ -41,5 +41,5 @@ test('aged flags, safety, health and explicit authority retain required verifica
 });
 test('HTTP caller supplies full request start and preserves normalization, integrity and publication path',()=>{
  a.ok(source.includes('await v3279VerifyFactualBody(input,body,requestState,v3208HttpRequestStart)'));
- const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'"));a.ok(tail(source).replace(/\r/g,'').replaceAll('BE_AIV_v5149','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5149','BE_AIV_v5148'));
+ const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'"));a.ok(tail(source).replace(/\r/g,'').replaceAll('BE_AIV_v5150','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5150','BE_AIV_v5148'));
 });
