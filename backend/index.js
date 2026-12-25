@@ -13631,6 +13631,7 @@ function v2665ContractText(input,opts){
       ? Object.assign({},o.technicalDiagnostics)
       : {}
   };
+  if(o.liveSearchV5137){contract.liveSearchV5137=o.liveSearchV5137;v5115RememberReference(raw,contract);}
   const header='Backend: '+VERSION+' | yt:false | src:structured | route:'+contract.route;
   const diagnostics=[
     'DATA_UNAVAILABLE_NOT_DEPENDS_REPAIR_V2666: active',
@@ -16853,7 +16854,7 @@ async function v2710UniversalEvaluation(primary, useWeb){
   if(question && !answer) return null;
   const proof={raw:raw};if(useWeb)require('./modules/live-provenance.cjs').capture(resp,parsed,proof);
   const searched=proof.liveSourcesV5137&&proof.liveSourcesV5137[0];
-  const selected=useWeb?v5149LastEventSource(raw,resp.json,answer,sources):null;
+  const selected=useWeb?v5149LastEventSource(raw,resp.json,answer,sources,clean(removeFollowUpOfferWording(parsed.evidence||parsed.why||''))):null;
   const sourceUrl=selected?validHttpUrl(selected.url):(searched?searched.url:'');
   const sourceBasis=selected?(clean(selected.title)||v2864SourceNameFromUrl(sourceUrl)):(searched?searched.name:'Established reference knowledge');
   const basket=v2710OutputBasketForIntent(parsed.intent,raw);
@@ -16868,7 +16869,7 @@ async function v2710UniversalEvaluation(primary, useWeb){
     why:clean(removeFollowUpOfferWording(parsed.why||parsed.evidence||'')),
     evidence:clean(removeFollowUpOfferWording(parsed.evidence||parsed.why||'')),
     sourceBasis:sourceBasis,
-    sourceUrl:sourceUrl,
+    sourceUrl:sourceUrl,liveSearchV5137:selected&&selected.liveSearchV5137,
     supportingInformation:clean(removeFollowUpOfferWording(parsed.supportingInformation||'')),
     confidence:/^High/i.test(clean(parsed.confidence))?'High confidence':(/^Moderate/i.test(clean(parsed.confidence))?'Moderate confidence':'Low confidence'),
     outputBasket:basket
@@ -30653,7 +30654,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
   const output=response&&response.ok?v5063PlainQuestionOutputText(response.json):'';
   const parts=v2864PlainTextParts(output);
   const sources=response&&response.ok?collectOpenAISourceObjects(response.json):[];
-  const selected=useWeb?v5149LastEventSource(raw,response&&response.json,parts&&parts.answer,sources):null;
+  const selected=useWeb?v5149LastEventSource(raw,response&&response.json,parts&&parts.answer,sources,parts&&parts.explanation):null;
   const sourceUrl=selected?validHttpUrl(selected.url):(useWeb&&sources[0]?validHttpUrl(sources[0].url):'');
   if(!parts){
     v2864DiagnosticLog(useWeb?'plain-live':'plain-stable',{model:model,http:response&&response.statusCode||response&&response.errorType||'failed',parse:output?'plain-output-rejected':'no-output',validation:'FAIL'},started);
@@ -30672,7 +30673,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
   const serialized=v2665ContractText(raw,{
     route:useWeb?'question-source-routing/plain-live/v2864':'question-source-routing/plain-stable/v2864',
     classification:useWeb?'CURRENT / SOURCE-VERIFIED FACTUAL':'STABLE FACTUAL',inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',
-    answer:parts.answer,why:parts.explanation,evidence:parts.explanation,source:sourceName,sourceBasis:sourceName,sourceUrl:sourceUrl,
+    answer:parts.answer,why:parts.explanation,evidence:parts.explanation,source:sourceName,sourceBasis:sourceName,sourceUrl:sourceUrl,liveSearchV5137:selected&&selected.liveSearchV5137,
     confidence:useWeb?'Moderate confidence':'High confidence',outputBasket:classifyOutputFormatBasket(raw),
     technicalDiagnostics:{activeFunction:'questionSourceRoutingRecoveryV2864',sourceRoute:useWeb?'LIVE':'STABLE',responseNormalization:'PLAIN_TEXT_SAFE_NORMALIZATION',biologicalSexIntent:biologicalSex?'YES':'NO',genderIdentityIntent:genderIdentity?'YES':'NO'}
   });
@@ -47984,14 +47985,19 @@ function v5149Question(raw,useWeb){
   const q=clean(raw);if(!useWeb||!v5149LastEvent(q))return q;
   const c=v5148Clock(),year=c.day.slice(0,4);
   const date=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',year:'numeric',month:'long',day:'numeric'}).format(new Date(c.day+'T12:00:00Z'));
-  return q+' (Asked on '+date+'. Search for the newest one as of this date, including '+year+', and put its year in the answer. If what you found is older than '+year+', search once more for a '+year+' one before answering.)';
+  return q+' (Asked on '+date+', in the United States; use U.S. or worldwide meaning unless the question names another place. Find the newest one that has already happened by this date and put its year in the answer. Check whether there was one in '+year+'; if there was not, the older one is right.)';
 }
-function v5149LastEventSource(raw,json,answer,sources){
+function v5149LastEventSource(raw,json,answer,sources,evidence){
   if(!v5149LastEvent(raw))return null;
   const cited=(json&&json.output||[]).flatMap(x=>(x.content||[]).flatMap(c=>c.annotations||[])).find(a=>a.type==='url_citation'&&validHttpUrl(a.url));
-  if(cited)return {url:validHttpUrl(cited.url),title:clean(cited.title)||v2864SourceNameFromUrl(cited.url)};
+
   const years=String(answer||'').match(/\b(?:1\d{3}|20\d{2})\b/g)||[];
-  return sources.find(s=>years.some(y=>new RegExp('(?<![0-9])'+y+'(?![0-9])').test(String(s.url)+' '+String(s.title))))||sources[0]||null;
+  const selected=cited?{url:cited.url,title:clean(cited.title)||v2864SourceNameFromUrl(cited.url)}:sources.find(s=>years.some(y=>new RegExp('(?<![0-9])'+y+'(?![0-9])').test(String(s.url)+' '+String(s.title))))||sources[0]||null;
+  if(!selected)return null;
+  // Use the same canonical URL in the contract and the completed-search record before binding.
+  const provenance=require('./modules/live-provenance.cjs'),url=provenance.urlKey(selected.url),proof={raw:raw};
+  provenance.capture({ok:true,json:json},{answer:answer,sourceUrl:url,evidence:evidence},proof);
+  return Object.assign({},selected,{url:url,liveSearchV5137:proof.liveSourcesV5137&&proof.liveSourcesV5137[0]});
 }
 function v3579SharedDynamicFactIntent(raw){
   // v3580 startup-order repair: this classifier is intentionally self-contained.
@@ -51155,7 +51161,7 @@ async function v2869DirectQuestionAttempt(raw,useWeb){
   if(!v2869AnswerIsUsable(answer,raw))return '';
   if(typeof v3476ExplanationContradictsAnswer==='function'&&v3476ExplanationContradictsAnswer(raw,answer,explanation))return '';
   const sources=collectOpenAISourceObjects(response.json);
-  const selected=useWeb?v5149LastEventSource(raw,response&&response.json,answer,sources):null;
+  const selected=useWeb?v5149LastEventSource(raw,response&&response.json,answer,sources,explanation):null;
   const sourceUrl=selected?validHttpUrl(selected.url):(useWeb&&sources[0]?validHttpUrl(sources[0].url):'');
   const sourceName=selected?(clean(selected.title)||v2864SourceNameFromUrl(sourceUrl)):v2869SourceName({sources:sources,sourceUrl:sourceUrl},{source:parsed.sourceName},useWeb);
   const outputBasket=actionGuidance?OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE:(entityRequired?OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER:classifyOutputFormatBasket(raw));
@@ -51163,7 +51169,7 @@ async function v2869DirectQuestionAttempt(raw,useWeb){
     route:useWeb?'general-question-routing/direct-live-v2869':'general-question-routing/direct-stable-v2869',
     classification:useWeb?'CURRENT / SOURCE-VERIFIED FACTUAL':'STABLE FACTUAL',
     inputType:'QUESTION',analysisResult:'Answer',status:'ANSWERED',answer:answer,why:explanation,evidence:explanation,
-    source:sourceName,sourceBasis:sourceName,sourceUrl:sourceUrl,confidence:useWeb?'Moderate confidence':'High confidence',
+    source:sourceName,sourceBasis:sourceName,sourceUrl:sourceUrl,liveSearchV5137:selected&&selected.liveSearchV5137,confidence:useWeb?'Moderate confidence':'High confidence',
     outputBasket:outputBasket,
     technicalDiagnostics:{activeFunction:'generalQuestionRoutingRestorationV2869',normalizedIntent:normalizedIntent,entityIdentificationRequired:entityRequired?'YES':'NO',numericAnswerRequired:numericRequired?'YES':'NO',practicalActionGuidance:actionGuidance?'YES':'NO',directSelectionBound:openEndedSelection?'YES':'NO',publicBiographyAttribute:biographyAttribute?'YES':'NO',biologicalSexIntent:biologicalSex?'YES':'NO',genderIdentityIntent:genderIdentity?'YES':'NO',perpetratorAttribution:perpetratorAttribution?'YES':'NO',sourceRoute:useWeb?'LIVE':'STABLE',exactInputHardcoding:false}
   });
