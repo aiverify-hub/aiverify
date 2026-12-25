@@ -47988,7 +47988,8 @@ function v3579SharedDynamicFactIntent(raw){
   if(typeof v3622ConsumerTimingAdviceIntent==='function'&&v3622ConsumerTimingAdviceIntent(raw))return false;
   const freshness=/\b(?:today|tonight|yesterday|latest|most\s+recent|recent|newest|now|right\s+now|current|currently|this\s+week|this\s+month|this\s+year|as\s+of|price|cost|score|schedule|standings|election|poll|recalled|recall|approved|approval|in\s+effect)\b/i.test(s);
   const recordFact=/\b(?:record|recorded|record-holder|record\s+holder|all[- ]time|ever|highest|lowest|largest|smallest|heaviest|lightest|oldest|youngest|longest|shortest|fastest|slowest|most|least)\b/i.test(s)&&/\b(?:record|recorded|ever|all[- ]time|highest|lowest|largest|smallest|heaviest|lightest|oldest|youngest|longest|shortest|fastest|slowest|most|least)\b/i.test(s);
-  return !!(freshness||recordFact);
+  const lastEvent=/\b(?:last|latest|most\s+recent)\b/i.test(s)&&require('./modules/current-clock.cjs').needsDate(q);
+  return !!(freshness||recordFact||lastEvent);
 }
 function v3582NormalizeLiveCompletionFieldShape(contract){
   const c=contract&&typeof contract==='object'?Object.assign({},contract):{};
@@ -48241,7 +48242,7 @@ if(!Object.keys(SHARED_DYNAMIC_FACT_COMPLETION_STARTUP_V3579).every(function(k){
   throw new Error('SHARED_DYNAMIC_FACT_COMPLETION_V3579 startup validation failed');
 }
 
-async function v3279VerifyFactualBody(raw,body,requestState){
+async function v3279VerifyFactualBody(raw,body,requestState,requestStartedAt){
   if(!v3279FactualBodyNeedsSource(body,raw))return body;
   const verificationGrade=(typeof v3440VerificationWorthiness==='function'?v3440VerificationWorthiness(raw,body):'STRONG');
   if(verificationGrade==='NONE'){
@@ -48254,6 +48255,9 @@ async function v3279VerifyFactualBody(raw,body,requestState){
   // authoritative crawl/provider chain. A failed/inconclusive light check does not discard
   // an otherwise acceptable stable factual answer.
   if(verificationGrade==='LIGHT'){
+    // Only this optional sanity/source-enrichment check may yield to request age.
+    // Required STRONG/DEEP verification and downstream safety/publication remain intact.
+    if(Number.isFinite(requestStartedAt)&&Date.now()-requestStartedAt>30000)return body;
     const light=await v3449LightVerification(raw,candidate,plan,requestState);
     if(requestState&&requestState.aborted)return '';
     const reason=light.corroborated?'LIGHT_CHECK_CORROBORATED':'LIGHT_CHECK_INCONCLUSIVE';
@@ -56719,7 +56723,7 @@ const server=http.createServer(async (req,res)=>{
         );
         v3208Perf('general-recovery','used='+((v3283KjvLookupOwnedBody||v3274P1FirstSetPreflight||v3042PriorityMoralPreflight||explicitResourcePreflight||v3213PracticalActionPreflight||v3257EarningRecommendationPreflight||v3007SemanticResearchPreflight||v3289AuthoritativeFactPreflight||fastVerifiedFacts||generalFactualClaimPreflight||v3005CurrentSetOwned||v3223StateTaxOwned||v3486DefinitionDependentPreflight||v3452LifeStatusOwned||v3481SourceBoundOwned||v3454AuthorityParallelOwned)?'NO':'YES')+' stateTaxOwned='+(v3223StateTaxOwned?'YES':'NO')+' lifeStatusOwned='+(v3452LifeStatusOwned?'YES':'NO')+' sourceBoundOwned='+(v3481SourceBoundOwned?'YES':'NO')+' verificationInFlight='+(v3441ParallelVerification?'YES':'NO')+' parallelVerified='+(v3454AuthorityParallelOwned?'YES':'NO')+' failedParallelHandoffV3578='+((v3441ParallelVerification&&!v3454AuthorityParallelOwned)?'YES':'NO'));
         if(requestState.aborted||res.destroyed||res.writableEnded){finalizeAnalytics('',{aborted:true});return;}
-        const v3279VerifiedSourceBody=(v3283KjvLookupOwnedBody||v3491PracticalUxPreflight||v3490EverydayHelpPreflight||v3504CurrentLawComparisonOwned||v3289AuthoritativeFactPreflight||v3486DefinitionDependentPreflight||v3452LifeStatusOwned||v3481SourceBoundOwned||v3454AuthorityParallelOwned)?body:await v3279VerifyFactualBody(input,body,requestState);
+        const v3279VerifiedSourceBody=(v3283KjvLookupOwnedBody||v3491PracticalUxPreflight||v3490EverydayHelpPreflight||v3504CurrentLawComparisonOwned||v3289AuthoritativeFactPreflight||v3486DefinitionDependentPreflight||v3452LifeStatusOwned||v3481SourceBoundOwned||v3454AuthorityParallelOwned)?body:await v3279VerifyFactualBody(input,body,requestState,v3208HttpRequestStart);
         v3208Perf('verified-source-fact-gate','changed='+(v3279VerifiedSourceBody!==body?'YES':'NO'));
         if(requestState.aborted||res.destroyed||res.writableEnded){finalizeAnalytics('',{aborted:true});return;}
         const normalizedBody=v2937NormalizeFinalResponse(input,v3279VerifiedSourceBody);
