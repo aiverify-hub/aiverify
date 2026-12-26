@@ -35112,8 +35112,8 @@ function v2989RequestedFactCoreTerms(raw,intent){
   const stop=/^(?:a|an|and|are|as|at|be|by|can|could|do|does|for|from|how|i|in|is|it|me|of|on|or|should|that|the|to|was|were|what|when|where|which|who|why|with|would|you|your)$/i;
   return clean(phrase).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(function(w){return w&&w.length>1&&!stop.test(w)&&!identity.has(w);}).slice(0,12);
 }
-// V5156: these agencies are only on government addresses. irs.example.com, i-r-s.com and irs-forms.com are not the IRS, whatever a search says.
-const V5156_AGENCY=/\b(?:IRS|Internal Revenue Service|SSA|Social Security(?: Administration)?|FEMA|FTC|Federal Trade Commission|FDA|CDC|FBI|CIA|EPA|TSA|FCC|HUD|SBA|USCIS|OSHA|NASA|NOAA|NHTSA|USDA|DOL|DHS|Medicare|(?:Department of )?Veterans Affairs|(?:Department of )?Homeland Security)\b/i;
+// V5156: these agencies are only on government addresses. irs.example.com, i-r-s.com and irs-forms.com are not the IRS, whatever a search says. The whole name must match: the CDC Foundation is not the CDC.
+const V5156_AGENCY=/^(?:the )?(?:u\.? ?s\.? )?(?:IRS|Internal Revenue Service|SSA|Social Security(?: Administration)?|FEMA|FTC|Federal Trade Commission|FDA|CDC|FBI|CIA|EPA|TSA|FCC|HUD|SBA|USCIS|OSHA|NASA|NOAA|NHTSA|USDA|DOL|DHS|Medicare|(?:Department of )?Veterans Affairs|(?:Department of )?Homeland Security)$/i;
 function v2989OfficialSourceIdentityMatch(intent,candidate){
   if(!intent||!intent.wantsOfficial)return true;
   const url=validHttpUrl(candidate&&candidate.url||''),domain=domainFromUrl(url);if(!url)return false;
