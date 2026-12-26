@@ -37,10 +37,13 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 </main>
 <script src="/words/concordance.js"></script>
 <script src="/visit-count.js"></script>
+<script src="/waiting-cartoon.js"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 const WORD_SAMPLES=["forgiveness","strength","God helps those who help themselves","This too shall pass","Money is the root of all evil","Pride goes before a fall"];
+// The waiting cartoon; plain words if its file did not load, so a check never fails because of it.
+function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting(host,words);host.textContent=words;return()=>{if(host.textContent===words)host.textContent='';};}
 function aivBoxFocus(box){if(box&&!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches))box.focus();} // On a touch screen, putting the cursor in a box opens the phone keypad. Buttons use this, so it stays closed (Cary, Dec 26).
 $('wordClear').onclick=()=>{$('words').value='';$('words').dispatchEvent(new Event('input'));aivBoxFocus($('words'));};
 $('wordCopy').onclick=()=>navigator.clipboard.writeText($('words').value).catch(()=>{const box=$('words');box.readOnly=true;/* no keypad */box.focus();box.select();document.execCommand('copy');box.blur();box.readOnly=false;});
@@ -73,7 +76,7 @@ function showPassage(p,related){
 }
 $('wordsForm').addEventListener('submit',e=>{e.preventDefault();return searchWords();});
 async function searchWords(words=$('words').value,book){
-  if(!book)wordVisits.use('words');const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;$('status').textContent='Checking the text…';
+  if(!book)wordVisits.use('words');const mine=++turn;current=null;shareFile=null;$('result').hidden=true;$('check').disabled=true;aivWait($('status'),'Checking the text…');
   try{
     const body=JSON.stringify({words,book,ours:stored(localStorage,'aiv_ours_device')==='1'});
     const send=async guestOnly=>fetch(API+'/words-check',{method:'POST',cache:'no-store',headers:{'content-type':'application/json','x-aiv-session':await session(guestOnly),'x-aiv-frontend-version':'FE_AIV_v5146'},body});

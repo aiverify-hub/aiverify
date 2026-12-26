@@ -6,7 +6,7 @@ function howTo(reply,open){
  const make=()=>({children:[],style:{},append(...x){this.children.push(...x);},replaceChildren(){this.children=[];this.textContent='';},focus(){},scrollIntoView(){}});
  const nodes={howToJob:{value:'Add oil to a car'},howToResult:make(),howToForm:make()},button={disabled:false},opened=[];
  const ctx={URL,Error,el:id=>nodes[id],homeVisits:null,homePage:'how-to-videos',homeLocalRequest:async()=>reply(),document:{createElement:make},window:{open:(...x)=>{opened.push(x);return open?open():null;}}};
- vm.createContext(ctx);const s=html.indexOf("    el('howToForm').onsubmit=async"),e=html.indexOf('\n    };',s)+7;vm.runInContext(plain+'\n'+html.slice(s,e),ctx);
+ vm.createContext(ctx);const s=html.indexOf("    el('howToForm').onsubmit=async"),e=html.indexOf('\n    };',s)+7;vm.runInContext(plain+'\n'+html.match(/function aivWait\(host,words\)\{.*\}/)[0]+'\n'+html.slice(s,e),ctx);
  const event={preventDefault(){},currentTarget:{querySelector:()=>button}};return {root:nodes.howToResult,button,opened,go:()=>nodes.howToForm.onsubmit(event)};
 }
 const url='https://www.youtube.com/results?search_query=Add+oil+to+a+car';

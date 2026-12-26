@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5153</title>
+<title>AIVerify | FE_AIV_v5154</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -408,6 +408,7 @@ button:active{transform:translateY(1px)}
 .aivScanCartoonFrame img.aivScanCartoonOverlay{position:absolute;inset:0}
 .aivScanCartoonFrame img.isActive{opacity:1}
 .aivScanCartoonCaption{animation:aivCaptionPulse 1.8s ease-in-out infinite;display:grid;position:relative;margin:16px auto 0;font-size:21px;line-height:1.15;font-weight:900;color:#17324b;min-height:25px;transform-origin:center}
+#lastAction.isWaiting{animation:aivCaptionPulse 1.8s ease-in-out infinite;transform-origin:left center}
 .aivScanCartoonCaptionLayer{display:block;grid-area:1/1;opacity:0;transition:opacity 1.05s ease-in-out}
 .aivScanCartoonCaptionLayer.aivScanCaptionOverlay{position:static}
 .aivScanCartoonCaptionLayer.isActive{opacity:1}
@@ -1070,6 +1071,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
 </style>
 <script src="words/concordance.js"></script>
 <script src="visit-count.js"></script>
+<script src="waiting-cartoon.js"></script>
 </head>
 <body>
 <div id="aivAuthOverlay" class="aivAuthOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="aivAuthTitle">
@@ -1130,7 +1132,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5153</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5154</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1241,7 +1243,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5153";
+  const FRONTEND_VERSION="FE_AIV_v5154";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -2940,6 +2942,16 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       try{resultPanel.scrollIntoView({behavior:'smooth',block:'start',inline:'nearest'});}catch(_e){try{resultPanel.scrollIntoView();}catch(_e2){}}
     },90);
     aivScanCartoonTimers.push(timer);
+    // V5154: a closing phone keypad can cancel the smooth move. Look again, unless the visitor is moving the page.
+    let moved=false;const looking=function(){moved=true;};
+    for(const kind of ['touchmove','wheel'])window.addEventListener(kind,looking,{passive:true,once:true});
+    aivScanCartoonTimers.push(setTimeout(function(){
+      for(const kind of ['touchmove','wheel'])window.removeEventListener(kind,looking);
+      const caption=document.querySelector('#result .aivScanCartoonCaption');
+      if(moved||runId!==activeRenderRun||!caption)return;
+      const seen=caption.getBoundingClientRect(),panel=document.querySelector('#result .resultText');
+      if(panel&&(seen.top<0||seen.bottom>window.innerHeight))panel.scrollIntoView({behavior:'auto',block:'start'});
+    },1400));
   }
   function startAivScanCartoonSequence(runId){
     clearAivScanCartoonTimers();
@@ -6871,7 +6883,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   async function newAnalyze(){
     window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1; // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
-    if(!activeTesterSession&&!aivPrivateAdminPage()){await aivStartGuest();}
+    if(!activeTesterSession&&!aivPrivateAdminPage()){setText('lastAction','Starting...');await aivStartGuest();setText('lastAction','');}
     if(!activeTesterSession){aivShowSignIn(AIV_NOT_REACHED);return;}
     const i=input();
     let raw=sanitizeInputForAnalyze(i?i.value.trim():"");
@@ -7257,6 +7269,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     aivActiveMediaRequest=request;
     const button=aivAiNode('aiMediaButton');if(button){button.disabled=true;button.textContent='Checking…';}
     aivSetAiMediaResult('Checking media','The file is being checked in memory. It is not saved by this build.','',[]);
+    {const wait=document.createElement('div');aivAiNode('aiMediaResult').append(wait);aivWait(wait,'Checking your file…');}
     try{
       const base64=await aivReadFileBase64(file);
       if(!aivMediaRequestCurrent(request))return;
@@ -7385,7 +7398,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         const turn=window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1,box=document.getElementById('input'),boxBefore=box?box.value:'';
         let tokenBefore=null;
         const stillCurrent=function(){return turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
-        adPictureBtn.disabled=true;adPictureSay('Reading the words in the picture\u2026');
+        adPictureBtn.disabled=true;aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
         try{
           if(!activeTesterSession)await aivStartGuest();
           if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
@@ -7579,6 +7592,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
   }
   // Our own messages are plain Errors; anything the browser made up (Cary, Dec 26) becomes plain words.
+// The waiting cartoon; plain words if its file did not load, so a check never fails because of it.
+function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting(host,words);host.textContent=words;return()=>{if(host.textContent===words)host.textContent='';};}
   function aivPlainError(error,plain){return error&&error.name==='Error'&&error.message?error.message:plain;}
   async function homeLocalRequest(path,body){
     if(!activeTesterSession)await aivStartGuest();
@@ -7589,8 +7604,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   // look=true: only look. Returns false when nothing was found, so the question is answered instead.
   async function homeFindWords(words,book,look){
     const turn=++homeWordsTurn,root=el('homeWordsResult');
-    if(look){root.hidden=true;setText('lastAction','Looking\u2026');}else{root.hidden=false;root.textContent='Checking the text\u2026';}
-    try{const d=await homeLocalRequest('/words-check',{words,book,...(look?{look:true}:{})});if(turn!==homeWordsTurn)return true;setText('lastAction','');if(d.found===false)return false;
+    root.hidden=false;const stopWaiting=aivWait(root,'Checking the text\u2026');if(look)setText('lastAction','Looking\u2026');
+    const old=()=>{stopWaiting();if(!root.childNodes.length)root.hidden=true;}; // a later search or Clear owns the box now
+    try{const d=await homeLocalRequest('/words-check',{words,book,...(look?{look:true}:{})});if(turn!==homeWordsTurn){old();return true;}setText('lastAction','');if(d.found===false){old();return false;}
       if(!book&&homeVisits)homeVisits.use('scriptures-find');
       cancelActiveRender();root.hidden=false;homeResultVisibility();root.replaceChildren();const title=document.createElement('h2');title.textContent=d.answer;root.append(title);
       if(d.mode!=='word'&&d.status==='EXACT'&&d.count>1){const n=document.createElement('p');n.textContent='Found in '+d.count.toLocaleString('en-US')+' places.'+(d.count>d.places.length?' Here are '+d.places.length+' of them.':'');root.append(n);}
@@ -7599,7 +7615,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(d.mode==='word')AivConcordance.render(passages,d,homeFindWords);
       else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
       const scope=document.createElement('p');scope.textContent=d.scope;root.append(scope);
-    }catch(e){if(turn!==homeWordsTurn)return true;setText('lastAction','');root.hidden=false;root.textContent=aivPlainError(e,'The check could not finish. Please try again.');homeResultVisibility();}
+    }catch(e){if(turn!==homeWordsTurn){old();return true;}setText('lastAction','');root.hidden=false;root.textContent=aivPlainError(e,'The check could not finish. Please try again.');homeResultVisibility();}
     if(homePage==='scriptures'){root.focus();root.scrollIntoView({block:'start'});}
     return true;
   }
@@ -7636,7 +7652,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('howToJob').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();el('howToForm').requestSubmit();}};
     el('howToForm').onsubmit=async e=>{
       e.preventDefault();const job=el('howToJob').value.trim();if(!job)return;if(homeVisits)homeVisits.use('how-to-videos');
-      const root=el('howToResult'),button=e.currentTarget.querySelector('button');button.disabled=true;root.hidden=false;root.textContent='Finding videos…';
+      const root=el('howToResult'),button=e.currentTarget.querySelector('button');button.disabled=true;root.hidden=false;aivWait(root,'Finding videos…');
       try{const d=await homeLocalRequest('/how-to-videos',{job});root.replaceChildren();if(d.answer){const note=document.createElement('p');note.textContent=d.answer;root.append(note);}
         if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent='Show the Videos';link.className='homeSubmit';link.style.textAlign='center';link.style.textDecoration='none';root.append(link);
           // A safety message stays on this page, and the visitor goes on to the videos with the button.
@@ -7650,6 +7666,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     input().addEventListener('input',homeCounts);
     const q=new URLSearchParams(location.search);if(!location.hash&&q.has('check'))history.replaceState(null,'',location.pathname+location.search+(q.get('check')==='ai'?'#image':'#questions'));
     homeRoute();
+    // V5154: the line above the green button pulses for as long as it says something is still going on.
+    new MutationObserver(()=>{const n=el('lastAction');n.classList.toggle('isWaiting',/(?:\.\.\.|\u2026)$/.test(n.textContent.trim()));}).observe(el('lastAction'),{childList:true,characterData:true,subtree:true});
     // V5139 visit totals: this computer's mark and any signed-in admin are left out.
     if(typeof AivVisits==='function')homeVisits=AivVisits({url:BACKEND_BASE_URL+'/visit-count',page:homePage,excluded:()=>aivOursDevice()||!!localStorage.getItem('aiv_beta_admin_session_v1')});
     for(const a of document.querySelectorAll('#homeNavigation a,#aboutScriptures a[href="/answers/"]'))a.addEventListener('click',()=>{if(homeVisits)homeVisits.tap(a.hash.slice(1)||'answers');});
