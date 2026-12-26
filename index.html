@@ -1869,7 +1869,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     };
     return box;
   }
-  function aivScriptureAnswer(node){return document.body.dataset.homePage==='scriptures'||/Supporting Scriptures/.test(node&&node.textContent||'');}
+  function aivScriptureAnswer(node){return document.body.dataset.homePage==='scriptures'||!!node&&(/Supporting Scriptures/.test(node.textContent||'')||!!node.querySelector('[class*="faithScripture"],[class*="faithVerse"]'));}
   function aivRenderReviewPanel(containerId,eventIds,visibleNode){
     const node=el(containerId);if(!node)return;
     const mediaRequest=aivActiveMediaRequest;
@@ -7132,15 +7132,15 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   async function aivCheckSamplePicture(sample){
     closeSampleChooser();aivResetAiMediaCheck();
-    const input=aivAiNode('aiMediaFile'),img=el('aiSamplePicture');
+    const img=el('aiSamplePicture');
     img.src='samples/'+sample[0]+'.jpg';img.alt=sample[1];img.hidden=false;
     const mine=aivSampleTruth={text:sample[2],file:null};
     aivSetAiMediaResult('Loading the picture','','',[]);
     try{
       const r=await fetch('samples/'+sample[0]+'.jpg');if(!r.ok)throw new Error('missing');
-      const file=new File([await r.blob()],'sample-'+sample[0]+'.jpg',{type:'image/jpeg'}),carry=new DataTransfer();
+      const got=await r.blob(),file=got.slice(0,got.size,'image/jpeg');file.name='sample-'+sample[0]+'.jpg';
       if(aivSampleTruth!==mine)return;
-      carry.items.add(file);input.files=carry.files;mine.file=input.files[0];
+      mine.file=file;
     }catch(_e){if(aivSampleTruth===mine){aivClearSamplePicture();aivSetAiMediaResult('That sample did not load','Please try it again, or choose your own picture.','isError',[]);}return;}
     await aivRunAiMediaCheck();
     if(aivSampleTruth===mine)img.scrollIntoView({block:'start',behavior:'smooth'});
@@ -7265,9 +7265,13 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const review=aivAiNode('aiMediaReviewPanel');if(review){review.hidden=true;review.innerHTML='';}
     const button=aivAiNode('aiMediaButton');if(button){button.disabled=false;button.textContent='Check for AI Creation';}
   }
+  // A tapped sample stands in for the file box; choosing a file, or a reset, lets go of the sample.
+  function aivPickedMedia(){
+    if(aivSampleTruth)return aivSampleTruth.file;
+    const input=aivAiNode('aiMediaFile');return input&&input.files&&input.files[0]||null;
+  }
   function aivMediaRequestCurrent(request){
-    const input=aivAiNode('aiMediaFile');
-    return !!request&&aivActiveMediaRequest===request&&!request.controller.signal.aborted&&request.session===activeTesterSession&&input&&input.files&&input.files[0]===request.file;
+    return !!request&&aivActiveMediaRequest===request&&!request.controller.signal.aborted&&request.session===activeTesterSession&&aivPickedMedia()===request.file;
   }
   function aivAiNode(id){return document.getElementById(id);}
   function aivAiMediaIsVideo(file){
@@ -7309,7 +7313,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(!activeTesterSession){aivShowSignIn('Sign in before checking media.');return;}
     aivInvalidateMediaRequest();
     const inputNode=aivAiNode('aiMediaFile');
-    const file=inputNode&&inputNode.files&&inputNode.files[0];
+    const file=aivPickedMedia();
     if(!file){aivSetAiMediaResult('Choose a file','Select an image or audio file first.','isError',[]);return;}
     if(aivAiMediaIsVideo(file)){if(inputNode)inputNode.value='';aivSetAiMediaResult('Video files are not supported',AI_VIDEO_BLOCK_MESSAGE,'isError',[]);return;}
     if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','This beta stage accepts files up to 8 MB.','isError',[]);return;}
