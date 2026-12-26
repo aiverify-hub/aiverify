@@ -55465,15 +55465,10 @@ function v5102ToxicYesPolarity(c,raw){
      &&/\b(?:should not|shouldn't|must not|do not|don't|cannot|can't|not accepted|not accept|never)\b/i.test(first)&&!/\b(?:yes|can be|is accepted|are accepted)\b/i.test(first)){
      c.answer='No';c.summary='No';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ContradictedYes:'YES'});return c;}}
   if(!/^\s*(?:can|should|may|is\s+it\s+(?:ok|okay|safe)\s+(?:for|to))\b[^?]{0,60}\b(?:eat|eats|drink|drinks|have|swallow|feed)\b/i.test(String(raw||'')))return c;
-  // v5151: "The main exceptions are people with an allergy, who should avoid them" is not a warning about the food
-  // itself ("Can I eat blueberries?" became "No"). Only when the explanation OPENS by calling it an ordinary safe food,
-  // and the question names no raw food, part, pet, child or condition, are the allergy, doctor and pit notes set aside.
-  const special=/\b(?:raw|rare|undercooked|uncooked|whole|pits?|stones?|seeds?|stems?|leaves|bones?|skin|shells?|wild|green|mold\w*|expired|old|spoiled|dogs?|cats?|pupp\w*|kittens?|pets?|birds?|horses?|rabbits?|bab(?:y|ies)|infants?|toddlers?|child\w*|kids?|sons?|daughters?|newborns?|pregnan\w*|breastfeed\w*|allerg\w*|diabet\w*|disease|medic\w*|if|with|while|after|before)\b/i;
-  const parts=why.split(/(?<=[.!?])\s+/),opens=/\b(?:common|ordinary|edible|nutritious|healthy|safe)\b/i.test(parts[0])&&!/\b(?:not|never|avoid|unsafe|only|unless|raw|toxic|poison\w*)\b|n['\u2019]t\b/i.test(parts[0]);
-  const plain=opens&&!special.test(String(raw||''));
-  const about=plain?parts.filter(function(s){return !/\b(?:pits?|stones?|allerg\w*|(?:main |only )?exceptions? (?:are|is)|told by (?:their|a|your) doctor|doctor['\u2019]s advice to)\b/i.test(s);}):parts;
-  const warned=about.some(function(s){return /\b(?:toxic|poison\w*|deadly|fatal|kidney failure|liver failure|can kill|should not|shouldn't|never (?:give|feed|eat)|do not (?:give|feed|eat)|avoid)\b/i.test(s);});
-  if(!warned)return c;
+  // v5151: "The main exceptions are people with an allergy, who should avoid them" turned "Can I eat blueberries?" into
+  // "No". A fixed list of ordinary foods, asked in exactly this shape, keeps its Yes. Anything else follows the old rule.
+  if(/^\s*can\s+(?:i|you|we|people|humans)\s+eat\s+(?:blueberries|raspberries|strawberries|blackberries|cranberries|apples|bananas|oranges|grapes|peaches|plums|cherries|pears|watermelon|cantaloupe|pineapple|mangoes|carrots|celery|broccoli|cauliflower|cucumbers|lettuce|tomatoes|corn|peas|green beans|sweet potatoes|bread|rice|pasta|cheese|yogurt|oatmeal|popcorn|peanuts|walnuts|almonds|pecans|cashews)\s*[?.!]*\s*$/i.test(String(raw||'')))return c;
+  if(!/\b(?:toxic|poison\w*|deadly|fatal|kidney failure|liver failure|can kill|should not|shouldn't|never (?:give|feed|eat)|do not (?:give|feed|eat)|avoid)\b/i.test(why))return c;
   if(/\b(?:not toxic|non-?toxic|isn't toxic|is not toxic|no need to avoid)\b/i.test(why))return c;
   c.answer='No';c.summary='No';
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ToxicYesPolarity:'YES'});

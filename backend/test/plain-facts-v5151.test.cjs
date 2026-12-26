@@ -125,6 +125,11 @@ test('a warning for a few people does not turn an ordinary food into No; real da
     ['Can I eat peanuts if I have a peanut allergy?','Peanuts are a common food. Anyone with a peanut allergy should not eat peanuts.'],
     ['Can dogs eat whole cherries?','Dogs should not eat whole cherries because their pits contain cyanide and are toxic.'],
     ['Can my baby eat honey?','Honey is a common food. Do not give it to babies under one year.'],
+    ['Can I eat peach kernels?','Peaches are a common edible fruit. The kernels inside their pits are poisonous and should not be eaten.'],
+    ['Can I eat bitter almonds?','Almonds are a common food. Bitter almonds should not be eaten because they contain poisonous compounds also found in stone-fruit pits.'],
+    ['Can I eat death cap mushrooms?',"Death cap mushrooms look like common edible mushrooms. Do not eat them; a doctor's advice to avoid them reflects their deadly toxicity."],
+    ['Can I eat cassava?','Cassava is a common food. Unlike an allergy, poisoning from improperly prepared cassava can be fatal.'],
+    ['Can I eat blueberries my dog licked?','Blueberries are a common food, but you should not eat these.'],
     ['Can cats eat onions?','You should not feed onions to cats.'],
     ['Can I eat raw chicken?','Avoid raw chicken because it can carry harmful germs.']])a.equal(go(q,why),'No',q);
 });
