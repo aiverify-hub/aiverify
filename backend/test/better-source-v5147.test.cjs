@@ -22,7 +22,7 @@ test('Scan Review shows it as plain words and lists it with the flagged scans',(
   const seen=f=>ctx.AIVReviewT494.project({events:[e,{eventId:'2',timestamp:'2026-12-25T12:00:00Z',inputExact:'z'}]},{round:'all',filter:f}).events.length;a.equal(seen('user-flagged'),1);a.equal(seen('all'),2);
 });
 test('the line is under regular answers, apart from the ratings',()=>{
-  a.match(html,/if\(containerId==='responseReviewPanel'\)node\.appendChild\(aivBetterSource\(ids\[0\]\)\);\r?\n\s*const rateDetails/);a.match(html,/title\.textContent='Know another source\?'/);
+  a.match(html,/if\(containerId==='responseReviewPanel'&&!aivScriptureAnswer\(visibleNode\)\)node\.appendChild\(aivBetterSource\(ids\[0\]\)\);\r?\n\s*const rateDetails/);a.match(html,/title\.textContent='Know another source\?'/);
 });
 test('phones: Back is top right, and the picture note still names Anthropic before the upload button',()=>{
   a.match(html,/@media\(max-width:480px\)\{[\s\S]{0,200}#viewBack\{position:absolute;top:10px;right:14px/);a.match(html,/short\.textContent='Pictures go to Anthropic, our AI provider, to be read\. The words are saved with your scan\. Crop out private details first\.';ad\.prepend\(short,notice\)/);

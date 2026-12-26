@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5154</title>
+<title>AIVerify | FE_AIV_v5155</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -729,6 +729,11 @@ a.workflowChoice{font:800 14px Arial,sans-serif;text-decoration:none}
 .aiMediaResult.isSuccess{border-color:#8cc6a2;background:#f0fbf4}
 .aiMediaResult.isWarning{border-color:#dfbd64;background:#fff9e8}
 .aiMediaResult.isError{border-color:#d69088;background:#fff1ef;color:#842f27}
+.aiSamplePicture{display:block;max-width:100%;max-height:220px;margin:12px auto 0;border-radius:9px}
+.aiSamplePicture[hidden]{display:none}
+.samplePictureGrid{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}
+.samplePictureBtn{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;width:100%;margin:0!important;padding:0 0 8px!important;overflow:hidden;background:#fff!important;color:#123e5c!important;border:1px solid #b6c8d5!important;border-radius:10px;font-size:16px;line-height:1.25}
+.samplePictureBtn img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:50% 15%;margin-bottom:7px}
 .aiMediaFacts{margin-top:8px;padding-top:8px;border-top:1px solid rgba(60,90,110,.18);font-size:12px;color:#496577}
 .aiMediaSignals{margin-top:6px;font-weight:800}
 @media(max-width:720px){
@@ -1132,7 +1137,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5154</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5155</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1147,6 +1152,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       <p class="aiMediaIntro"><strong>AI image and audio checking are active in this beta.</strong></p>
       <input id="aiMediaFile" class="aiMediaFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav">
       <div class="aiMediaActions"><button type="button" id="aiMediaButton" class="aiMediaButton">Check for AI Creation</button><span class="aiMediaLimit">JPEG, PNG, GIF, WebP, MP3, or WAV — maximum 8 MB</span></div>
+      <img id="aiSamplePicture" class="aiSamplePicture" alt="" hidden>
       <div id="aiMediaResult" class="aiMediaResult emptyAiResult" aria-live="polite"><strong>Results</strong></div><div id="aiMediaReviewPanel" class="responseReviewPanel" hidden></div>
     </div>
   </div>
@@ -1243,7 +1249,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5154";
+  const FRONTEND_VERSION="FE_AIV_v5155";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -1863,6 +1869,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     };
     return box;
   }
+  function aivScriptureAnswer(node){return document.body.dataset.homePage==='scriptures'||/Supporting Scriptures/.test(node&&node.textContent||'');}
   function aivRenderReviewPanel(containerId,eventIds,visibleNode){
     const node=el(containerId);if(!node)return;
     const mediaRequest=aivActiveMediaRequest;
@@ -1876,7 +1883,8 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     node.dataset.aivSavedRating='';
     node.dataset.aivSaving='false';
 
-    if(containerId==='responseReviewPanel')node.appendChild(aivBetterSource(ids[0]));
+    // V5155 (Cary, Dec 26): not under Scriptures answers.
+    if(containerId==='responseReviewPanel'&&!aivScriptureAnswer(visibleNode))node.appendChild(aivBetterSource(ids[0]));
     const rateDetails=document.createElement('details');rateDetails.className='aivRateDetails';
     const rateSummary=document.createElement('summary');rateSummary.textContent='Rate This Result (Optional)';rateDetails.appendChild(rateSummary);
     node.appendChild(rateDetails);
@@ -7098,19 +7106,55 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const rows=chart.kind==='holidays'?chart.rows.filter(function(row){return !row[2]||row[2]>=today;}):chart.rows;
     return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';
   }
+  // V5155 (Cary, Dec 26): real pictures to tap. Where each one came from is in samples/SOURCES.txt.
+  const AIV_SAMPLE_PICTURES=[
+    ['bison','Bison in the fog','This is a real photo, taken in Yellowstone National Park in 2012.'],
+    ['cat','Cat in a truck','We made this picture with AI.'],
+    ['eagle','Bald eagle','This is a real photo, taken in Alaska in 2014.'],
+    ['moose','Moose in a kitchen','We made this picture with AI.'],
+    ['geyser','Old Faithful','This is a real photo, taken in Yellowstone National Park in 2017.'],
+    ['cabin','Cabin by a lake','We made this picture with AI.']
+  ];
+  let aivSampleTruth=null;
+  function aivClearSamplePicture(){aivSampleTruth=null;const img=el('aiSamplePicture');if(img){img.hidden=true;img.removeAttribute('src');}}
   function renderAiSampleIdeas(){
     activeSampleCategoryIndex=-1;activeSampleSection='ai';
-    setText('sampleChooserTitle','AI Creation');
+    setText('sampleChooserTitle','Sample Pictures');
     const intro=el('sampleChooserIntro');
-    if(intro){intro.style.display='block';intro.textContent='AIVerify can check supported image and audio files for evidence that they were generated or altered using AI.';}
-    const back=el('sampleBackBtn');if(back){back.hidden=false;back.textContent='Back to Sample Sections';}
+    if(intro){intro.style.display='block';intro.textContent='Some are real photos and some were made with AI. Can you tell? Tap one to check it.';}
+    const back=el('sampleBackBtn');if(back)back.hidden=true;
     const list=sampleChooserListNode();if(!list)return;
-    list.className='sampleChooserList sampleExampleList';list.innerHTML='';
-    const info=document.createElement('div');info.className='sampleAiInfo';
-    info.innerHTML='<strong>Supported content</strong><br>Images: JPEG, PNG, GIF, or WebP<br>Audio: MP3 or WAV<br>Maximum file size: 8 MB<br><br>Ideas: test an original photo, a known AI-created image, an image you are unsure about, or an audio file you created or received.';
-    list.appendChild(info);
-    const open=document.createElement('button');open.type='button';open.className='sampleAiOpen';open.textContent='Open AI Creation Check';
-    open.onclick=function(){aivSetWorkflowMode('ai');closeSampleChooser();};list.appendChild(open);
+    list.className='sampleChooserList samplePictureGrid';list.innerHTML='';
+    for(const sample of AIV_SAMPLE_PICTURES){
+      const b=document.createElement('button'),img=document.createElement('img');b.type='button';b.className='samplePictureBtn';
+      img.src='samples/'+sample[0]+'.jpg';img.alt='';b.append(img,sample[1]);b.onclick=function(){aivCheckSamplePicture(sample);};list.appendChild(b);
+    }
+  }
+  async function aivCheckSamplePicture(sample){
+    closeSampleChooser();aivResetAiMediaCheck();
+    const input=aivAiNode('aiMediaFile'),img=el('aiSamplePicture');
+    img.src='samples/'+sample[0]+'.jpg';img.alt=sample[1];img.hidden=false;
+    const mine=aivSampleTruth={text:sample[2],file:null};
+    aivSetAiMediaResult('Loading the picture','','',[]);
+    try{
+      const r=await fetch('samples/'+sample[0]+'.jpg');if(!r.ok)throw new Error('missing');
+      const file=new File([await r.blob()],'sample-'+sample[0]+'.jpg',{type:'image/jpeg'}),carry=new DataTransfer();
+      if(aivSampleTruth!==mine)return;
+      carry.items.add(file);input.files=carry.files;mine.file=input.files[0];
+    }catch(_e){if(aivSampleTruth===mine){aivClearSamplePicture();aivSetAiMediaResult('That sample did not load','Please try it again, or choose your own picture.','isError',[]);}return;}
+    await aivRunAiMediaCheck();
+    if(aivSampleTruth===mine)img.scrollIntoView({block:'start',behavior:'smooth'});
+  }
+  function aivMediaFacts(data,file){
+    const s=data.publicSummary||{},e=data.evidence||{},ai=/^AI_/.test(String(data.status||'')),facts=[],sample=!!aivSampleTruth&&aivSampleTruth.file===file;
+    if(sample)facts.push(aivSampleTruth.text);
+    if(ai&&s.confidenceBand)facts.push('How sure we are: '+s.confidenceBand+'.');
+    if(ai&&s.possibleGenerator)facts.push('Likely made with: '+String(s.possibleGenerator).replace(/^gptimage/i,'GPT Image ').replace(/([a-z])(\d)/gi,'$1 $2')+'.');
+    if(s.provenanceVerified)facts.push('The file carries a confirmed record of how it was made.');
+    else if(s.provenanceStatus==='UNVERIFIED_MARKERS'||Array.isArray(e.markers)&&e.markers.length)facts.push('The file carries notes about how it was made, but we could not confirm them'+(Array.isArray(e.markers)&&e.markers.length?': '+e.markers.join('; '):'')+'.');
+    if(e.conflictingEvidence)facts.push('The signs we found do not agree with each other.');
+    if(!sample&&Number(s.independentChecksCompleted)>0&&s.provenanceVerificationSupported===false&&!s.provenanceVerified)facts.push('We looked at the file itself. We could not check where it came from.');
+    return facts;
   }
   function renderSampleExamples(index){
     const category=PUBLIC_SAMPLE_CATEGORIES[index];if(!category)return;
@@ -7238,9 +7282,10 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     node.innerHTML='';
     const strong=document.createElement('strong');strong.textContent=String(title||'AI Creation Check');node.appendChild(strong);
     if(detail){const p=document.createElement('div');p.textContent=String(detail);node.appendChild(p);}
-    if(facts&&facts.length){const f=document.createElement('div');f.className='aiMediaFacts';f.textContent=facts.join(' | ');node.appendChild(f);}
+    if(facts&&facts.length){const f=document.createElement('div');f.className='aiMediaFacts';for(const fact of facts){const line=document.createElement('div');line.textContent=fact;f.appendChild(line);}node.appendChild(f);}
   }
   function aivResetAiMediaCheck(){
+    aivClearSamplePicture();
     aivInvalidateMediaRequest();
     const file=aivAiNode('aiMediaFile');
     const review=aivAiNode('aiMediaReviewPanel');if(review){review.hidden=true;review.innerHTML='';}if(file)file.value='';
@@ -7292,22 +7337,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(aiStatus==='AI_GENERATED'||aiStatus==='AI_GENERATED_OR_ALTERED'||aiStatus==='AI_ALTERED')state='isAiGenerated';
       else if(aiStatus==='NO_CLEAR_AI_EVIDENCE')state='isSuccess';
       else if(data.resultLevel==='error'||aiStatus==='ANALYSIS_UNAVAILABLE')state='isError';
-      const media=data.media||{};
-      const summary=data.publicSummary||{};
-      const videoAnalysis=data.videoAnalysis||{};
-      const facts=[
-        summary.confidenceBand?('AIVerify confidence: '+summary.confidenceBand):'',
-        Number(summary.independentChecksCompleted)>0?('Independent checks completed: '+Number(summary.independentChecksCompleted)):'',
-        summary.provenanceVerified?'Verified provenance: Found':(summary.provenanceStatus==='UNVERIFIED_MARKERS'?'Unverified metadata markers: Found':''),
-        summary.provenanceVerificationSupported===false?'Provenance verification: Not available':'',
-        data.evidence&&data.evidence.conflictingEvidence?'Conflicting evidence':'',
-        data.evidence&&Array.isArray(data.evidence.markers)&&data.evidence.markers.length?('Unverified markers: '+data.evidence.markers.join('; ')):'',
-        summary.possibleGenerator?('Possible generator: '+summary.possibleGenerator):'',
-        media.mediaType?('Type: '+media.mediaType):'',
-        media.detectedMimeType?('Format: '+media.detectedMimeType):'',
-        media.mediaType==='video'?(videoAnalysis.visualFramesAnalyzed?'Video frames: Checked':'Video frames: Not completed'):'',
-        media.mediaType==='video'?(videoAnalysis.soundtrackAnalyzed?'Soundtrack: Checked':'Soundtrack: Not completed'):''
-      ].filter(Boolean);
+      const facts=aivMediaFacts(data,file);
       aivSetAiMediaResult(data.answer||'Media check complete',data.explanation||'',state,facts);
       const eventId=String(data.analyticsEventId||res.headers.get('x-aiv-scan-event')||'').trim();
       aivFinalizeResultReview([eventId],aivAiNode('aiMediaResult'),'aiMediaReviewPanel');
@@ -7427,6 +7457,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     }
     const aiMediaFileNode=aivAiNode('aiMediaFile');
     if(aiMediaFileNode)aiMediaFileNode.addEventListener('change',function(){
+      aivClearSamplePicture();
       aivInvalidateMediaRequest();
       const review=aivAiNode('aiMediaReviewPanel');if(review){review.hidden=true;review.innerHTML='';}
       const selected=aiMediaFileNode.files&&aiMediaFileNode.files[0];

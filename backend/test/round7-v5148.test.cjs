@@ -42,5 +42,5 @@ test('aged flags, safety, health and explicit authority retain required verifica
 test('HTTP caller supplies full request start and preserves normalization, integrity and publication path',()=>{
  a.ok(source.includes('await v3279VerifyFactualBody(input,body,requestState,v3208HttpRequestStart)'));
  // v5151 adds only test exports after this historical boundary; ignore those names and the release label.
- const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'")).replace('v5151PlainFact,v5102ToxicYesPolarity,v5151PlainResponse,v5151AssertPlain,','').trimEnd();a.ok(tail(source).replace(/\r/g,'').replaceAll('BE_AIV_v5154','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5154','BE_AIV_v5148'));
+ const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'")).replace('v5151PlainFact,v5102ToxicYesPolarity,v5151PlainResponse,v5151AssertPlain,','').trimEnd();a.ok(tail(source).replace(/\r/g,'').replaceAll('BE_AIV_v5155','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5155','BE_AIV_v5148'));
 });
