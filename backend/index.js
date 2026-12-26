@@ -35619,6 +35619,8 @@ function v2989ProviderSearchEvidenceAcceptable(raw,intent,candidate){
   if(!candidate||candidate.providerSearchVerified!==true)return false;
   const url=validHttpUrl(candidate.url||candidate.originalUrl||'');if(!url||v2989SearchResultUrl(url))return false;
   const status=Number(candidate.status||0);if(status===404||status===410)return false;
+  // V5156: an address our own safety check refused is never a source, whatever a search says about it.
+  if(/unsafe_destination|url_credentials_not_allowed|unsupported_protocol/.test(clean(candidate.resolutionError||'')))return false;
   if(intent&&intent.wantsOfficial&&clean(intent.resourceType)==='page'&&v2989ArchiveOfficialCandidate(raw,intent,candidate))return false;
   if(!v2989ResourceTypeCompatible(intent,candidate))return false;
   if(intent&&intent.wantsOfficial&&!v2989OfficialSourceIdentityMatch(intent,candidate))return false;
@@ -35680,16 +35682,26 @@ async function v2989OpenAIGroundedLookup(raw,intent){
   // V5156: for an official page or form, the page the search read and named comes first, when it opens and belongs to an official site.
   let best=null;const named=parsed.candidateUrl&&intent&&intent.wantsOfficial?sources.find(function(c){return c.providerCandidateUrlExact;}):null;
   if(named&&!v2989ArchiveOfficialCandidate(raw,intent,named)){const page=await v2989ResolveCandidate(named).catch(function(){return null;});
-    // ssa.gov and some states turn away every automatic visitor. A page the search itself just opened is enough there; a missing page never is.
-    const turnedAway=page&&page.ok!==true&&named.providerSearchVerified===true&&[0,401,403,429].includes(Number(page.status||0));
-    if(page&&(page.ok===true||turnedAway)&&v2989OfficialSourceIdentityMatch(intent,page)&&!v2989GenericOrListing(page)){v5003RememberResource(raw,intent,page);const m=v2989CandidateMetrics(raw,intent,page);best=Object.assign({},page,{title:/\s/.test(clean(page.title))?page.title:claimedTitle||page.title,score:Math.max(100,m.score),matchCount:m.matched,matchRatio:m.matchRatio,namedPageV5156:true});}}
+    // ssa.gov and some states turn away every automatic visitor. A page the search itself just opened is enough there. A missing page, a failed
+    // connection or an address our own safety check refused never is.
+    const turnedAway=page&&page.ok!==true&&named.providerSearchVerified===true&&[401,403,429].includes(Number(page.status||0));
+    if(page&&(page.ok===true||turnedAway)&&v2989OfficialSourceIdentityMatch(intent,page)&&!v2989GenericOrListing(page)){
+      // A page we could read is judged by its own words. A PDF or a page that turns us away gives none, so there what the search said about it counts.
+      // Either way it must pass the same relevance check as any page.
+      const readable=page.ok===true&&clean(page.text).length>=200&&!/^(?:application\/pdf|image\/)/i.test(clean(page.contentType));
+      const found=Object.assign({},page,{title:/\s/.test(clean(page.title))?page.title:claimedTitle||page.title,snippet:readable?'':clean([page.snippet,claimedTitle,parsed.answer,parsed.explanation].filter(Boolean).join(' ')).slice(0,1900)}),m=v2989CandidateMetrics(raw,intent,found);
+      Object.assign(found,{score:m.score,matchCount:m.matched,matchRatio:m.matchRatio,namedPageV5156:true});
+      if(v2989ResultAcceptable(raw,intent,{ok:true,best:found})){v5003RememberResource(raw,intent,found);best=found;}
+      // Judged by its own words and not relevant: it may not come back through the list below, where the search's claims about it count.
+      else if(readable)sources.splice(sources.indexOf(named),1);
+    }}
   const reconciled=best?[]:await v2989ProviderSourceReconciliationCandidates(raw,intent,parsed);reconciled.forEach(function(c){const u=validHttpUrl(c&&c.url||'');if(u&&!sources.some(function(x){return validHttpUrl(x&&x.url||'').toLowerCase()===u.toLowerCase();}))sources.unshift(c);});
   if(!best)best=await v2989RankCandidates(raw,intent,sources);
   if(best&&v2989ArchiveOfficialCandidate(raw,intent,best)&&reconciled.length){const live=await v2989RankCandidates(raw,intent,reconciled);if(live)best=live;}
   if(best&&v2989ArchiveOfficialCandidate(raw,intent,best)&&claimedTitle)return {ok:false,errorType:'openai_archive_source_conflict',answer:parsed.answer||parsed.explanation,sources:sources,best:best};
   if(!best)return {ok:false,errorType:'openai_no_validated_resource',answer:parsed.answer||parsed.explanation,sources:sources};
   const bound=best.namedPageV5156===true||v2989ProviderAnswerBoundToCandidate(best,parsed),result={ok:true,provider:'OpenAI web search',model:model,answer:bound?parsed.answer:'',explanation:bound?parsed.explanation:'',best:best,sources:sources,usage:{providerSourceBound:bound,providerEvidenceBound:v2989ProviderEvidenceBindingScore(best)>=78}};
-  if(best.namedPageV5156===true&&parsed.answer||v2989ResultAcceptable(raw,intent,result)){V2989_RESOURCE_STATS.openaiAccepted++;return result;}
+  if(v2989ResultAcceptable(raw,intent,result)){V2989_RESOURCE_STATS.openaiAccepted++;return result;}
   V2989_RESOURCE_STATS.rejectedCandidates++;return {ok:false,errorType:'openai_resource_rejected',answer:result.answer,sources:sources,best:best};
 }
 function v2989UsefulResourceExcerpt(raw,best){
@@ -35759,7 +35771,7 @@ async function v2989ResourceRetrievalResponse(raw,requestState){
   if((!result||together)&&envSecret('OPENAI_API_KEY')){stage=Date.now();const o=together?await paid:await v2989OpenAIGroundedLookup(raw,intent);if(!together)trace.openaiMs=Date.now()-stage;trace.openai=o&&o.ok?'ACCEPTED':clean(o&&o.errorType||'REJECTED');if(o&&o.ok)result=o;}if(requestState&&requestState.aborted)return '';
   // V5156: a third search after one that ran and found nothing was accepted 0 times in 58, for 6 to 9 more seconds each. It stays for when that search could not run.
   if(!result&&envSecret('GEMINI_API_KEY')&&!/^(?:timeout|openai_(?:no_validated_resource|resource_rejected|archive_source_conflict))$/.test(trace.openai)){const remaining=19500-(Date.now()-started);if(remaining>=4500){stage=Date.now();const geminiBudget=Math.min(9200,Math.max(4300,remaining-600)),g=await v2989GeminiGroundedLookup(raw,intent,geminiBudget);trace.geminiMs=Date.now()-stage;trace.gemini=g&&g.ok?'ACCEPTED':clean(g&&g.errorType||'REJECTED');if(g&&g.ok)result=g;}else trace.gemini='SKIPPED_TIME_BUDGET';}if(requestState&&requestState.aborted)return '';
-  const total=Date.now()-started;if(result&&(result.best&&result.best.namedPageV5156===true||v2989ResultAcceptable(raw,intent,result))){result.resourceTrace=trace;result.totalResourceMs=total;const serialized=v2989ResourceContract(raw,intent,result);if(serialized){v2989ResourceCachePut(key,{serialized:serialized});try{console.log('Resource v2995 | '+clean(result.provider||'source')+' | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs);}catch(_e){}return serialized;}}
+  const total=Date.now()-started;if(result&&v2989ResultAcceptable(raw,intent,result)){result.resourceTrace=trace;result.totalResourceMs=total;const serialized=v2989ResourceContract(raw,intent,result);if(serialized){v2989ResourceCachePut(key,{serialized:serialized});try{console.log('Resource v2995 | '+clean(result.provider||'source')+' | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs);}catch(_e){}return serialized;}}
   const t310Fallback=v5003FallbackContract(raw);if(t310Fallback)return t310Fallback;
   const c=v2844Contract(raw,{intent:'RESOURCE_LOOKUP_UNAVAILABLE',route:'resource-source-selection/unavailable/v2989',basket:V2771_FIXED_BASKETS.UNSUPPORTED,answer:'AIVerify could not locate a sufficiently specific source for this request.',explanation:'No resource was returned because the available candidates did not pass the relevance and usefulness checks.',classification:'RESOURCE LOOKUP INCOMPLETE',confidence:'',status:'SOURCE LOOKUP UNAVAILABLE'});c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{activeFunction:'sharedNeutralResourceExplanationV2995',sourceOrder:'CACHE_LOCAL_FREE_PUBLIC_OPENAI_THEN_GEMINI',candidateOrder:'OFFICIAL_DOMAIN_SEARCH_THEN_NEIGHBOR_EXPANSION_THEN_NORMALIZE_DESTINATION_THEN_RANK_THEN_VALIDATE',geminiTransport:'GENERATE_CONTENT_GOOGLE_SEARCH',geminiReady:envSecret('GEMINI_API_KEY')?'YES':'NO',openaiReady:envSecret('OPENAI_API_KEY')?'YES':'NO',resourceTrace:trace,totalResourceMs:total,resourceStats:v2989ResourceStrategySnapshot()});try{console.log('Resource v2994 | unavailable | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs+' | '+trace.local+' / '+trace.free+' / '+trace.openai+' / '+trace.gemini);}catch(_e){}const missedBody=v2844Serialize(raw,c,'resource-retrieval-unavailable-v2993');if(requestState)requestState.resourceMissV5156={key,serialized:missedBody};return missedBody;
 }
@@ -48199,6 +48211,8 @@ const V5134_PICTURE_SHAPE=/ Words copied from the picture: ("[^"]*")(?: Unchecke
 // to find a page: that cost 40 seconds, and once answered an ad with only a link to somebody else's website.
 function v5156ScamVerdictFirst(raw){
   const first=clean(v5134OutsideQuotes(raw)).split(/(?<=[?.!])\s+/)[0]||'';
+  // "Can you find the official page about checking for a scam?" and "Is there a page ...?" do ask for a page.
+  if(/^\W*(?:(?:can|could|would|will|do) you (?:please |kindly )?(?:help me )?(?:find|show|give|get|send|link|point|direct|locate|look|have|know|provide|share|recommend)|(?:is|are) there|(?:can|could|do|may) I (?:find|get|see|have))\b/i.test(first))return false;
   return /^\W*(?:is|are|does|do|could|would|can)\b/i.test(first)&&v5134AsksScamVerdict(first);
 }
 function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
