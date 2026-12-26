@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5151</title>
+<title>AIVerify | FE_AIV_v5152</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -1128,7 +1128,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5151</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5152</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1239,7 +1239,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5151";
+  const FRONTEND_VERSION="FE_AIV_v5152";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -1818,7 +1818,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       }
       if(statusNode){statusNode.style.color='#176b39';statusNode.textContent=String(successMessage||'Rating saved.');}
       return true;
-    }catch(error){if(statusNode){statusNode.style.color='#9b2d23';statusNode.textContent=String(error&&error.message||error||'Feedback could not be saved.');}return false;}
+    }catch(error){if(statusNode){statusNode.style.color='#9b2d23';statusNode.textContent=aivPlainError(error,'Feedback could not be saved. Please try again.');}return false;}
     finally{if(controlNode)controlNode.disabled=false;}
   }
   async function aivClearTesterFeedback(eventIds,statusNode,controlNode){
@@ -1836,14 +1836,14 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       }
       if(statusNode){statusNode.style.color='#176b39';statusNode.textContent='Rating removed. The scan remains recorded.';}
       return true;
-    }catch(error){if(statusNode){statusNode.style.color='#9b2d23';statusNode.textContent=String(error&&error.message||error||'Rating could not be removed.');}return false;}
+    }catch(error){if(statusNode){statusNode.style.color='#9b2d23';statusNode.textContent=aivPlainError(error,'Rating could not be removed. Please try again.');}return false;}
     finally{if(controlNode)controlNode.disabled=false;}
   }
-  // V5147 (Cary, Dec 25), on trial: a visitor can name a better source. It is kept for review and never changes an answer.
+  // V5147 (Cary, Dec 25), on trial: a visitor can name another source. It is kept for review and never changes an answer.
   function aivBetterSource(eventId){
     const box=document.createElement('details'),title=document.createElement('summary'),form=document.createElement('form'),label=document.createElement('label'),field=document.createElement('input'),send=document.createElement('button'),status=document.createElement('p');
-    box.className='aivBetterSource';title.textContent='Know a better source?';
-    label.textContent='Paste its web address. We will check which source is better.';
+    box.className='aivBetterSource';title.textContent='Know another source?';
+    label.textContent='Paste its web address and we will take a look.';
     field.type='text';field.inputMode='url';field.maxLength=500;field.autocapitalize='off';field.spellcheck=false;label.appendChild(field);
     send.type='submit';send.textContent='Send';status.setAttribute('role','status');
     form.append(label,send,status);box.append(title,form);
@@ -2031,7 +2031,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       if(!response.ok||!data.ok)throw new Error(data.error||'Overall feedback could not be saved.');
       if(field)field.value='';
       if(status)status.textContent=data.updated?'Overall feedback updated and the entry box was cleared.':'Overall feedback saved and the entry box was cleared.';
-    }catch(error){if(status){status.style.color='#9b2d23';status.textContent=String(error&&error.message||error||'Overall feedback could not be saved.');}}
+    }catch(error){if(status){status.style.color='#9b2d23';status.textContent=aivPlainError(error,'Feedback could not be saved. Please try again.');}}
     finally{if(button)button.disabled=false;}
   }
   let AIV_BETA_REVIEW_ORDER='newest';
@@ -7576,6 +7576,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
   }
+  // Our own messages are plain Errors; anything the browser made up (Cary, Dec 26) becomes plain words.
+  function aivPlainError(error,plain){return error&&error.name==='Error'&&error.message?error.message:plain;}
   async function homeLocalRequest(path,body){
     if(!activeTesterSession)await aivStartGuest();
     if(!activeTesterSession)throw Error(AIV_NOT_REACHED);
@@ -7595,7 +7597,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(d.mode==='word')AivConcordance.render(passages,d,homeFindWords);
       else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
       const scope=document.createElement('p');scope.textContent=d.scope;root.append(scope);
-    }catch(e){if(turn!==homeWordsTurn)return true;setText('lastAction','');root.hidden=false;root.textContent=e.message;homeResultVisibility();}
+    }catch(e){if(turn!==homeWordsTurn)return true;setText('lastAction','');root.hidden=false;root.textContent=aivPlainError(e,'The check could not finish. Please try again.');homeResultVisibility();}
     if(homePage==='scriptures'){root.focus();root.scrollIntoView({block:'start'});}
     return true;
   }
@@ -7604,7 +7606,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   function homeSamples(box,key){
     setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='Choose an example, then change it if you wish.';el('sampleBackBtn').hidden=true;
     const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList sampleExampleList';const samples=PUBLIC_SAMPLES[key]||[],groups=Array.isArray(samples)?{'':samples}:samples;
-    for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();box.focus();};list.append(b);}}
+    for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();const run=box===input()?el('analyzeBtn'):box.closest('form').querySelector('button[type="submit"]');run.focus({preventScroll:true});/* not the box: that would open the phone keypad */};list.append(b);}}
     el('sampleCloseBtn').focus();
   }
   function homeBoxControls(){
@@ -7632,14 +7634,13 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('howToJob').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();el('howToForm').requestSubmit();}};
     el('howToForm').onsubmit=async e=>{
       e.preventDefault();const job=el('howToJob').value.trim();if(!job)return;if(homeVisits)homeVisits.use('how-to-videos');
-      // Reserve the tab synchronously in the click/submit activation, before awaiting access.
-      const tab=window.open('about:blank','_blank');if(tab){tab.opener=null;tab.document.title='Finding videos';tab.document.body.textContent='Finding videos…';}
       const root=el('howToResult'),button=e.currentTarget.querySelector('button');button.disabled=true;root.hidden=false;root.textContent='Finding videos…';
       try{const d=await homeLocalRequest('/how-to-videos',{job});root.replaceChildren();if(d.answer){const note=document.createElement('p');note.textContent=d.answer;root.append(note);}
-        if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent=d.answer?'Show the Videos':'How-To Videos';if(d.answer){link.className='homeSubmit';link.style.textAlign='center';link.style.textDecoration='none';}root.append(link);
+        if(d.url){const u=new URL(d.url);if(u.origin!=='https://www.youtube.com'||u.pathname!=='/results'||!u.searchParams.has('search_query'))throw Error('The video address could not be checked.');const link=document.createElement('a');link.href=u.href;link.target='_blank';link.rel='noopener';link.textContent='Show the Videos';link.className='homeSubmit';link.style.textAlign='center';link.style.textDecoration='none';root.append(link);
           // A safety message stays on this page, and the visitor goes on to the videos with the button.
-          if(tab&&!tab.closed){if(d.answer)tab.close();else tab.location.replace(u.href);}}else if(tab)tab.close();
-      }catch(err){if(tab)tab.close();root.textContent=err.message;}finally{button.disabled=false;if(homePage==='how-to-videos'){root.focus();root.scrollIntoView({block:'start'});}}
+          // Otherwise YouTube opens by itself, with no blank page first (Cary, Dec 26). If the browser will not, the button is there.
+          if(!d.answer){try{window.open(u.href,'_blank','noopener');}catch(_e){}}}
+      }catch(err){root.textContent=aivPlainError(err,'The videos could not be found. Please try again.');}finally{button.disabled=false;if(homePage==='how-to-videos'){root.focus();root.scrollIntoView({block:'start'});}}
     };
     window.addEventListener('hashchange',homeRoute);
     new MutationObserver(homeResultVisibility).observe(el('normalQuestionSlot'),{childList:true,subtree:true});

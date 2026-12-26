@@ -1,0 +1,34 @@
+// V5152 (Cary, Dec 26, 2026): How-To Videos opens YouTube with no blank page, samples leave the phone keypad closed, no computer wording.
+const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),words=fs.readFileSync(path.join(__dirname,'../../words/index.html'),'utf8');
+const plain=html.match(/function aivPlainError\(.*\}/)[0];
+function howTo(reply,open){
+ const make=()=>({children:[],style:{},append(...x){this.children.push(...x);},replaceChildren(){this.children=[];this.textContent='';},focus(){},scrollIntoView(){}});
+ const nodes={howToJob:{value:'Add oil to a car'},howToResult:make(),howToForm:make()},button={disabled:false},opened=[];
+ const ctx={URL,Error,el:id=>nodes[id],homeVisits:null,homePage:'how-to-videos',homeLocalRequest:async()=>reply(),document:{createElement:make},window:{open:(...x)=>{opened.push(x);return open?open():null;}}};
+ vm.createContext(ctx);const s=html.indexOf("    el('howToForm').onsubmit=async"),e=html.indexOf('\n    };',s)+7;vm.runInContext(plain+'\n'+html.slice(s,e),ctx);
+ const event={preventDefault(){},currentTarget:{querySelector:()=>button}};return {root:nodes.howToResult,button,opened,go:()=>nodes.howToForm.onsubmit(event)};
+}
+const url='https://www.youtube.com/results?search_query=Add+oil+to+a+car';
+test('YouTube opens directly, never through a blank page, and the button stays',async()=>{
+ const p=howTo(()=>({url})),run=p.go();a.equal(p.opened.length,0,'nothing opens while waiting');a.equal(p.root.textContent,'Finding videos…');await run;
+ a.deepEqual(p.opened.map(x=>x[0]),[url]);a.match(p.opened[0][2],/noopener/);a.equal(p.root.children[0].href,url);a.equal(p.root.children[0].textContent,'Show the Videos');a.equal(p.button.disabled,false);
+ a.doesNotMatch(html,/about:blank/);
+});
+test('a browser that refuses to open YouTube still leaves the button and no error words',async()=>{
+ const p=howTo(()=>({url}),()=>{throw new DOMException("Failed to execute 'replace' on 'Location'",'SecurityError');});await p.go();a.equal(p.root.children[0].href,url);a.ok(!p.root.textContent);
+});
+test('a safety message stays on our page and nothing opens by itself',async()=>{
+ const p=howTo(()=>({url,answer:'Turn off the breaker first.'}));await p.go();a.equal(p.opened.length,0);a.equal(p.root.children[0].textContent,'Turn off the breaker first.');a.equal(p.root.children[1].textContent,'Show the Videos');
+});
+test('computer wording never shows; our own messages do',async()=>{
+ let p=howTo(()=>{throw new TypeError('Failed to fetch');});await p.go();a.equal(p.root.textContent,'The videos could not be found. Please try again.');
+ p=howTo(()=>{throw new Error('Please try again in a minute.');});await p.go();a.equal(p.root.textContent,'Please try again in a minute.');
+ for(const old of ['Feedback could not be saved','Rating could not be removed'])a.match(html,new RegExp("aivPlainError\\(error,'"+old));a.match(words,/err&&err\.name==='Error'&&err\.message\?err\.message:'The check could not finish/);
+});
+test('picking a sample goes to the run button, not the box, so the phone keypad stays closed',()=>{
+ const pick=html.match(/b\.className='sampleExampleBtn';b\.textContent=text;b\.onclick=\(\)=>\{.*?\};list\.append/)[0];a.match(pick,/el\('analyzeBtn'\)/);a.match(pick,/button\[type="submit"\]/);a.match(pick,/run\.focus\(/);a.doesNotMatch(pick,/box\.focus\(/);
+});
+test('visitors are not asked which source is better',()=>{
+ a.match(html,/Paste its web address and we will take a look\./);a.doesNotMatch(html,/which source is better|Know a better source/);
+});

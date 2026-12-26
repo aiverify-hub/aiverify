@@ -93,7 +93,7 @@ async function searchWords(words=$('words').value,book){
     $('result').hidden=false;$('result').focus();$('status').textContent='';
     // Prepare before the share click so native file sharing retains the user's activation.
     makePicture(data).then(file=>{if(mine===turn){shareFile=file;$('share').disabled=false;}}).catch(()=>{if(mine===turn)$('shareStatus').textContent='The picture could not be made in this browser.';});
-  }catch(err){if(mine===turn){$('status').textContent=err.message;$('status').setAttribute('tabindex','-1');$('status').focus();}}
+  }catch(err){if(mine===turn){$('status').textContent=err&&err.name==='Error'&&err.message?err.message:'The check could not finish. Please try again.';$('status').setAttribute('tabindex','-1');$('status').focus();}}
   finally{if(mine===turn)$('check').disabled=false;}
 }
 // Editing invalidates any old answer or picture, including a response still arriving.

@@ -209,7 +209,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('viewBack').href = MAIN_PAGE + '#images-videos';
-  var CV_VERSION = 'CV_AIV_v5151', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5152', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
@@ -468,7 +468,7 @@
   // v10 beta: suggestions on any claim (Cary: we are open to suggestions for improvement, not inviting complaints).
   function reportBlock(r, n) {
     var d = el('details', { cls: 'suggest' }); d.appendChild(el('summary', { text: 'Have a suggestion?' }));
-    var kind = el('select', { 'aria-label': 'Kind of suggestion' }); [['verse', 'Suggest a verse that applies'], ['source', 'Suggest a better source'], ['improvement', 'Suggest an improvement']].forEach(function (o) { kind.appendChild(el('option', { value: o[0], text: o[1] })); });
+    var kind = el('select', { 'aria-label': 'Kind of suggestion' }); [['verse', 'Suggest a verse that applies'], ['source', 'Suggest another source'], ['improvement', 'Suggest an improvement']].forEach(function (o) { kind.appendChild(el('option', { value: o[0], text: o[1] })); });
     var note = el('textarea', { placeholder: 'Your suggestion (a verse reference, a link, or a few words)', 'aria-label': 'Your suggestion' });
     var msg = el('p', { cls: 'saved', role: 'status' }), send = el('button', { type: 'button', cls: 'btn blue', text: 'Send suggestion' });
     send.addEventListener('click', function () { if (!note.value.trim()) { msg.textContent = 'Please type your suggestion.'; return; } msg.textContent = 'Sending…';
