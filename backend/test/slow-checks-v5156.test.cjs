@@ -160,6 +160,12 @@ test('an answer that names two sources links one of them, and never a page about
   // Fred, round 6: the search's order wins over an older article with more matching words, and a look-alike address is not the FTC.
   const jobs=S('https://www.bls.gov/news.release/empsit.nr0.htm','https://www.bls.gov/opub/ted/2026/unemployment-rate-little-changed-at-4-2-percent-in-september-2026.htm');jobs[0].title='Employment Situation Summary';
   a.equal(B.named({},jobs,'U.S. Bureau of Labor Statistics (Employment Situation)','What is the current unemployment rate? 4.0% in the November Employment Situation.').url,jobs[0].url);
+  // Fred, round 7: the same two with other words around them.
+  a.equal(B.named({},jobs,'U.S. Bureau of Labor Statistics (Employment Situation)','What is the current unemployment rate? 4.0%. The November 2026 rate is the latest available.').url,jobs[0].url);
+  const fake={url:'https://ftc.example.com/refund',title:'FTC Consumer Advice'},real=S('https://consumer.ftc.gov/articles/how-avoid-scam')[0],other=S('https://www.example.org/cooking')[0];
+  for(const list of [[real,fake]])a.equal(B.named({},list,'FTC Consumer Advice','What are the signs of a scam in an article?').url,real.url);
+  a.equal(B.named({},[other,fake,real],'FTC','').url,real.url);
+  a.match(B.named({},S('https://www.example.org/cooking','https://www.cdcfoundation.org/a1'),'CDC Foundation','').url,/cdcfoundation/);
   for(const list of [S('https://consumer.ftc.gov/articles/how-avoid-scam','https://ftc.example.com/refund'),S('https://ftc.example.com/refund','https://ftc-refunds.com/refund','https://consumer.ftc.gov/articles/how-avoid-scam')])
     a.match(B.named({},list,'FTC','How do I report a refund scam and get help?').url,/consumer\.ftc\.gov/);
 });

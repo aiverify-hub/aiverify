@@ -48057,12 +48057,19 @@ function v5156NamedSource(json,sources,claimed,about){
   const related=s=>{const t=(clean(s.url)+' '+clean(s.title)).toLowerCase();return words.some(w=>t.includes(w));};
   // "FTC and Walmart" or "Chicago Police Department / WTTW" names two sources: the whole name first, then each part.
   const whole=clean(claimed).split(/\s*[;|]\s*/),parts=whole.concat(whole.flatMap(x=>x.split(/\s*[\/,&]\s*|\s+and\s+/i)));
-  for(const name of parts){const n=flat(name);if(n.length<3)continue;
-    const hit=sources.find(s=>{const host=clean(domainFromUrl(s.url)).toLowerCase(),labels=host.split('.'),government=v2989LikelyOfficialDomain(host);
-      if(V5156_AGENCY.test(clean(name))&&!government)return false;
-      return labels[labels.length-2]===n||government&&labels.includes(n)||n.length>=4&&(flat(host).includes(n)||flat(s.title).includes(n));});
+  const named=match=>{for(const name of parts){const n=flat(name);if(n.length<3)continue;
+    // "FTC", "FTC Consumer Advice": an agency's own page is on a government address, whatever another page calls itself.
+    const exact=V5156_AGENCY.test(clean(name)),agency=clean(name).split(/\s+/).some((_,i,w)=>V5156_AGENCY.test(w.slice(0,i+1).join(' ')));
+    const hit=sources.find(s=>{const host=clean(domainFromUrl(s.url)).toLowerCase(),labels=host.split('.'),government=v2989LikelyOfficialDomain(host),owned=labels[labels.length-2]===n;
+      if(!government&&(exact||agency&&!owned))return false;
+      return match(s,n,host,labels,government,owned);});
     if(hit)return hit;}
-  return sources.find(related)||sources[0]||null;
+    return null;};
+  // 1. A page whose address is the named source. 2. A government page the search put first stays, as before v5156. 3. A page whose title is the named source.
+  // 4. The first page that shares a word with the question or the answer. 5. The first page.
+  return named((s,n,host,labels,government,owned)=>owned||government&&labels.includes(n)||n.length>=4&&flat(host).includes(n))
+    ||(sources[0]&&v2989LikelyOfficialDomain(domainFromUrl(sources[0].url))?sources[0]:null)
+    ||named((s,n)=>n.length>=4&&flat(s.title).includes(n))||sources.find(related)||sources[0]||null;
 }
 function v5149LastEventSource(raw,json,answer,sources,evidence){
   if(!v5149LastEvent(raw))return null;
