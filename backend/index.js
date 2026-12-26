@@ -35112,20 +35112,17 @@ function v2989RequestedFactCoreTerms(raw,intent){
   const stop=/^(?:a|an|and|are|as|at|be|by|can|could|do|does|for|from|how|i|in|is|it|me|of|on|or|should|that|the|to|was|were|what|when|where|which|who|why|with|would|you|your)$/i;
   return clean(phrase).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(function(w){return w&&w.length>1&&!stop.test(w)&&!identity.has(w);}).slice(0,12);
 }
-function v5156SiteOwner(host){
-  const p=clean(host).toLowerCase().split('.').filter(Boolean),two=p.length>=3&&p[p.length-1].length===2&&/^(?:co|com|org|net|ac|edu|gov)$/.test(p[p.length-2]);
-  return (p[p.length-(two?3:2)]||'').replace(/[^a-z0-9]/g,'');
-}
+// V5156: these agencies are only on government addresses. irs.example.com, i-r-s.com and irs-forms.com are not the IRS, whatever a search says.
+const V5156_AGENCY=/\b(?:IRS|Internal Revenue Service|SSA|Social Security(?: Administration)?|FEMA|FTC|Federal Trade Commission|FDA|CDC|FBI|CIA|EPA|TSA|FCC|HUD|SBA|USCIS|OSHA|NASA|NOAA|NHTSA|USDA|DOL|DHS|Medicare|(?:Department of )?Veterans Affairs|(?:Department of )?Homeland Security)\b/i;
 function v2989OfficialSourceIdentityMatch(intent,candidate){
   if(!intent||!intent.wantsOfficial)return true;
   const url=validHttpUrl(candidate&&candidate.url||''),domain=domainFromUrl(url);if(!url)return false;
   const identity=clean(intent.officialIdentity||'');if(!identity)return v2989LikelyOfficialDomain(domain);
-  const sig=v2989OfficialIdentitySignals(identity),host=clean(domain).toLowerCase(),labels=host.split('.').filter(Boolean),title=clean(candidate&&candidate.title||'').toLowerCase(),meta=(host+' '+title).replace(/[^a-z0-9]+/g,' '),compact=meta.replace(/\s+/g,'');
-  // V5156: outside government addresses, the name must be the part somebody has to own: irs.example.com belongs to example.com, not to the IRS.
-  const government=v2989LikelyOfficialDomain(domain),owner=v5156SiteOwner(host);
-  const acronymHostMatch=sig.acronyms.some(function(a){return !!(a&&(government?labels.indexOf(a)>=0:owner===a));});
+  if(V5156_AGENCY.test(identity)&&!v2989LikelyOfficialDomain(domain))return false;
+  const sig=v2989OfficialIdentitySignals(identity),host=clean(domain).toLowerCase(),labels=host.split('.').filter(Boolean),root=labels[0]||'',title=clean(candidate&&candidate.title||'').toLowerCase(),meta=(host+' '+title).replace(/[^a-z0-9]+/g,' '),compact=meta.replace(/\s+/g,'');
+  const acronymHostMatch=sig.acronyms.some(function(a){return !!(a&&(root===a||labels.indexOf(a)>=0||host.indexOf(a+'.')===0||host.indexOf('.'+a+'.')>=0));});
   const identityCompact=clean(sig.normalized||'').replace(/\s+/g,'');
-  const identityHostMatch=!!(identityCompact&&identityCompact.length>=3&&(government?host.replace(/[^a-z0-9]/g,'').indexOf(identityCompact)>=0:owner===identityCompact||owner.replace(/^the|(?:usa|us|inc|corp|group)$/g,'')===identityCompact));
+  const identityHostMatch=!!(identityCompact&&identityCompact.length>=3&&host.replace(/[^a-z0-9]/g,'').indexOf(identityCompact)>=0);
   const domainIdentityBound=v2989LikelyOfficialDomain(domain)||acronymHostMatch||identityHostMatch;
   if(!domainIdentityBound)return false;
   if(sig.normalized&&meta.indexOf(sig.normalized)>=0)return true;
