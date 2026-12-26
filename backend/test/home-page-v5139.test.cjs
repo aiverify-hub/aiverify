@@ -22,7 +22,7 @@ test('switching scan pages restores the original result DOM, input, retry and sc
  p.run("homeLoadScan('forms')");a.equal(p.get('informationResultPanel'),second);a.equal(p.get('input').value,'W-9');
 });
 test('each Samples list goes directly to examples; selecting fills its own box without running',()=>{
- const p=harness();for(const [key,count]of [['questions',16],['forms',14],['ad-scams',23],['scriptures',33],['how-to-videos',27]]){p.run(`homeSamples(el('ownBox'),${JSON.stringify(key)})`);const rows=p.get('sampleChooserList').children.filter(x=>typeof x.onclick==='function');a.equal(rows.length,count,key);rows[0].onclick();a.equal(p.get('ownBox').value,p.ctx.PUBLIC_SAMPLES[key][0]||Object.values(p.ctx.PUBLIC_SAMPLES[key])[0][0]);a.equal(p.get('sampleBackBtn').hidden,true);}
+ const p=harness();for(const [key,count]of [['questions',17],['forms',15],['ad-scams',11],['scriptures',22],['how-to-videos',21]]){p.run(`homeSamples(el('ownBox'),${JSON.stringify(key)})`);const rows=p.get('sampleChooserList').children.filter(x=>typeof x.onclick==='function');a.equal(rows.length,count,key);rows[0].onclick();a.equal(p.get('ownBox').value,p.ctx.PUBLIC_SAMPLES[key][0]||Object.values(p.ctx.PUBLIC_SAMPLES[key])[0][0]);a.equal(p.get('sampleBackBtn').hidden,true);}
 });
 test('four box controls copy/paste/clear the active box; image Samples keeps media help',async()=>{
  const p=harness();p.run('homeBoxControls()');for(const id of ['clearBtn','copyBtn','pasteBtn','sampleBtn'])a.ok(p.get(id).onclick,id);p.get('input').value='own text';p.get('copyBtn').onclick();await Promise.resolve();a.equal(p.ctx.copied,'own text');p.ctx.paste='pasted text';p.get('pasteBtn').onclick();await Promise.resolve();a.equal(p.get('input').value,'pasted text');p.get('clearBtn').onclick();a.equal(p.get('input').value,'');p.get('aiMediaCheck').children[0].onclick();a.equal(p.ctx.mediaHelp,true);
@@ -59,10 +59,8 @@ test('How-To: a safety message stays on the same page with the button; without o
  a.match(html,/link\.textContent=d\.answer\?'Show the Videos':'How-To Videos'/);
  a.match(fs.readFileSync(path.join(__dirname,'../modules/how-to-videos.cjs'),'utf8'),/Turn off the breaker first, and make sure the power is off\./);
 });
-test('every Answer Page question that is live is in Samples',()=>{
- const S=harness().ctx.PUBLIC_SAMPLES,all=new Set(Object.values(S).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat()).map(x=>x.toLowerCase().replace(/[^a-z0-9 ]/g,''))),dir=path.join(__dirname,'../../answers'),missing=[];
- // Said another way in Samples: a How-To job.
- const other=new Set(['how do i use a 4foot level']);
- for(const d of fs.readdirSync(dir)){const f=path.join(dir,d,'index.html'),g=d.endsWith('.html')&&d!=='index.html'?path.join(dir,d):f;if(!fs.existsSync(g))continue;const t=fs.readFileSync(g,'utf8').match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1].replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').toLowerCase().replace(/[^a-z0-9 ]/g,'');if(!all.has(t)&&!other.has(t))missing.push(t);}
- a.deepEqual(missing,[]);
+// Cary picks the Samples (Dec 26, 2026). Answer Pages no longer add to them on their own.
+test('Samples has no question twice and nothing blank',()=>{
+ const all=Object.values(harness().ctx.PUBLIC_SAMPLES).flatMap(v=>Array.isArray(v)?v:Object.values(v).flat());
+ a.equal(new Set(all.map(x=>x.toLowerCase())).size,all.length);a.ok(all.every(x=>x.trim()===x&&x));
 });

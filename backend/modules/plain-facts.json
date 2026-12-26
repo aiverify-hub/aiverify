@@ -190,7 +190,9 @@
    ],
    "Most people get over the flu in a few days to less than two weeks.",
    "https://www.cdc.gov/flu/signs-symptoms/index.html",
-   "Centers for Disease Control and Prevention"
+   "Centers for Disease Control and Prevention",
+   "Flu",
+   "A few days to less than two weeks"
   ],
   [
    [
@@ -201,7 +203,9 @@
    ],
    "Most people with a cold feel better after a week or two.",
    "https://medlineplus.gov/commoncold.html",
-   "MedlinePlus, National Library of Medicine"
+   "MedlinePlus, National Library of Medicine",
+   "Common cold",
+   "A week or two"
   ],
   [
    [
@@ -211,7 +215,9 @@
    ],
    "Most cases of acute bronchitis get better within several days, but the cough can last for several weeks.",
    "https://medlineplus.gov/acutebronchitis.html",
-   "MedlinePlus, National Library of Medicine"
+   "MedlinePlus, National Library of Medicine",
+   "Bronchitis (chest cold)",
+   "Several days; the cough can last several weeks"
   ],
   [
    [
@@ -220,7 +226,108 @@
    ],
    "Most people with norovirus get better within 1 to 3 days.",
    "https://www.cdc.gov/norovirus/about/index.html",
-   "Centers for Disease Control and Prevention"
+   "Centers for Disease Control and Prevention",
+   "Norovirus",
+   "1 to 3 days"
+  ],
+  [
+   [
+    "pneumonia"
+   ],
+   "Some people with pneumonia feel better within a week. For others, it can take a month or more.",
+   "https://medlineplus.gov/pneumonia.html",
+   "MedlinePlus, National Library of Medicine",
+   "Pneumonia",
+   "A week for some; a month or more for others"
+  ],
+  [
+   [
+    "strep throat",
+    "strep"
+   ],
+   "Strep throat most often gets better in about a week. See a doctor, because strep can need an antibiotic.",
+   "https://medlineplus.gov/ency/article/000639.htm",
+   "MedlinePlus, National Library of Medicine",
+   "Strep throat",
+   "About a week"
+  ],
+  [
+   [
+    "pink eye",
+    "pinkeye",
+    "viral pink eye"
+   ],
+   "Pink eye caused by a virus usually clears up in 7 to 14 days. Sometimes it takes 2 to 3 weeks or more.",
+   "https://www.cdc.gov/conjunctivitis/treatment/index.html",
+   "Centers for Disease Control and Prevention",
+   "Pink eye (viral)",
+   "7 to 14 days; sometimes 2 to 3 weeks or more"
+  ],
+  [
+   [
+    "rsv"
+   ],
+   "Most RSV infections go away on their own in a week or two.",
+   "https://www.cdc.gov/rsv/symptoms/index.html",
+   "Centers for Disease Control and Prevention",
+   "RSV",
+   "A week or two"
+  ],
+  [
+   [
+    "hand, foot and mouth disease",
+    "hand foot and mouth disease",
+    "hand, foot, and mouth disease",
+    "hand foot and mouth"
+   ],
+   "Most children with hand, foot and mouth disease have mild symptoms for 7 to 10 days.",
+   "https://www.cdc.gov/hand-foot-mouth/signs-symptoms/index.html",
+   "Centers for Disease Control and Prevention",
+   "Hand, foot and mouth disease",
+   "7 to 10 days"
+  ],
+  [
+   [
+    "chickenpox",
+    "chicken pox"
+   ],
+   "Chickenpox usually lasts about 4 to 7 days.",
+   "https://www.cdc.gov/chickenpox/signs-symptoms/index.html",
+   "Centers for Disease Control and Prevention",
+   "Chickenpox",
+   "About 4 to 7 days"
+  ],
+  [
+   [
+    "shingles"
+   ],
+   "Shingles blisters usually scab over in 7 to 10 days, and the rash clears up within 2 to 4 weeks.",
+   "https://www.cdc.gov/shingles/signs-symptoms/index.html",
+   "Centers for Disease Control and Prevention",
+   "Shingles",
+   "2 to 4 weeks"
+  ],
+  [
+   [
+    "mono",
+    "mononucleosis"
+   ],
+   "Most people with mono get better in 2 to 4 weeks. Feeling tired can last longer.",
+   "https://www.cdc.gov/epstein-barr/about/mononucleosis.html",
+   "Centers for Disease Control and Prevention",
+   "Mono",
+   "2 to 4 weeks; feeling tired can last longer"
+  ],
+  [
+   [
+    "whooping cough",
+    "pertussis"
+   ],
+   "With whooping cough, the coughing fits usually last 1 to 6 weeks, but they can last up to 10 weeks.",
+   "https://www.cdc.gov/pertussis/signs-symptoms/index.html",
+   "Centers for Disease Control and Prevention",
+   "Whooping cough",
+   "Coughing fits last 1 to 6 weeks, up to 10"
   ]
  ],
  "whatis": [
@@ -1147,6 +1254,25 @@
    "Lilies can cause deadly kidney failure in cats.",
    "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/lily",
    "ASPCA"
+  ]
+ ],
+ "guide": [
+  [
+   [
+    "Where can I find official answers to my passport questions?"
+   ],
+   "USA.gov, the official government site, has one page that leads to passport answers: getting a first passport, renewing one, passports for children, and lost or stolen passports. Open the source below to pick your topic.",
+   "https://www.usa.gov/passport",
+   "USA.gov"
+  ],
+  [
+   [
+    "Tracking says my package was delivered, but I never got it. What should I do?",
+    "Tracking says my package was delivered but I never got it. What should I do?"
+   ],
+   "Look on the tracking page for a delivery photo, then check around your door and ask your neighbors. If it is still missing, contact the seller first and ask for a refund or a new one. If the Postal Service had it, you can ask for a search at missingmail.usps.com, starting 7 days after it was mailed. If the seller will not help and you paid by credit card, you can dispute the charge with your card company.",
+   "https://www.usps.com/help/missing-mail.htm",
+   "U.S. Postal Service"
   ]
  ]
 }

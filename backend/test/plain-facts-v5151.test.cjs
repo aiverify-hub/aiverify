@@ -10,7 +10,8 @@ const decode=b=>JSON.parse(b.split('\n').find(l=>l.startsWith('AIV_RESULT_CONTRA
 const scope=(q,fn,extra={})=>B.V5003_POLICY_CONTEXT.run({raw:q,state:{},...extra},fn);
 const cases=[];
 for(const kind of ['contagious','lasts','whatis','dogs','cats'])for(const row of data[kind])for(const name of row[0])cases.push({kind,row,name,q:kind==='contagious'?`Is ${name} contagious?`:kind==='lasts'?`How long does ${name} last?`:kind==='whatis'?`What is ${name}?`:`Can ${kind} eat ${name}?`});
-for(const {q,kind,row} of cases)test('publication: '+q,async()=>{
+const guides=data.guide.flatMap(row=>row[0].map(q=>({q,kind:'guide',row})));
+for(const {q,kind,row} of [...cases,...guides])test('publication: '+q,async()=>{
   await scope(q,async()=>{
     const expected=F.answer(q),old='AIV_RESULT_CONTRACT: '+JSON.stringify({status:'ANSWERED',answer:'In an emergency, call 911.',route:'safety/decline/v5109'});
     let sent;const res={setHeader(){},getHeader(){},writeHead(){},end(x){sent=x;this.writableEnded=true;}};
@@ -100,7 +101,7 @@ test('direct HTTP scan and internal follow-up share whole answers, sources and c
 test('closed charts escape labels and permit only exact reviewed HTTPS URLs',()=>{
   const h=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),start=h.indexOf('  function renderReferenceChartV5148(c){'),end=h.indexOf('  function renderAi',start);
   const ctx={Intl,Date,esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};vm.createContext(ctx);vm.runInContext(h.slice(start,end),ctx);
-  for(const kind of ['contagious','dogs','cats']){const chart=F.chart(kind),all=[...chart.rows,...(chart.avoid?.rows||[]),...(chart.steps?.rows||[])],html=ctx.renderReferenceChartV5148({referenceChartV5148:chart});a.match(html,/<details class="referenceChartV5148">/);a.doesNotMatch(html,/<details[^>]* open/);a.equal((html.match(/target="_blank" rel="noopener noreferrer"/g)||[]).length,all.length);a.equal((html.match(/<details/g)||[]).length,chart.avoid?3:1);for(const r of all)a.ok(html.includes(r[2]));}
+  for(const kind of ['contagious','lasts','dogs','cats']){const chart=F.chart(kind),all=[...chart.rows,...(chart.avoid?.rows||[]),...(chart.steps?.rows||[])],html=ctx.renderReferenceChartV5148({referenceChartV5148:chart});a.match(html,/<details class="referenceChartV5148">/);a.doesNotMatch(html,/<details[^>]* open/);a.equal((html.match(/target="_blank" rel="noopener noreferrer"/g)||[]).length,all.length);a.equal((html.match(/<details/g)||[]).length,chart.avoid?3:1);for(const r of all)a.ok(html.includes(r[2]));}
   const html=ctx.renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:'<img>',heading:'<h1>',note:'<script>',rows:[['<img onerror=x>','<script>','javascript:alert(1)'],['bad','bad','https://evil.example/'],['bad','bad',data.dogs[0][3]+'" onclick="evil']]}});a.doesNotMatch(html,/<a |<img|<script>/);a.match(html,/&lt;script&gt;/);a.match(h,/@media\(max-width:400px\)\{\.referenceChartRowV5148\{grid-template-columns:minmax\(0,1fr\)/);
 });
 test('general pet food questions give both lists; personal poisoning questions stay out',()=>{

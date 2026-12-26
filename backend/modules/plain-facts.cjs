@@ -13,10 +13,12 @@ function add(q, value) {
   questions.set(key, Object.freeze(value));
 }
 function https(url) { try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } }
-for (const kind of ['contagious', 'lasts', 'whatis', 'dogs', 'cats']) for (const row of data[kind]) {
+for (const kind of ['contagious', 'lasts', 'whatis', 'dogs', 'cats', 'guide']) for (const row of data[kind]) {
   const url = row[kind === 'contagious' ? 4 : kind === 'dogs' || kind === 'cats' ? 3 : 2];
   if (!https(url)) throw Error('Invalid reviewed source URL');
 }
+// Whole questions, word for word, with one reviewed answer each.
+for (const row of data.guide) for (const q of row[0]) add(q, { kind: 'guide', name: q, answer: row[1], url: row[2], source: row[3], disclaimer: '' });
 for (const kind of ['contagious', 'lasts', 'whatis']) for (const row of data[kind]) for (const name of row[0]) {
   const value = { kind, name, answer: row[kind === 'contagious' ? 3 : 1], url: row[kind === 'contagious' ? 4 : 2], source: row[kind === 'contagious' ? 5 : 3], disclaimer: HEALTH };
   if (kind === 'contagious') {
@@ -94,6 +96,7 @@ const LABELS = { grapes: 'grapes and raisins', onions: 'onions, chives, leeks', 
 const CAT_LABELS = { onions: 'onions', garlic: 'garlic, chives', salmon: 'fish, such as salmon' };
 function chart(kind) {
   if (kind === 'contagious') return { kind, title: 'See which illnesses are contagious', heading: 'Contagious illnesses', rows: data.contagious.map(r => [r[1], r[2], r[4]]), note: HEALTH };
+  if (kind === 'lasts') return { kind, title: 'See how long other illnesses last', heading: 'How long it usually lasts', rows: data.lasts.map(r => [r[4], r[5], r[2]]), note: HEALTH };
   if (kind !== 'dogs' && kind !== 'cats') return null;
   const pet = kind === 'dogs' ? 'dog' : 'cat';
   const pets = pet + 's', group = ok => data[kind].filter(r => (r[1] === 'yes') === ok).sort((a, b) => ok ? 0 : danger(kind, a) - danger(kind, b)).map(r => [(kind === 'cats' && CAT_LABELS[r[0][0]]) || LABELS[r[0][0]] || r[0][0], r[2], r[3]]);
