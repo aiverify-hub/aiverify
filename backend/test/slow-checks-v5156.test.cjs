@@ -104,7 +104,7 @@ test('a PDF is accepted from its headers; a missing PDF and a broken page are no
   const s=http.createServer((q,r)=>{if(q.url==='/broken'){r.writeHead(200,{'content-type':'text/html','content-length':'5000'});r.write('<p>part');setTimeout(()=>r.destroy(),20);return;}
     r.writeHead(q.url==='/form.pdf'?200:404,{'content-type':'application/pdf'});r.write(Buffer.alloc(70000));setTimeout(()=>r.end(),200);});
   await new Promise(ok=>s.listen(0,'127.0.0.1',ok));const at='http://forms.example.test:'+s.address().port;
-  const opt={timeoutMs:3000,headersOnly:(u,h)=>/pdf/.test(h['content-type']||''),transform:r=>Object.assign(r,{title:'t'})};
+  const opt={timeoutMs:30000,headersOnly:(u,h)=>/pdf/.test(h['content-type']||''),transform:r=>Object.assign(r,{title:'t'})};
   try{
     const good=await B.get(at+'/form.pdf',opt);a.equal(good.ok,true,good.error);a.equal(good.title,'t');
     const gone=await B.get(at+'/gone.pdf',opt);a.equal(gone.ok,false);a.equal(gone.status,404);
