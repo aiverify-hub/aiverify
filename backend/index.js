@@ -35112,14 +35112,20 @@ function v2989RequestedFactCoreTerms(raw,intent){
   const stop=/^(?:a|an|and|are|as|at|be|by|can|could|do|does|for|from|how|i|in|is|it|me|of|on|or|should|that|the|to|was|were|what|when|where|which|who|why|with|would|you|your)$/i;
   return clean(phrase).toLowerCase().replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(function(w){return w&&w.length>1&&!stop.test(w)&&!identity.has(w);}).slice(0,12);
 }
+function v5156SiteOwner(host){
+  const p=clean(host).toLowerCase().split('.').filter(Boolean),two=p.length>=3&&p[p.length-1].length===2&&/^(?:co|com|org|net|ac|edu|gov)$/.test(p[p.length-2]);
+  return (p[p.length-(two?3:2)]||'').replace(/[^a-z0-9]/g,'');
+}
 function v2989OfficialSourceIdentityMatch(intent,candidate){
   if(!intent||!intent.wantsOfficial)return true;
   const url=validHttpUrl(candidate&&candidate.url||''),domain=domainFromUrl(url);if(!url)return false;
   const identity=clean(intent.officialIdentity||'');if(!identity)return v2989LikelyOfficialDomain(domain);
-  const sig=v2989OfficialIdentitySignals(identity),host=clean(domain).toLowerCase(),labels=host.split('.').filter(Boolean),root=labels[0]||'',title=clean(candidate&&candidate.title||'').toLowerCase(),meta=(host+' '+title).replace(/[^a-z0-9]+/g,' '),compact=meta.replace(/\s+/g,'');
-  const acronymHostMatch=sig.acronyms.some(function(a){return !!(a&&(root===a||labels.indexOf(a)>=0||host.indexOf(a+'.')===0||host.indexOf('.'+a+'.')>=0));});
+  const sig=v2989OfficialIdentitySignals(identity),host=clean(domain).toLowerCase(),labels=host.split('.').filter(Boolean),title=clean(candidate&&candidate.title||'').toLowerCase(),meta=(host+' '+title).replace(/[^a-z0-9]+/g,' '),compact=meta.replace(/\s+/g,'');
+  // V5156: outside government addresses, the name must be the part somebody has to own: irs.example.com belongs to example.com, not to the IRS.
+  const government=v2989LikelyOfficialDomain(domain),owner=v5156SiteOwner(host);
+  const acronymHostMatch=sig.acronyms.some(function(a){return !!(a&&(government?labels.indexOf(a)>=0:owner===a));});
   const identityCompact=clean(sig.normalized||'').replace(/\s+/g,'');
-  const identityHostMatch=!!(identityCompact&&identityCompact.length>=3&&host.replace(/[^a-z0-9]/g,'').indexOf(identityCompact)>=0);
+  const identityHostMatch=!!(identityCompact&&identityCompact.length>=3&&(government?host.replace(/[^a-z0-9]/g,'').indexOf(identityCompact)>=0:owner===identityCompact||owner.replace(/^the|(?:usa|us|inc|corp|group)$/g,'')===identityCompact));
   const domainIdentityBound=v2989LikelyOfficialDomain(domain)||acronymHostMatch||identityHostMatch;
   if(!domainIdentityBound)return false;
   if(sig.normalized&&meta.indexOf(sig.normalized)>=0)return true;
@@ -35190,7 +35196,7 @@ function v2989MeaningfulWords(value){
 }
 function v2989LikelyOfficialDomain(domain){
   const d=clean(domain).toLowerCase();
-  return /(?:^|\.)(?:gov|mil)$/i.test(d)||/\.gov\./i.test(d)||/\.gc\.ca$/i.test(d)||/\.gouv\.fr$/i.test(d)||/\.gov\.uk$/i.test(d)||/\.gov\.au$/i.test(d)||/\.govt\.nz$/i.test(d)||/(?:^|\.)europa\.eu$/i.test(d)||/(?:^|\.)who\.int$/i.test(d);
+  return /(?:^|\.)(?:gov|mil)$/i.test(d)||/\.gov\.[a-z]{2}$/i.test(d)||/\.gc\.ca$/i.test(d)||/\.gouv\.fr$/i.test(d)||/\.gov\.uk$/i.test(d)||/\.gov\.au$/i.test(d)||/\.govt\.nz$/i.test(d)||/(?:^|\.)europa\.eu$/i.test(d)||/(?:^|\.)who\.int$/i.test(d);
 }
 function v2989SearchResultUrl(url){
   const u=validHttpUrl(url);if(!u)return true;let parsed;try{parsed=new URL(u);}catch(_e){return true;}const d=domainFromUrl(u),path=(parsed.pathname||'')+(parsed.search||'');
@@ -35689,7 +35695,7 @@ async function v2989OpenAIGroundedLookup(raw,intent){
       // A page we could read is judged by its own words. A PDF or a page that turns us away gives none, so there what the search said about it counts.
       // Either way it must pass the same relevance check as any page.
       const readable=page.ok===true&&clean(page.text).length>=200&&!/^(?:application\/pdf|image\/)/i.test(clean(page.contentType));
-      const found=Object.assign({},page,{title:/\s/.test(clean(page.title))?page.title:claimedTitle||page.title,snippet:readable?'':clean([page.snippet,claimedTitle,parsed.answer,parsed.explanation].filter(Boolean).join(' ')).slice(0,1900)}),m=v2989CandidateMetrics(raw,intent,found);
+      const found=Object.assign({},page,{title:readable?clean(page.fetchedTitle):/\s/.test(clean(page.title))?page.title:claimedTitle||page.title,snippet:readable?'':clean([page.snippet,claimedTitle,parsed.answer,parsed.explanation].filter(Boolean).join(' ')).slice(0,1900)}),m=v2989CandidateMetrics(raw,intent,found);
       Object.assign(found,{score:m.score,matchCount:m.matched,matchRatio:m.matchRatio,namedPageV5156:true});
       if(v2989ResultAcceptable(raw,intent,{ok:true,best:found})){v5003RememberResource(raw,intent,found);best=found;}
       // Judged by its own words and not relevant: it may not come back through the list below, where the search's claims about it count.
@@ -48211,8 +48217,8 @@ const V5134_PICTURE_SHAPE=/ Words copied from the picture: ("[^"]*")(?: Unchecke
 // to find a page: that cost 40 seconds, and once answered an ad with only a link to somebody else's website.
 function v5156ScamVerdictFirst(raw){
   const first=clean(v5134OutsideQuotes(raw)).split(/(?<=[?.!])\s+/)[0]||'';
-  // "Can you find the official page about checking for a scam?" and "Is there a page ...?" do ask for a page.
-  if(/^\W*(?:(?:can|could|would|will|do) you (?:please |kindly )?(?:help me )?(?:find|show|give|get|send|link|point|direct|locate|look|have|know|provide|share|recommend)|(?:is|are) there|(?:can|could|do|may) I (?:find|get|see|have))\b/i.test(first))return false;
+  // A question that itself speaks of finding something, or of a page, form, site or link, keeps the older handling.
+  if(/\b(?:find|where|show|give|get|send|locate|look|direct|links?|pages?|web ?sites?|sites?|forms?|official|articles?|guides?)\b/i.test(first))return false;
   return /^\W*(?:is|are|does|do|could|would|can)\b/i.test(first)&&v5134AsksScamVerdict(first);
 }
 function v5134OutsideQuotes(raw){return String(raw||'').replace(/"[^"]*"|\u201C[^\u201C\u201D]*\u201D/g,' ');}
