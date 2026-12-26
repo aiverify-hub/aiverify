@@ -136,4 +136,4 @@ test('a warning for a few people does not turn an ordinary food into No; real da
     ['Can cats eat onions?','You should not feed onions to cats.'],
     ['Can I eat raw chicken?','Avoid raw chicken because it can carry harmful germs.']])a.equal(go(q,why),'No',q);
 });
-test('illnesses that need a doctor say so, in the answer',()=>{for(const q of ['How long does strep throat last?','How long does whooping cough last?','How long does pneumonia last?'])a.match(F.answer(q).answer,/[Ss]ee a doctor/);});
+test('illnesses that need a doctor say so, in the answer',()=>{for(const q of ['How long does strep throat last?','How long does whooping cough last?','How long does pneumonia last?'])a.match(F.answer(q).answer,/[Ss]ee a doctor/);for(const n of ['Strep throat','Whooping cough','Pneumonia'])a.match(F.chart('lasts').rows.find(r=>r[0]===n)[1],/see a doctor/);});
