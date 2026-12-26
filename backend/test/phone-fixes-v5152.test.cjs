@@ -42,3 +42,10 @@ test('Clear, Paste and samples leave the phone keypad closed on every page; a la
  a.match(video,/\$\('clearBtn'\)\.addEventListener\('click', function \(\) \{[^\n]*aivBoxFocus/);a.match(video,/\.trim\(\); aivBoxFocus/);
  a.match(words,/\$\('wordClear'\)\.onclick=.*aivBoxFocus/);a.match(words,/wordSampleDialog'\)\.close\(\);\$\('check'\)\.focus/);
 });
+test('the backup Copy, used when a phone blocks the normal one, also keeps the keypad closed',()=>{
+ for(const page of [html,words]){const back=page.match(/writeText\([^\n]*?\)\.catch\(\(\)=>\{([^\n]*?document\.execCommand\('copy'\);[^\n]*?)\}\)/)[1],log=[];
+  const box={focus(){log.push('focus, read only '+(this.readOnly===true));},select(){log.push('select');},blur(){log.push('blur, read only '+this.readOnly);}};
+  vm.runInNewContext('(function(box){'+back.replace("const box=$('words');",'')+'})(box)',{box,document:{execCommand:x=>log.push(x)}});
+  a.deepEqual(log,['focus, read only true','select','copy','blur, read only true']);a.equal(box.readOnly,false);}
+ a.match(html,/ta\.readOnly=true;/);
+});

@@ -7142,7 +7142,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function sample(){renderSampleCategories();setSampleChooserOpen(true);}
 
-  async function writeClipboard(v){try{if(navigator.clipboard){await navigator.clipboard.writeText(String(v||"")); return true;}}catch(e){} try{const ta=document.createElement("textarea"); ta.value=String(v||""); ta.style.position="fixed"; ta.style.left="-9999px"; document.body.appendChild(ta); ta.focus(); ta.select(); const ok=document.execCommand("copy"); document.body.removeChild(ta); return ok;}catch(e){return false;}}
+  async function writeClipboard(v){try{if(navigator.clipboard){await navigator.clipboard.writeText(String(v||"")); return true;}}catch(e){} try{const ta=document.createElement("textarea"); ta.value=String(v||""); ta.readOnly=true; ta.style.position="fixed"; ta.style.left="-9999px"; document.body.appendChild(ta); ta.focus(); ta.select(); const ok=document.execCommand("copy"); document.body.removeChild(ta); return ok;}catch(e){return false;}}
   async function readClipboard(){try{if(navigator.clipboard)return await navigator.clipboard.readText();}catch(e){} return "";}
   async function copyInput(){const i=input(); const ok=await writeClipboard(i?i.value:""); setText("lastAction",ok?"Input copied":"Copy unavailable"); aivBoxFocus(i);}
   // One length limit for both paste routes and Analyze; nothing is cut off silently.
@@ -7611,7 +7611,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function homeBoxControls(){
     function act(kind,box,key){if(kind==='Samples'){homeSamples(box,key);return;}if(kind==='Clear'){if(box===input()){homeWordsTurn++;el('homeWordsResult').hidden=true;clearInput();setText('lastAction','');}else {box.value='';box.dispatchEvent(new Event('input',{bubbles:true}));if(box.id==='howToJob')el('howToResult').hidden=true;}homeCounts();aivBoxFocus(box);return;}
-      if(kind==='Copy'){navigator.clipboard.writeText(box.value).catch(()=>{box.focus();box.select();document.execCommand('copy');});return;}
+      if(kind==='Copy'){navigator.clipboard.writeText(box.value).catch(()=>{box.readOnly=true;/* no keypad */box.focus();box.select();document.execCommand('copy');box.blur();box.readOnly=false;});return;}
       navigator.clipboard.readText().then(t=>{box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{box.focus();});
     }
     for(const [id,kind]of [['clearBtn','Clear'],['copyBtn','Copy'],['pasteBtn','Paste'],['sampleBtn','Samples']]){const old=el(id),b=old.cloneNode(true);old.replaceWith(b);b.textContent=kind;b.onclick=()=>act(kind,input(),homePage);}
