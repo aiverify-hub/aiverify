@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5152</title>
+<title>AIVerify | FE_AIV_v5153</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -407,11 +407,13 @@ button:active{transform:translateY(1px)}
 .aivScanCartoonFrame img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;-webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);mask-composite:intersect;background:transparent;opacity:0;transition:opacity 1.05s ease-in-out}
 .aivScanCartoonFrame img.aivScanCartoonOverlay{position:absolute;inset:0}
 .aivScanCartoonFrame img.isActive{opacity:1}
-.aivScanCartoonCaption{display:grid;position:relative;margin:16px auto 0;font-size:21px;line-height:1.15;font-weight:900;color:#17324b;min-height:25px;transform-origin:center}
+.aivScanCartoonCaption{animation:aivCaptionPulse 1.8s ease-in-out infinite;display:grid;position:relative;margin:16px auto 0;font-size:21px;line-height:1.15;font-weight:900;color:#17324b;min-height:25px;transform-origin:center}
 .aivScanCartoonCaptionLayer{display:block;grid-area:1/1;opacity:0;transition:opacity 1.05s ease-in-out}
 .aivScanCartoonCaptionLayer.aivScanCaptionOverlay{position:static}
 .aivScanCartoonCaptionLayer.isActive{opacity:1}
 .aivScanCartoonEllipsis{display:inline-block;opacity:1;animation:aivScanEllipsisPulse 1.05s ease-in-out infinite}
+/* The whole caption pulses softly the whole time, so a visitor can see it is still working (Cary, Dec 26). */
+@keyframes aivCaptionPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.97)}}
 @keyframes aivScanEllipsisPulse{0%,100%{opacity:1}50%{opacity:.28}}
 @media(max-width:700px){.aivScanCartoon{width:92%;max-width:600px;margin-top:8px}.aivScanCartoonCaption{font-size:18px;margin-top:14px}.aivScanCartoonFrame{border-radius:0}}
 .bottomBorder{position:fixed;left:0;right:0;bottom:0;height:48px;background:rgba(58,105,153,.72);border-top:1px solid rgba(255,255,255,.18)}
@@ -1128,7 +1130,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5152</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5153</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1239,7 +1241,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5152";
+  const FRONTEND_VERSION="FE_AIV_v5153";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.

@@ -13,12 +13,15 @@ function add(q, value) {
   questions.set(key, Object.freeze(value));
 }
 function https(url) { try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password; } catch { return false; } }
-for (const kind of ['contagious', 'lasts', 'whatis', 'dogs', 'cats', 'guide']) for (const row of data[kind]) {
+for (const kind of ['contagious', 'lasts', 'whatis', 'dogs', 'cats', 'guide', 'forms']) for (const row of data[kind]) {
   const url = row[kind === 'contagious' ? 4 : kind === 'dogs' || kind === 'cats' ? 3 : 2];
   if (!https(url)) throw Error('Invalid reviewed source URL');
 }
 // Whole questions, word for word, with one reviewed answer each.
 for (const row of data.guide) for (const q of row[0]) add(q, { kind: 'guide', name: q, answer: row[1], url: row[2], source: row[3], disclaimer: '' });
+// The Forms page puts these words in front of what the visitor typed (index.html, homeQuestion). Only that page gets these answers.
+const FORMS_PREFIX = 'Find the official form and its official download page for: ';
+for (const row of data.forms) for (const q of row[0]) add(FORMS_PREFIX + q, { kind: 'form', name: q, answer: row[1], url: row[2], source: row[3], button: row[4], disclaimer: '' });
 for (const kind of ['contagious', 'lasts', 'whatis']) for (const row of data[kind]) for (const name of row[0]) {
   const value = { kind, name, answer: row[kind === 'contagious' ? 3 : 1], url: row[kind === 'contagious' ? 4 : 2], source: row[kind === 'contagious' ? 5 : 3], disclaimer: HEALTH };
   if (kind === 'contagious') {

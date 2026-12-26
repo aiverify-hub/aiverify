@@ -107,7 +107,8 @@
   .frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; -webkit-mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(to right,transparent,#000 3%,#000 97%,transparent),linear-gradient(to bottom,transparent,#000 2%,#000 98%,transparent);mask-composite:intersect; opacity:1; animation:watchPulse 3s ease-in-out infinite; }
   @keyframes watchPulse { 0%,100% { opacity:1; } 50% { opacity:.55; } }
   @media(prefers-reduced-motion:reduce) { .frame img { animation:none; } }
-  .cap { margin:10px 0 0; font-weight:700; color:var(--headInk); min-height:1.3em; }
+  @keyframes capPulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+  .cap { animation:capPulse 1.8s ease-in-out infinite; margin:10px 0 0; font-weight:700; color:var(--headInk); min-height:1.3em; }
   /* Local review tab (not shown in the public beta) */
   .q { font-weight:700; font-size:17px; margin:14px 0 8px; }
   .answers button { font-size:16px; padding:8px 14px; margin:4px 6px 4px 0; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); cursor:pointer; }
@@ -209,7 +210,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('viewBack').href = MAIN_PAGE + '#images-videos';
-  var CV_VERSION = 'CV_AIV_v5152', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5153', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };
