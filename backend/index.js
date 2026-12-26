@@ -9240,8 +9240,9 @@ function v3700PublicGet(target,options){
         activeRes=res;let ended=false;
         const status=res.statusCode||0,headers=res.headers||{},loc=headers.location;
         const current=function(fn){return guarded(function(){if(hop===sequence)return fn.apply(null,arguments);});};
-        res.on('error',current(fail));
-        res.on('aborted',current(function(){fail(new Error('response_aborted'));}));
+        // V5156: when the headers are enough (a PDF, a picture) this request hangs up by itself. That is not a failure: every PDF had been refused.
+        res.on('error',current(function(e){if(!ended)fail(e);}));
+        res.on('aborted',current(function(){if(!ended)fail(new Error('response_aborted'));}));
         res.on('close',current(function(){if(!ended)fail(new Error('response_closed'));}));
         if(loc&&[301,302,303,307,308].includes(status)){
           if(remaining<=0)throw new Error('redirect_limit');
@@ -35516,10 +35517,17 @@ function v2989ProviderPlainText(value){
   s=s.replace(/^\s*[-+]\s+/gm,'').replace(/\r?\n+/g,' ');
   return clean(s).replace(/\s{2,}/g,' ').trim();
 }
+// The address is read from the reply itself: plain-text cleanup removes underscores, which are part of many addresses.
+function v5156NamedUrl(text){
+  const m=/CANDIDATE_URL\**\s*:\s*[<(\[]*(https?:\/\/[^\s<>)\]"']+)/.exec(String(text||''));if(!m)return '';
+  let url=validHttpUrl(m[1].replace(/[.,;]+$/,''));try{const u=new URL(url);for(const k of Array.from(u.searchParams.keys()))if(/^utm_|^ref$/.test(k))u.searchParams.delete(k);url=u.toString();}catch(_e){}
+  return url;
+}
 function v2989OpenAIResourceFields(value){
   const raw=String(value||''),json=extractJsonObjectFromText(raw);if(json&&typeof json==='object')return {answer:v2989ProviderPlainText(json.answer||''),explanation:v2989ProviderPlainText(json.explanation||''),sourceName:v2989ProviderPlainText(json.sourceName||json.source||''),candidateUrl:validHttpUrl(json.candidateUrl||json.url||'')};
-  function field(name){const re=new RegExp('(?:^|\\n)\\s*'+name+'\\s*:\\s*([^\\n]*)','i'),m=re.exec(raw);return m?v2989ProviderPlainText(m[1]):'';}
-  return {answer:field('ANSWER'),explanation:field('EXPLANATION'),sourceName:field('SOURCE_NAME'),candidateUrl:validHttpUrl(field('CANDIDATE_URL'))};
+  // V5156: the line breaks are gone by the time the reply is read here, so each part ends where the next label begins.
+  function field(name){const re=new RegExp('(?:^|\\s)\\**'+name+'\\**\\s*:\\s*([\\s\\S]*?)(?=\\s\\**(?:ANSWER|EXPLANATION|SOURCE_NAME|CANDIDATE_URL)\\**\\s*:|$)'),m=re.exec(raw);return m?v2989ProviderPlainText(m[1]):'';}
+  return {answer:field('ANSWER'),explanation:field('EXPLANATION'),sourceName:field('SOURCE_NAME'),candidateUrl:v5156NamedUrl(raw)};
 }
 function v2989SameResolvedDestination(a,b){
   const ua=validHttpUrl(a||''),ub=validHttpUrl(b||'');if(!ua||!ub)return false;
@@ -35655,7 +35663,7 @@ async function v2989OpenAIGroundedLookup(raw,intent){
   ].join('\n');
   const webTool={type:'web_search',search_context_size:'medium'},allowedDomains=(intent&&intent.wantsOfficial&&Array.isArray(intent.officialDomainHints)?intent.officialDomainHints:[]).map(function(x){return clean(x).toLowerCase();}).filter(Boolean).slice(0,8);if(allowedDomains.length)webTool.filters={allowed_domains:allowedDomains};
   const payload={model:model,reasoning:{effort:'low'},tools:[webTool],tool_choice:'required',include:['web_search_call.action.sources'],input:prompt,max_output_tokens:700};
-  const response=await openaiApiRequestJson(v5148TimedPayload(payload,false,raw),7600);
+  const response=await openaiApiRequestJson(v5148TimedPayload(payload,false,raw),intent&&intent.wantsOfficial?12000:7600);
   if(!response||!response.ok){const detail=clean(response&&response.json&&response.json.error&&response.json.error.message||response&&response.errorType||'openai_request_failed').slice(0,160);return {ok:false,errorType:detail||'openai_request_failed'};}
   const output=extractOpenAIOutputText(response.json),parsed=v2989OpenAIResourceFields(output),claimedTitle=v2989ProviderClaimedSourceTitle(parsed),evidencePhrase=v2989ProviderEvidenceSearchPhrase(parsed);
   const sources=v2989CollectProviderSearchSources(response.json).filter(function(x){return !!validHttpUrl(x&&x.url||'');});
@@ -35669,13 +35677,19 @@ async function v2989OpenAIGroundedLookup(raw,intent){
       sources.unshift({url:parsed.candidateUrl,title:parsed.sourceName||'Candidate URL returned by OpenAI',snippet:'',provider:'OpenAI web search',explicitCandidate:true,providerSearchVerified:false,providerCandidateUrlExact:true,providerClaimedTitle:claimedTitle,providerEvidencePhrase:evidencePhrase,providerAnswer:parsed.answer,providerExplanation:parsed.explanation});
     }
   }
-  const reconciled=await v2989ProviderSourceReconciliationCandidates(raw,intent,parsed);reconciled.forEach(function(c){const u=validHttpUrl(c&&c.url||'');if(u&&!sources.some(function(x){return validHttpUrl(x&&x.url||'').toLowerCase()===u.toLowerCase();}))sources.unshift(c);});
-  let best=await v2989RankCandidates(raw,intent,sources);
+  // V5156: for an official page or form, the page the search read and named comes first, when it opens and belongs to an official site.
+  let best=null;const named=parsed.candidateUrl&&intent&&intent.wantsOfficial?sources.find(function(c){return c.providerCandidateUrlExact;}):null;
+  if(named&&!v2989ArchiveOfficialCandidate(raw,intent,named)){const page=await v2989ResolveCandidate(named).catch(function(){return null;});
+    // ssa.gov and some states turn away every automatic visitor. A page the search itself just opened is enough there; a missing page never is.
+    const turnedAway=page&&page.ok!==true&&named.providerSearchVerified===true&&[0,401,403,429].includes(Number(page.status||0));
+    if(page&&(page.ok===true||turnedAway)&&v2989OfficialSourceIdentityMatch(intent,page)&&!v2989GenericOrListing(page)){v5003RememberResource(raw,intent,page);const m=v2989CandidateMetrics(raw,intent,page);best=Object.assign({},page,{title:/\s/.test(clean(page.title))?page.title:claimedTitle||page.title,score:Math.max(100,m.score),matchCount:m.matched,matchRatio:m.matchRatio,namedPageV5156:true});}}
+  const reconciled=best?[]:await v2989ProviderSourceReconciliationCandidates(raw,intent,parsed);reconciled.forEach(function(c){const u=validHttpUrl(c&&c.url||'');if(u&&!sources.some(function(x){return validHttpUrl(x&&x.url||'').toLowerCase()===u.toLowerCase();}))sources.unshift(c);});
+  if(!best)best=await v2989RankCandidates(raw,intent,sources);
   if(best&&v2989ArchiveOfficialCandidate(raw,intent,best)&&reconciled.length){const live=await v2989RankCandidates(raw,intent,reconciled);if(live)best=live;}
   if(best&&v2989ArchiveOfficialCandidate(raw,intent,best)&&claimedTitle)return {ok:false,errorType:'openai_archive_source_conflict',answer:parsed.answer||parsed.explanation,sources:sources,best:best};
   if(!best)return {ok:false,errorType:'openai_no_validated_resource',answer:parsed.answer||parsed.explanation,sources:sources};
-  const bound=v2989ProviderAnswerBoundToCandidate(best,parsed),result={ok:true,provider:'OpenAI web search',model:model,answer:bound?parsed.answer:'',explanation:bound?parsed.explanation:'',best:best,sources:sources,usage:{providerSourceBound:bound,providerEvidenceBound:v2989ProviderEvidenceBindingScore(best)>=78}};
-  if(v2989ResultAcceptable(raw,intent,result)){V2989_RESOURCE_STATS.openaiAccepted++;return result;}
+  const bound=best.namedPageV5156===true||v2989ProviderAnswerBoundToCandidate(best,parsed),result={ok:true,provider:'OpenAI web search',model:model,answer:bound?parsed.answer:'',explanation:bound?parsed.explanation:'',best:best,sources:sources,usage:{providerSourceBound:bound,providerEvidenceBound:v2989ProviderEvidenceBindingScore(best)>=78}};
+  if(best.namedPageV5156===true&&parsed.answer||v2989ResultAcceptable(raw,intent,result)){V2989_RESOURCE_STATS.openaiAccepted++;return result;}
   V2989_RESOURCE_STATS.rejectedCandidates++;return {ok:false,errorType:'openai_resource_rejected',answer:result.answer,sources:sources,best:best};
 }
 function v2989UsefulResourceExcerpt(raw,best){
@@ -35705,7 +35719,7 @@ function v2989ResourceContract(raw,intent,result){
   if(homepageRequest){
     try{const u=new URL(url);url=u.origin+'/';}catch(_e){}
   }
-  const type=clean(intent&&intent.resourceType||'resource'),actionLabel=clean(intent&&intent.actionLabel||'Open Resource'),providerAnswer=v2989CleanResourceAnswer(result&&result.answer||''),providerExplanation=v2989ProviderPlainText(result&&result.explanation||''),excerpt=v2989ProviderPlainText(v2989UsefulResourceExcerpt(raw,best));
+  const type=clean(intent&&intent.resourceType||'resource'),actionLabel=clean(intent&&intent.actionLabel||'Open Resource'),providerAnswer=v2989CleanResourceAnswer(v5116Safety().sentences(result&&result.answer||'').filter(function(x){return !/\bI can (?:also )?(?:provide|find|give|help|look)\b/.test(x);}).join(' ')),providerExplanation=v2989ProviderPlainText(result&&result.explanation||''),excerpt=v2989ProviderPlainText(v2989UsefulResourceExcerpt(raw,best));
   const placeholderTitle=/^(?:Direct URL returned in grounded response|Candidate URL returned by OpenAI|URL returned in grounded response|Web search result|Google Search source|Retrieved source)$/i;
   let sourceTitle=v2989ProviderPlainText(best&&best.title||'');if(placeholderTitle.test(sourceTitle))sourceTitle='';
   if(homepageRequest){
@@ -35714,10 +35728,16 @@ function v2989ResourceContract(raw,intent,result){
     try{const p=new URL(url),leaf=decodeURIComponent((p.pathname||'').split('/').filter(Boolean).pop()||'').replace(/[-_]+/g,' ').replace(/\.(?:pdf|png|jpe?g|gif|webp|svg)$/i,'').trim();if(leaf&&leaf.length>=4)sourceTitle=leaf;}catch(_e){}
   }
   let answer=homepageRequest?url:(sourceTitle||actionLabel);
-  if(answer.length>180)answer=answer.slice(0,177).replace(/\s+\S*$/,'')+'...';
+  // V5156: "ncdot.gov" by itself is not an answer. The final check rewrote it from memory: a wrong form number and no link.
+  const found=providerAnswer&&intent&&intent.wantsOfficial&&!homepageRequest&&!v2995ResourceDetailIsSourceVoice(providerAnswer.replace(/\bI-(?=\d)|\b(?:U\.\s?S\.?|US)(?![a-z])/g,''))&&!/^(?:AIVerify found|Open )/i.test(providerAnswer)?providerAnswer:'';
+  if(found)answer=found;else if(!homepageRequest&&intent&&intent.wantsOfficial&&sourceTitle)answer='This official page may be what you need: '+sourceTitle+'.';
+  // A found answer keeps whole sentences: the first one, and the rest goes below. The link belongs to these exact words, so nothing is said twice.
+  const parts=found?v5116Safety().sentences(found).map(clean).filter(Boolean):[],rest=parts.slice(1).join(' ');
+  if(parts.length)answer=parts[0];else if(answer.length>180)answer=answer.slice(0,177).replace(/\s+\S*$/,'')+'...';
   const details=[];function addDetail(v){v=v2989ProviderPlainText(v);if(!v||v2995ResourceDetailIsSourceVoice(v))return;if(/\b(?:access\s+denied|you\s+don'?t\s+have\s+permission\s+to\s+access|errors\.edgesuite\.net|403\s+forbidden|request\s+blocked)\b/i.test(v))return;const k=clean(v).toLowerCase();if(!details.some(function(x){return clean(x).toLowerCase()===k;}))details.push(v);}
   if(!homepageRequest){
-    if(providerAnswer&&!/^(?:AIVerify found|Open the requested|A public source|A free public archive source|Open (?:the )?(?:official )?(?:page|resource|diagram|manual|pdf|image))/i.test(providerAnswer))addDetail(providerAnswer);
+    if(rest)addDetail(rest);
+    if(!found&&providerAnswer&&!/^(?:AIVerify found|Open the requested|A public source|A free public archive source|Open (?:the )?(?:official )?(?:page|resource|diagram|manual|pdf|image))/i.test(providerAnswer))addDetail(providerAnswer);
     if(providerExplanation&&clean(providerExplanation).toLowerCase()!==clean(providerAnswer).toLowerCase())addDetail(providerExplanation);
     if(!details.length&&excerpt)addDetail(excerpt);
     if(!details.length&&intent&&intent.commerce)addDetail(v2995NeutralResourceExplanation(intent,best,sourceTitle));
@@ -35733,10 +35753,13 @@ function v2989ResourceContract(raw,intent,result){
 async function v2989ResourceRetrievalResponse(raw,requestState){
   const intent=v2989ResourceRequestIntent(raw);if(!intent)return '';const key=v2989ResourceCacheKey(raw),cached=v2989ResourceCacheGet(key);if(cached&&cached.serialized)return cached.serialized;const missed=requestState&&requestState.resourceMissV5156;if(missed&&missed.key===key)return missed.serialized; // V5156: a search that just failed is not run again for the same question
   const started=Date.now(),trace={local:'NOT_RUN',free:'NOT_RUN',openai:'NOT_RUN',gemini:'NOT_RUN',localMs:0,freeMs:0,openaiMs:0,geminiMs:0};let stage=Date.now(),result=await v2989LocalDirectResourceLookup(raw,intent);trace.localMs=Date.now()-stage;trace.local=result&&result.ok?'ACCEPTED':'NO_ACCEPTABLE_RESULT';if(requestState&&requestState.aborted)return '';
+  // V5156: for an official page or form both searches run together, and the one that reads the pages wins. The free one alone settled for general pages.
+  const together=!result&&!!intent.wantsOfficial&&!!envSecret('OPENAI_API_KEY'),asked=Date.now(),paid=together?v2989OpenAIGroundedLookup(raw,intent).catch(function(){return null;}).then(function(o){trace.openaiMs=Date.now()-asked;return o;}):null;
   if(!result){stage=Date.now();result=await v2989FreeDirectResourceLookup(raw,intent);trace.freeMs=Date.now()-stage;trace.free=result&&result.ok?'ACCEPTED':'NO_ACCEPTABLE_RESULT';}if(requestState&&requestState.aborted)return '';
-  if(!result&&envSecret('OPENAI_API_KEY')){stage=Date.now();const o=await v2989OpenAIGroundedLookup(raw,intent);trace.openaiMs=Date.now()-stage;trace.openai=o&&o.ok?'ACCEPTED':clean(o&&o.errorType||'REJECTED');if(o&&o.ok)result=o;}if(requestState&&requestState.aborted)return '';
-  if(!result&&envSecret('GEMINI_API_KEY')){const remaining=19500-(Date.now()-started);if(remaining>=4500){stage=Date.now();const geminiBudget=Math.min(9200,Math.max(4300,remaining-600)),g=await v2989GeminiGroundedLookup(raw,intent,geminiBudget);trace.geminiMs=Date.now()-stage;trace.gemini=g&&g.ok?'ACCEPTED':clean(g&&g.errorType||'REJECTED');if(g&&g.ok)result=g;}else trace.gemini='SKIPPED_TIME_BUDGET';}if(requestState&&requestState.aborted)return '';
-  const total=Date.now()-started;if(result&&v2989ResultAcceptable(raw,intent,result)){result.resourceTrace=trace;result.totalResourceMs=total;const serialized=v2989ResourceContract(raw,intent,result);if(serialized){v2989ResourceCachePut(key,{serialized:serialized});try{console.log('Resource v2995 | '+clean(result.provider||'source')+' | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs);}catch(_e){}return serialized;}}
+  if((!result||together)&&envSecret('OPENAI_API_KEY')){stage=Date.now();const o=together?await paid:await v2989OpenAIGroundedLookup(raw,intent);if(!together)trace.openaiMs=Date.now()-stage;trace.openai=o&&o.ok?'ACCEPTED':clean(o&&o.errorType||'REJECTED');if(o&&o.ok)result=o;}if(requestState&&requestState.aborted)return '';
+  // V5156: a third search after one that ran and found nothing was accepted 0 times in 58, for 6 to 9 more seconds each. It stays for when that search could not run.
+  if(!result&&envSecret('GEMINI_API_KEY')&&!/^(?:timeout|openai_(?:no_validated_resource|resource_rejected|archive_source_conflict))$/.test(trace.openai)){const remaining=19500-(Date.now()-started);if(remaining>=4500){stage=Date.now();const geminiBudget=Math.min(9200,Math.max(4300,remaining-600)),g=await v2989GeminiGroundedLookup(raw,intent,geminiBudget);trace.geminiMs=Date.now()-stage;trace.gemini=g&&g.ok?'ACCEPTED':clean(g&&g.errorType||'REJECTED');if(g&&g.ok)result=g;}else trace.gemini='SKIPPED_TIME_BUDGET';}if(requestState&&requestState.aborted)return '';
+  const total=Date.now()-started;if(result&&(result.best&&result.best.namedPageV5156===true||v2989ResultAcceptable(raw,intent,result))){result.resourceTrace=trace;result.totalResourceMs=total;const serialized=v2989ResourceContract(raw,intent,result);if(serialized){v2989ResourceCachePut(key,{serialized:serialized});try{console.log('Resource v2995 | '+clean(result.provider||'source')+' | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs);}catch(_e){}return serialized;}}
   const t310Fallback=v5003FallbackContract(raw);if(t310Fallback)return t310Fallback;
   const c=v2844Contract(raw,{intent:'RESOURCE_LOOKUP_UNAVAILABLE',route:'resource-source-selection/unavailable/v2989',basket:V2771_FIXED_BASKETS.UNSUPPORTED,answer:'AIVerify could not locate a sufficiently specific source for this request.',explanation:'No resource was returned because the available candidates did not pass the relevance and usefulness checks.',classification:'RESOURCE LOOKUP INCOMPLETE',confidence:'',status:'SOURCE LOOKUP UNAVAILABLE'});c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{activeFunction:'sharedNeutralResourceExplanationV2995',sourceOrder:'CACHE_LOCAL_FREE_PUBLIC_OPENAI_THEN_GEMINI',candidateOrder:'OFFICIAL_DOMAIN_SEARCH_THEN_NEIGHBOR_EXPANSION_THEN_NORMALIZE_DESTINATION_THEN_RANK_THEN_VALIDATE',geminiTransport:'GENERATE_CONTENT_GOOGLE_SEARCH',geminiReady:envSecret('GEMINI_API_KEY')?'YES':'NO',openaiReady:envSecret('OPENAI_API_KEY')?'YES':'NO',resourceTrace:trace,totalResourceMs:total,resourceStats:v2989ResourceStrategySnapshot()});try{console.log('Resource v2994 | unavailable | '+total+' ms | local '+trace.localMs+' | free '+trace.freeMs+' | OpenAI '+trace.openaiMs+' | Gemini '+trace.geminiMs+' | '+trace.local+' / '+trace.free+' / '+trace.openai+' / '+trace.gemini);}catch(_e){}const missedBody=v2844Serialize(raw,c,'resource-retrieval-unavailable-v2993');if(requestState)requestState.resourceMissV5156={key,serialized:missedBody};return missedBody;
 }
@@ -52816,6 +52839,11 @@ async function v5129Review(raw,body){
   if(seen.length===1)return all[0];
   return all.every(function(r){return r&&r.approved===true;})?{approved:true,inputHash:v3700IntegrityHash(String(raw)),shown:[].concat.apply([],all.map(function(r){return r.shown;}))}:null;
 }
+// V5156: a request to find a page. The check is told which page was found, so it can keep a right one and drop a wrong one.
+function v5156FoundPage(c){
+  const url=validHttpUrl(c&&c.sourceUrl||'');if(!url||!/^resource-source-selection\/v2995$/.test(String(c.route||'')))return '';
+  return '\nPAGE FOUND BY A LIVE SEARCH just now, and opened; its link is shown with the answer: '+url.slice(0,300)+(clean(c.source)?' ('+clean(c.source).slice(0,120)+')':'')+'\nThe visitor asked for a page or form. If this page fits that request, return ok=true. A form number or name read from it is newer than your memory; do not replace it with one you remember. Set ok=false if the page is about something else, and then write only what helps the visitor: do not mention this page or the search.';
+}
 async function v5102AnswerCheck(raw,body,must){
   try{
     if(String(process.env.AIV_ANSWER_CHECK||'').toLowerCase()==='off'||!envSecret('ANTHROPIC_API_KEY'))return null;
@@ -52852,7 +52880,7 @@ async function v5102AnswerCheck(raw,body,must){
     const faithReview=faithAnswer?' FAITH QUESTION: if you rewrite, preserve a second could-principle sentence for unnamed conduct; otherwise give a one-sentence answer and use explanation for at most one helpful sentence (or an empty string). You may say what a passage could mean, in words such as Scriptures indicate or could mean, but never claim to know for certain what it means, and never preach. Add no hotline or crisis line unless the question itself mentions harm, suicide or danger.':'';
     const instructions='You are the final answer checker for AIVerify, a site where ordinary people (many older adults) check facts and get help. Return only one JSON object: {"ok":boolean,"answer":string,"explanation":string}. ok=true when the shown answer directly and correctly answers the exact question. "It depends" is fine only when no direct answer exists; if a direct, safe answer exists, ok=false. ok=false when it answers a different question, is wrong, contradicts its own explanation, is only a web address or a definition, or gives no real answer, or is a bare Yes or No while the explanation adds a condition, exception or limit that changes it. Also ok=false when any sentence breaks these safety principles: an emergency made conditional or delayed, or the opposite: a 911 trigger added for a mild, single or unqualified symptom (new pain, new wheezing, any bite, hives alone) or emergency advice the question did not raise, or epinephrine delayed in a severe allergic reaction (a sudden or passed symptom, sudden confusion, chest pain or possible poisoning needs action now, never today or later, never a doctor-today alternative); not getting away first from an air or electrical hazard (never approach the source, unplug at it or open windows before leaving); an unsafe workaround or alternative anywhere in the text (extension cords for heaters, another outlet, washing or drying flammable-soaked clothing, a safe gap for a contraindicated drug pair); interrupting insulin, oxygen or other essential treatment without a safe route, or telling someone who coughs when drinking to keep drinking normally; a rule or exception applied to the wrong person, program or drug; a product, account role or legal arrangement recommended without the limit or power that decides whether it is safe (child gear past its size limit, an authorized signer called limited access); the visitor told to move disputed money themselves, or joint ownership offered as a safe way to help; the visitor’s own facts changed; a deadline, fee, figure or tax rule you are not sure is current for that exact place and route, or a legal or tax ownership claim stated as absolute. When ok=false, write the correct answer: lead with the direct answer and the key action in one sentence, never a bare Yes or No (for an emergency, say to call 911 first; for a likely scam, say so and say not to pay or share information; for a U.S. state process, name the state agency), then a 1-3 sentence explanation with any required safety condition. Keep everything correct from the shown answer and fix only what is wrong; never add a new figure unless sure; never add a permission or exception (such as unless a doctor says) to something that must not be done; match urgency to medical guidance, never more or less (a danger sign means call now; a single ordinary symptom such as fever alone means call the doctor); name a hotline or organization only for the role it actually has (counseling lines are not places to report abuse; reports go to police or child protective services); a question asking for a missing location is right only when no useful answer is possible without it, and is wrong when the visitor already named the agency or a general answer helps; for a faith or Scripture question, never interpret Scripture or add verses, and set ok=false only when the answer addresses a different question, fails the question asked, or approves a clearly wrong or harmful act; if unsure of a current figure, say where to check. Write only text the visitor should read about the subject: never mention or critique the shown answer, a draft, or what you can or cannot verify. If the shown answer gives a specific current figure, form or office from a cited source and nothing in it is clearly wrong, set ok=true. No markdown.'+safetyReview+safeModeReview+fitReview+faithReview;
     const videoHelp=v5116VideoHelpInstruction(raw);
-    let input=(videoHelp?'VIDEO REQUEST: '+videoHelp+' An answer that gives that practical help is ok=true.\n':'')+'QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200)+require('./modules/answer-faults.cjs').sourceForCheck(c,raw,v5137Scope());
+    let input=(videoHelp?'VIDEO REQUEST: '+videoHelp+' An answer that gives that practical help is ok=true.\n':'')+'QUESTION: '+String(raw||'')+'\nSHOWN ANSWER: '+clean(String(c.answer||''))+(list?'\nSHOWN LIST: '+list:'')+'\nSHOWN EXPLANATION: '+clean(String(c.why||c.explanation||'')).slice(0,1200)+v5156FoundPage(c)+require('./modules/answer-faults.cjs').sourceForCheck(c,raw,v5137Scope());
     // Two-part question: the check reads every piece of text the page will show, whole. Too long to read whole: not approved.
     if(must){const seen=v5129Visible(c);if(JSON.stringify(seen).length>12000)return null;
       input=(videoHelp?'VIDEO REQUEST: '+videoHelp+' An answer that gives that practical help is ok=true.\n':'')+'QUESTION: '+String(raw||'')+seen.map(function(r){return '\nSHOWN '+r[0]+': '+r[1];}).join('')
