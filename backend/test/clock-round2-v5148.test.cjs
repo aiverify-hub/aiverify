@@ -15,7 +15,7 @@ test('v5147 safety, faith, video and Claude serialization functions remain byte-
 test('actual paid-cache implementation: minute-apart calls share one mocked provider request; next day misses',async()=>{
  let now=Date.parse('2026-12-25T15:00:00Z'),calls=0;const ctx={
   Date:{now:()=>now},Map,Promise,JSON,Math,
-  require:()=>({withEndedCredits:p=>p,withLiveRule:p=>p}),v5137Scope:()=>({}),v5135SearchJsonRequest:p=>p,v5134SearchLimit:p=>p,
+  require:()=>({withEndedCredits:p=>p,withLiveRule:p=>p}),v5137Scope:()=>({}),v5135SearchJsonRequest:p=>p,v5134SearchLimit:p=>p,v5156SearchRoom:p=>p,
   V5003_POLICY_CONTEXT:{getStore:()=>({})},v2776PaidApiRequestKey:p=>JSON.stringify(p),v2776TrimPaidApiCache:()=>{},
   PAID_API_RESULT_CACHE_V2776:new Map(),PAID_API_IN_FLIGHT_V2776:new Map(),V2776_PAID_API_CACHE_TTL_MS:3600000,
   SCRIPTURE_DIAGNOSTICS_V5052:{transport:()=>({}),bind:()=>{}},ANALYTICS_REVIEW_V2889:{recordOpenAICache:()=>{}},
