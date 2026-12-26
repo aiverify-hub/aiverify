@@ -3252,6 +3252,13 @@ function v5134SearchLimit(payload){
   if(!payload||payload.max_tool_calls!=null||!Array.isArray(payload.tools)||!payload.tools.length||!payload.tools.every(function(t){return t&&/^web_search/.test(String(t.type||''));}))return payload;
   return Object.assign({},payload,{max_tool_calls:3});
 }
+// V5156 (Dec 26, 2026): the words a model thinks and searches with come out of the same allowance as its answer. With 700 the reply was cut
+// off mid-sentence or never started, was thrown away, and the next search began: 60 seconds for a question answered in 9.
+// The room is a ceiling, not a target; each question still says how short its answer must be.
+function v5156SearchRoom(payload){
+  if(!payload||!Array.isArray(payload.tools)||!payload.tools.some(function(t){return t&&/^web_search(?:_|$)/.test(String(t.type||''));})||!(Number(payload.max_output_tokens)<2500))return payload;
+  return Object.assign({},payload,{max_output_tokens:2500});
+}
 // V5135: web search rejects JSON mode. Normalize before hashing the paid request; leave every other request alone.
 function v5135SearchJsonRequest(payload){
   if(!payload||!payload.text||!payload.text.format||payload.text.format.type!=='json_object'||!Array.isArray(payload.tools)||!payload.tools.some(function(t){return t&&/^web_search(?:_|$)/.test(String(t.type||''));}))return payload;
@@ -3285,7 +3292,7 @@ function openaiApiRequestJson(payload, timeoutMs=45000, diagnostic){
     }
     return result;
   };
-  payload=v5134SearchLimit(searchPayload);
+  payload=v5156SearchRoom(v5134SearchLimit(searchPayload));
   if(diagnostic)diagnostic.cacheDisposition='fresh';
   let forcedOpenAIV5102=false;try{const sc=V5003_POLICY_CONTEXT.getStore();forcedOpenAIV5102=!!(sc&&sc.forceOpenAIV5102);}catch(_e){}
   const requestKey=forcedOpenAIV5102?'':v2776PaidApiRequestKey(payload); // a forced OpenAI retry must not reuse the cached Claude reply
