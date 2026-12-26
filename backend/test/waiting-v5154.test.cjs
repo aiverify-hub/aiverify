@@ -37,4 +37,10 @@ test('the line above the green button pulses only while something is going on',(
   const rule=new RegExp(html.match(/toggle\('isWaiting',\/(.+?)\/\.test/)[1]);
   for(const t of ['Scanning...','Still analyzing...','Looking…','Starting...'])a.match(t,rule);for(const t of ['Done','','Timed out','Timed out — saved data available for Retry'])a.doesNotMatch(t,rule);
 });
+test('Clear, typing, or another check ends the wait for an ad picture at once',()=>{
+  const c={window:{}};vm.runInNewContext(html.match(/let aivStopPictureWait=null;\s+function aivEndPictureRead\(\)\{.*\}/)[0].replace('let ','var '),c);let stops=0;c.aivStopPictureWait=()=>stops++;
+  c.aivEndPictureRead();c.aivEndPictureRead();a.equal(stops,1);a.equal(c.window.aivAdPictureTurn,2);
+  for(const use of ["clearNode.addEventListener('click',aivEndPictureRead)","typedNode.addEventListener('input',aivEndPictureRead)","{aivEndPictureRead();homeWordsTurn++;","aivStopPictureWait=aivWait(","    aivEndPictureRead(); // AD_PICTURE_V5133"])a.ok(html.includes(use),use);
+  a.match(html,/homeWordsTurn\+\+;if\(el\('lastAction'\)\.textContent==='Looking\\u2026'\)setText\('lastAction',''\);/);
+});
 test('the main check looks a second time, but not if the visitor moved the page',()=>{const f=html.slice(html.indexOf('function aivCenterScanCartoon'),html.indexOf('function startAivScanCartoonSequence'));a.match(f,/touchmove/);a.match(f,/if\(moved\|\|runId!==activeRenderRun\|\|!caption\)return;/);a.match(f,/behavior:'auto'/);});

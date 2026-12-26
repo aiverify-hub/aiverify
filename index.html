@@ -6880,8 +6880,11 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     return true;
   }
 
+  // Makes a picture read still under way out of date, and takes its waiting cartoon away at once.
+  let aivStopPictureWait=null;
+  function aivEndPictureRead(){window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1;const stop=aivStopPictureWait;aivStopPictureWait=null;if(stop)stop();}
   async function newAnalyze(){
-    window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1; // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
+    aivEndPictureRead(); // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
     if(!activeTesterSession&&!aivPrivateAdminPage()){setText('lastAction','Starting...');await aivStartGuest();setText('lastAction','');}
     if(!activeTesterSession){aivShowSignIn(AIV_NOT_REACHED);return;}
@@ -7385,9 +7388,10 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     // A reply that comes back after the visitor typed, cleared, started another check or changed access is ignored.
     const adPictureBtn=aivAiNode('adPictureBtn'),adPictureFile=aivAiNode('adPictureFile');
     if(adPictureBtn&&adPictureFile){
-      const adPictureIntro=(aivAiNode('adPictureStatus')||{}).textContent||'';
+      let adPictureIntro=(aivAiNode('adPictureStatus')||{}).textContent||'';
       const adPictureSay=function(t){const n=aivAiNode('adPictureStatus');if(n)n.textContent=t;};
-      const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',function(){window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1;});
+      const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',aivEndPictureRead);
+      const typedNode=document.getElementById('input');if(typedNode)typedNode.addEventListener('input',aivEndPictureRead);
       adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
       adPictureFile.addEventListener('change',async function(){
         const file=adPictureFile.files&&adPictureFile.files[0];
@@ -7395,10 +7399,11 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
         if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
         // Taken before any wait: typing, Clear, any check (button or Enter) or a change of access makes this read out of date.
-        const turn=window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1,box=document.getElementById('input'),boxBefore=box?box.value:'';
+        if(document.querySelector('.adPicturePrivacy'))adPictureIntro=''; // the full notice is already on the page
+        aivEndPictureRead();const turn=window.aivAdPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'';
         let tokenBefore=null;
         const stillCurrent=function(){return turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
-        adPictureBtn.disabled=true;aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
+        adPictureBtn.disabled=true;aivStopPictureWait=aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
         try{
           if(!activeTesterSession)await aivStartGuest();
           if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
@@ -7582,7 +7587,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('homeNavigation').hidden=homePage!=='home';el('viewHeading').hidden=homePage==='home';el('viewTitle').textContent=titles[homePage];el('viewBack').href=homePage==='image'?'#images-videos':'#home';
     document.querySelectorAll('[data-home-view]').forEach(n=>n.hidden=n.dataset.homeView!==homePage);
     for(const [id,page]of [['aivHelpContacts','help'],['aboutScriptures','about'],['overallTesterFeedback','feedback']]){const n=el(id);n.hidden=page!==homePage;if(!n.hidden)n.querySelector('details').open=true;}
-    homeWordsTurn++; // leaving the page stops a word search still under way
+    homeWordsTurn++;if(el('lastAction').textContent==='Looking\u2026')setText('lastAction',''); // leaving the page stops a word search still under way
+    if(document.querySelector('#homeWordsResult .aivWait'))el('homeWordsResult').hidden=true;
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
@@ -7628,7 +7634,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     el('sampleCloseBtn').focus();
   }
   function homeBoxControls(){
-    function act(kind,box,key){if(kind==='Samples'){homeSamples(box,key);return;}if(kind==='Clear'){if(box===input()){homeWordsTurn++;el('homeWordsResult').hidden=true;clearInput();setText('lastAction','');}else {box.value='';box.dispatchEvent(new Event('input',{bubbles:true}));if(box.id==='howToJob')el('howToResult').hidden=true;}homeCounts();aivBoxFocus(box);return;}
+    function act(kind,box,key){if(kind==='Samples'){homeSamples(box,key);return;}if(kind==='Clear'){if(box===input()){aivEndPictureRead();homeWordsTurn++;el('homeWordsResult').hidden=true;clearInput();setText('lastAction','');}else {box.value='';box.dispatchEvent(new Event('input',{bubbles:true}));if(box.id==='howToJob')el('howToResult').hidden=true;}homeCounts();aivBoxFocus(box);return;}
       if(kind==='Copy'){navigator.clipboard.writeText(box.value).catch(()=>{box.readOnly=true;/* no keypad */box.focus();box.select();document.execCommand('copy');box.blur();box.readOnly=false;});return;}
       navigator.clipboard.readText().then(t=>{box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{box.focus();});
     }
