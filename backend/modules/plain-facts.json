@@ -1,0 +1,1152 @@
+{
+ "note": "Reviewed plain facts. Each was read on the named page on Dec 26, 2026. Nothing here is written by an AI at answer time. Add or change a line only after reading its page and a second review.",
+ "contagious": [
+  [
+   [
+    "bronchitis",
+    "acute bronchitis",
+    "a chest cold",
+    "chest cold",
+    "chest colds"
+   ],
+   "Bronchitis (acute)",
+   "Can be. The virus behind it spreads.",
+   "Acute bronchitis (a chest cold) can be contagious. It is usually caused by the same viruses that cause colds and flu, and those spread by coughs and unwashed hands.",
+   "https://www.nhlbi.nih.gov/health/bronchitis",
+   "National Heart, Lung, and Blood Institute"
+  ],
+  [
+   [
+    "pneumonia",
+    "walking pneumonia"
+   ],
+   "Pneumonia",
+   "Often. Many of the germs that cause it spread.",
+   "It can be. Many of the germs that cause pneumonia spread from person to person.",
+   "https://www.nhlbi.nih.gov/health/pneumonia/causes",
+   "National Heart, Lung, and Blood Institute"
+  ],
+  [
+   [
+    "shingles"
+   ],
+   "Shingles",
+   "Not shingles itself, but the fluid from the blisters can give someone chickenpox.",
+   "You cannot catch shingles from someone who has shingles. But you can catch chickenpox from them if you never had chickenpox or its vaccine.",
+   "https://www.cdc.gov/shingles/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "the flu",
+    "flu",
+    "influenza"
+   ],
+   "Flu",
+   "Yes",
+   "Yes. The flu spreads from person to person, mainly by droplets when people with flu cough, sneeze or talk.",
+   "https://www.cdc.gov/flu/spread/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "a cold",
+    "the common cold",
+    "colds",
+    "common cold"
+   ],
+   "Common cold",
+   "Yes",
+   "Yes. The viruses that cause colds spread from person to person, mostly by droplets from coughs and sneezes.",
+   "https://www.cdc.gov/common-cold/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "covid",
+    "covid-19",
+    "covid 19",
+    "coronavirus"
+   ],
+   "COVID-19",
+   "Yes, even with no symptoms",
+   "Yes. COVID-19 spreads from person to person through the air, and people with no symptoms can spread it.",
+   "https://www.cdc.gov/covid/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "strep throat",
+    "strep"
+   ],
+   "Strep throat",
+   "Yes",
+   "Yes. The bacteria that cause strep throat are contagious, mostly through close contact with someone who has it.",
+   "https://www.cdc.gov/group-a-strep/about/strep-throat.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "pink eye",
+    "pinkeye",
+    "conjunctivitis"
+   ],
+   "Pink eye",
+   "Depends: yes from a virus or bacteria, no from allergies",
+   "It depends on the cause. Pink eye from a virus or bacteria is very contagious. Pink eye from allergies or something irritating the eye is not.",
+   "https://www.cdc.gov/conjunctivitis/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "norovirus",
+    "the norovirus",
+    "the stomach bug",
+    "stomach bug",
+    "a stomach bug"
+   ],
+   "Norovirus (stomach bug)",
+   "Yes, very",
+   "Yes, very. Norovirus spreads easily from person to person and through food, water and surfaces. People can still spread it for 2 weeks or more after they feel better.",
+   "https://www.cdc.gov/norovirus/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "rsv"
+   ],
+   "RSV",
+   "Yes",
+   "Yes. RSV spreads through coughs, sneezes, direct contact and surfaces.",
+   "https://www.cdc.gov/rsv/causes/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "hand foot and mouth disease",
+    "hand, foot, and mouth disease",
+    "hand, foot and mouth disease",
+    "hand foot and mouth",
+    "hand foot mouth disease",
+    "hfmd"
+   ],
+   "Hand, foot and mouth disease",
+   "Yes, very",
+   "Yes, very. It spreads by droplets, by touching blisters, stool or surfaces with the virus on them, and by close contact.",
+   "https://www.cdc.gov/hand-foot-mouth/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "whooping cough",
+    "pertussis"
+   ],
+   "Whooping cough",
+   "Yes, very",
+   "Yes, very. Whooping cough spreads easily from person to person through the air, and people can be contagious for weeks.",
+   "https://www.cdc.gov/pertussis/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "mono",
+    "mononucleosis",
+    "infectious mononucleosis"
+   ],
+   "Mono",
+   "Yes",
+   "Yes. Mono is contagious and can spread from person to person.",
+   "https://medlineplus.gov/infectiousmononucleosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "ringworm"
+   ],
+   "Ringworm",
+   "Yes, from people or animals",
+   "Yes. Ringworm is a fungus, not a worm. It spreads by skin contact with a person or animal that has it, and by shared towels, sheets and floors.",
+   "https://www.cdc.gov/ringworm/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "eczema",
+    "dermatitis"
+   ],
+   "Eczema",
+   "No",
+   "No. Eczema is not contagious.",
+   "https://medlineplus.gov/eczema.html",
+   "MedlinePlus, National Library of Medicine"
+  ]
+ ],
+ "lasts": [
+  [
+   [
+    "the flu",
+    "flu",
+    "influenza"
+   ],
+   "Most people get over the flu in a few days to less than two weeks.",
+   "https://www.cdc.gov/flu/signs-symptoms/index.html",
+   "Centers for Disease Control and Prevention"
+  ],
+  [
+   [
+    "a cold",
+    "the common cold",
+    "colds",
+    "common cold"
+   ],
+   "Most people with a cold feel better after a week or two.",
+   "https://medlineplus.gov/commoncold.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "bronchitis",
+    "acute bronchitis",
+    "a chest cold"
+   ],
+   "Most cases of acute bronchitis get better within several days, but the cough can last for several weeks.",
+   "https://medlineplus.gov/acutebronchitis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "norovirus",
+    "the norovirus"
+   ],
+   "Most people with norovirus get better within 1 to 3 days.",
+   "https://www.cdc.gov/norovirus/about/index.html",
+   "Centers for Disease Control and Prevention"
+  ]
+ ],
+ "whatis": [
+  [
+   [
+    "pots",
+    "postural orthostatic tachycardia syndrome",
+    "pots syndrome",
+    "pots disease"
+   ],
+   "POTS stands for postural orthostatic tachycardia syndrome. It is a condition in which moving from lying down to standing up brings on symptoms such as a fast heartbeat, dizziness and fatigue.",
+   "https://my.clevelandclinic.org/health/diseases/16560-postural-orthostatic-tachycardia-syndrome-pots",
+   "Cleveland Clinic"
+  ],
+  [
+   [
+    "lupus"
+   ],
+   "Lupus is a long-lasting autoimmune disease. The immune system attacks healthy cells and tissues by mistake, which can harm the joints, skin, kidneys, heart, lungs and brain.",
+   "https://medlineplus.gov/lupus.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "diabetes"
+   ],
+   "Diabetes is a disease in which blood sugar levels are too high, because the body cannot make insulin, cannot use it as well as it should, or both.",
+   "https://medlineplus.gov/diabetes.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "adhd",
+    "attention deficit hyperactivity disorder"
+   ],
+   "ADHD stands for attention deficit hyperactivity disorder. It is a developmental disorder that can cause trouble paying attention, trouble controlling impulses, and being overly active.",
+   "https://medlineplus.gov/attentiondeficithyperactivitydisorder.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "autism",
+    "autism spectrum disorder",
+    "asd"
+   ],
+   "Autism spectrum disorder is a developmental disorder that begins early in childhood and lasts a lifetime. It affects how a person acts, communicates, learns and gets along with others.",
+   "https://medlineplus.gov/autismspectrumdisorder.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "fibromyalgia"
+   ],
+   "Fibromyalgia is a long-lasting condition that causes pain all over the body, fatigue and other symptoms.",
+   "https://medlineplus.gov/fibromyalgia.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "mrsa"
+   ],
+   "MRSA is a staph infection that is resistant to several common antibiotics. The letters stand for methicillin-resistant Staphylococcus aureus.",
+   "https://medlineplus.gov/mrsa.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "shingles"
+   ],
+   "Shingles is an infection that causes a painful rash. It comes from the chickenpox virus, which stays in the body and can become active again years later.",
+   "https://medlineplus.gov/shingles.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "eczema"
+   ],
+   "Eczema is a name for several kinds of skin swelling. Most kinds cause dry, itchy skin and rashes. It is not contagious.",
+   "https://medlineplus.gov/eczema.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "psoriasis"
+   ],
+   "Psoriasis is a skin disease that causes itchy or sore patches of thick, red skin with silvery scales. A problem with the immune system causes it.",
+   "https://medlineplus.gov/psoriasis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "gout"
+   ],
+   "Gout is a common kind of arthritis that causes pain, swelling and redness in a joint, often starting in the big toe. It happens when too much uric acid builds up in the body.",
+   "https://medlineplus.gov/gout.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "sciatica"
+   ],
+   "Sciatica is a symptom of a problem with the sciatic nerve, the largest nerve in the body. It can cause pain, weakness, numbness or tingling from the lower back down the leg.",
+   "https://medlineplus.gov/sciatica.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "vertigo"
+   ],
+   "Vertigo is the feeling that you or the room is spinning when nothing is moving.",
+   "https://medlineplus.gov/dizzinessandvertigo.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "anemia"
+   ],
+   "Anemia means the blood does not carry enough oxygen to the rest of the body. The most common cause is not having enough iron.",
+   "https://medlineplus.gov/anemia.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "celiac disease",
+    "celiac"
+   ],
+   "Celiac disease is a long-term digestive and immune disorder that damages the small intestine. Eating gluten, a protein in wheat, barley and rye, triggers it.",
+   "https://medlineplus.gov/celiacdisease.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "crohn's disease",
+    "crohns disease",
+    "crohn's",
+    "crohns"
+   ],
+   "Crohn's disease is a long-lasting disease that causes inflammation in the digestive tract, usually in the small intestine and the start of the large intestine.",
+   "https://medlineplus.gov/crohnsdisease.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "ibs",
+    "irritable bowel syndrome"
+   ],
+   "IBS stands for irritable bowel syndrome. It is a problem of the large intestine that can cause cramping, bloating, and constipation, diarrhea or both.",
+   "https://medlineplus.gov/irritablebowelsyndrome.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "gerd",
+    "acid reflux"
+   ],
+   "GERD stands for gastroesophageal reflux disease. In reflux, stomach contents come back up into the tube that carries food from the mouth to the stomach. GERD is when that keeps happening.",
+   "https://medlineplus.gov/gerd.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "endometriosis"
+   ],
+   "Endometriosis is a disease in which tissue like the lining of the uterus grows in other places in the body.",
+   "https://medlineplus.gov/endometriosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "pcos",
+    "polycystic ovary syndrome"
+   ],
+   "PCOS stands for polycystic ovary syndrome. It is a hormonal disorder that affects the ovaries and many other parts of the body.",
+   "https://medlineplus.gov/polycysticovarysyndrome.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "copd",
+    "chronic obstructive pulmonary disease"
+   ],
+   "COPD stands for chronic obstructive pulmonary disease. It is a group of lung diseases that make it hard to breathe and get worse over time.",
+   "https://medlineplus.gov/copd.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "asthma"
+   ],
+   "Asthma is a long-term lung disease. The airways can become inflamed and narrowed, which can cause wheezing, coughing and tightness in the chest.",
+   "https://medlineplus.gov/asthma.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "pneumonia"
+   ],
+   "Pneumonia is an infection in one or both lungs. The air sacs fill with fluid or pus. Bacteria, viruses and fungi can cause it.",
+   "https://medlineplus.gov/pneumonia.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "bronchitis",
+    "acute bronchitis"
+   ],
+   "Bronchitis is an inflammation of the airways that carry air to the lungs. It causes a cough that often brings up mucus.",
+   "https://medlineplus.gov/acutebronchitis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "norovirus"
+   ],
+   "Norovirus is a group of viruses that cause inflammation of the stomach and intestines. It spreads from person to person and through food, water and surfaces.",
+   "https://medlineplus.gov/norovirusinfections.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "rsv",
+    "respiratory syncytial virus"
+   ],
+   "RSV stands for respiratory syncytial virus. It usually causes mild, cold-like symptoms, but it can be serious for infants, older adults and people with serious medical problems.",
+   "https://medlineplus.gov/respiratorysyncytialvirusinfections.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "mono",
+    "mononucleosis"
+   ],
+   "Mono, short for infectious mononucleosis, is a contagious disease caused by viruses, most often the Epstein-Barr virus.",
+   "https://medlineplus.gov/infectiousmononucleosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "ms",
+    "multiple sclerosis"
+   ],
+   "Multiple sclerosis (MS) is a disease of the brain and spinal cord. It damages the coating around nerve cells, so messages between the brain and body slow down or get blocked.",
+   "https://medlineplus.gov/multiplesclerosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "parkinson's disease",
+    "parkinsons disease",
+    "parkinson's",
+    "parkinsons"
+   ],
+   "Parkinson's disease is a movement disorder. It happens when nerve cells in the brain do not make enough of a chemical called dopamine.",
+   "https://medlineplus.gov/parkinsonsdisease.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "als",
+    "lou gehrig's disease",
+    "amyotrophic lateral sclerosis"
+   ],
+   "ALS, often called Lou Gehrig's disease, is a disease that attacks the nerve cells in the brain and spinal cord that control the muscles. It gets worse over time.",
+   "https://medlineplus.gov/amyotrophiclateralsclerosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "dementia"
+   ],
+   "Dementia is a loss of mental functions, such as memory and problem solving, that is severe enough to affect daily life. It is not a normal part of aging.",
+   "https://medlineplus.gov/dementia.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "alzheimer's disease",
+    "alzheimers disease",
+    "alzheimer's",
+    "alzheimers"
+   ],
+   "Alzheimer's disease is the most common form of dementia among older people. It begins slowly and affects thought, memory and language.",
+   "https://medlineplus.gov/alzheimersdisease.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "osteoarthritis"
+   ],
+   "Osteoarthritis is the most common type of arthritis. It affects the joints, usually in the hands, knees, hips, neck and lower back.",
+   "https://medlineplus.gov/osteoarthritis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "rheumatoid arthritis",
+    "ra"
+   ],
+   "Rheumatoid arthritis is an autoimmune disease that causes pain, swelling and stiffness in the joints.",
+   "https://medlineplus.gov/rheumatoidarthritis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "osteoporosis"
+   ],
+   "Osteoporosis is a disease in which the bones become weak and are likely to break. It usually causes no symptoms until a bone breaks.",
+   "https://medlineplus.gov/osteoporosis.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "sleep apnea"
+   ],
+   "Sleep apnea is a common disorder that makes breathing stop or get very shallow during sleep.",
+   "https://medlineplus.gov/sleepapnea.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "glaucoma"
+   ],
+   "Glaucoma is a group of diseases that can damage the optic nerve of the eye and lead to vision loss.",
+   "https://medlineplus.gov/glaucoma.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "cataracts",
+    "a cataract",
+    "cataract"
+   ],
+   "A cataract is a clouding of the clear lens inside the eye, which makes it harder to see clearly.",
+   "https://medlineplus.gov/cataract.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "hypothyroidism"
+   ],
+   "Hypothyroidism, or underactive thyroid, is when the thyroid gland does not make enough thyroid hormone to meet the body's needs.",
+   "https://medlineplus.gov/hypothyroidism.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "cholesterol"
+   ],
+   "Cholesterol is a waxy, fat-like substance found in all the cells of the body. The body needs some, but too much in the blood can cause problems.",
+   "https://medlineplus.gov/cholesterol.html",
+   "MedlinePlus, National Library of Medicine"
+  ],
+  [
+   [
+    "afib",
+    "atrial fibrillation"
+   ],
+   "Atrial fibrillation (AFib) is a common kind of irregular heartbeat. The heart beats irregularly and sometimes much faster than normal.",
+   "https://medlineplus.gov/atrialfibrillation.html",
+   "MedlinePlus, National Library of Medicine"
+  ]
+ ],
+ "dogs": [
+  [
+   [
+    "blueberries",
+    "blueberry"
+   ],
+   "yes",
+   "They make a good treat.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "bananas",
+    "banana"
+   ],
+   "yes",
+   "They are high in sugar, so keep them a treat.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "apples",
+    "apple"
+   ],
+   "yes",
+   "Take out the seeds and core first.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "strawberries",
+    "strawberry"
+   ],
+   "yes",
+   "They have sugar, so keep them a treat.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "watermelon"
+   ],
+   "yes",
+   "Take off the rind and take out the seeds first.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "cantaloupe"
+   ],
+   "yes",
+   "It is high in sugar, so keep it a treat.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "cranberries"
+   ],
+   "yes",
+   "Unsweetened only.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "cucumbers",
+    "cucumber"
+   ],
+   "yes",
+   "Plain, in small pieces.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "mangoes",
+    "mango",
+    "mangos"
+   ],
+   "yes",
+   "Take out the pit first.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "oranges",
+    "orange"
+   ],
+   "yes",
+   "The inside only: no peel, no seeds.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "peaches",
+    "peach"
+   ],
+   "yes",
+   "Fresh or frozen, with the pit taken out. Not canned.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "pears",
+    "pear"
+   ],
+   "yes",
+   "In small pieces, with the pit and seeds taken out.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "pineapple"
+   ],
+   "yes",
+   "Take off the peel and crown first. Not canned in syrup.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "pumpkin"
+   ],
+   "yes",
+   "Plain pumpkin, cooked or canned 100% pumpkin. Not pie filling.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "broccoli"
+   ],
+   "yes",
+   "It is best cooked. No tough stalks.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "carrots",
+    "carrot"
+   ],
+   "yes",
+   "Plain, in small pieces.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "celery"
+   ],
+   "yes",
+   "Plain, in small pieces.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "green beans"
+   ],
+   "yes",
+   "Plain.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "peas"
+   ],
+   "yes",
+   "Plain. Not canned peas with salt.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "eggs",
+    "egg"
+   ],
+   "yes",
+   "Fully cooked and plain.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "shrimp"
+   ],
+   "yes",
+   "Fully cooked and plain, with the shell off.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "salmon"
+   ],
+   "yes",
+   "Fully cooked and plain, with the bones out. Never raw.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "cheese"
+   ],
+   "yes",
+   "Lower-fat cheese is better.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "bread"
+   ],
+   "yes",
+   "Plain and fully baked, with no raisins. Never raw dough.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "popcorn"
+   ],
+   "yes",
+   "Plain and air-popped only: no butter, salt or unpopped kernels.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "corn"
+   ],
+   "yes",
+   "Plain kernels only. Never the cob.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "peanut butter"
+   ],
+   "yes",
+   "Only if it has no xylitol, a sweetener that is dangerous to dogs. Check the label.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "grapes",
+    "grape",
+    "raisins"
+   ],
+   "no",
+   "They can cause sudden kidney failure.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "chocolate"
+   ],
+   "no",
+   "It is poisonous to dogs.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "onions",
+    "onion",
+    "chives",
+    "leeks"
+   ],
+   "no",
+   "They can damage a dog's red blood cells.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "garlic"
+   ],
+   "no",
+   "It is even more poisonous to dogs than onion.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "xylitol",
+    "sugar-free gum",
+    "sugar free gum"
+   ],
+   "no",
+   "It can drop a dog's blood sugar fast and dangerously.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "macadamia nuts"
+   ],
+   "no",
+   "They are poisonous to dogs.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "avocado",
+    "avocados"
+   ],
+   "no",
+   "It contains persin, which often causes vomiting and diarrhea, and the pit is dangerous.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "cherries",
+    "cherry"
+   ],
+   "no",
+   "The pits, stems and leaves contain cyanide.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "chicken bones",
+    "cooked bones",
+    "cooked chicken bones",
+    "pork bones"
+   ],
+   "no",
+   "They can splinter and hurt a dog inside.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "raw bread dough",
+    "raw dough",
+    "bread dough"
+   ],
+   "no",
+   "It can swell in the stomach and make alcohol.",
+   "https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ],
+  [
+   [
+    "wild mushrooms"
+   ],
+   "no",
+   "Some kinds can kill a dog.",
+   "https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/",
+   "American Kennel Club"
+  ]
+ ],
+ "cats": [
+  [
+   [
+    "tuna"
+   ],
+   "yes",
+   "A little plain, cooked tuna, or canned in water: no more than a tablespoon once a week. Not for kittens.",
+   "https://www.petmd.com/cat/nutrition/can-cats-eat-tuna",
+   "PetMD"
+  ],
+  [
+   [
+    "chicken",
+    "cooked chicken",
+    "turkey"
+   ],
+   "yes",
+   "Small pieces, fully cooked and plain, with no skin or bones.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "salmon",
+    "fish"
+   ],
+   "yes",
+   "Small pieces, fully cooked and plain, with no skin or bones.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "beef"
+   ],
+   "yes",
+   "Small pieces of lean beef, fully cooked and plain.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "broccoli"
+   ],
+   "yes",
+   "A tiny piece, cooked and plain, once or twice a week.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "peas"
+   ],
+   "yes",
+   "Three or four, cooked and plain.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "sweet potatoes",
+    "sweet potato"
+   ],
+   "yes",
+   "Less than a tablespoon, cooked and plain.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "pumpkin"
+   ],
+   "yes",
+   "A little plain, cooked pumpkin. Never raw, and not pie filling.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "watermelon"
+   ],
+   "yes",
+   "A tiny piece, with no seeds or rind.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "strawberries",
+    "strawberry"
+   ],
+   "yes",
+   "About half a small berry, washed and sliced.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "blueberries",
+    "blueberry"
+   ],
+   "yes",
+   "A few washed berries a week.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "bananas",
+    "banana"
+   ],
+   "yes",
+   "One thin slice, if your vet agrees.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "grapes",
+    "raisins"
+   ],
+   "no",
+   "They are on the list of foods to keep away from cats.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "chocolate"
+   ],
+   "no",
+   "It is poisonous to cats.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "onions",
+    "onion"
+   ],
+   "no",
+   "They can damage a cat's red blood cells, and cats are more sensitive than dogs.",
+   "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets",
+   "ASPCA"
+  ],
+  [
+   [
+    "garlic",
+    "chives"
+   ],
+   "no",
+   "They can damage a cat's red blood cells.",
+   "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets",
+   "ASPCA"
+  ],
+  [
+   [
+    "milk",
+    "yogurt"
+   ],
+   "no",
+   "Dairy can upset a cat's stomach.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "macadamia nuts",
+    "walnuts"
+   ],
+   "no",
+   "They are on the list of foods to keep away from cats.",
+   "https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat",
+   "PetMD"
+  ],
+  [
+   [
+    "raw dough",
+    "raw bread dough"
+   ],
+   "no",
+   "It can swell in the stomach.",
+   "https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets",
+   "ASPCA"
+  ],
+  [
+   [
+    "lilies",
+    "lily"
+   ],
+   "no",
+   "Lilies can cause deadly kidney failure in cats.",
+   "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/lily",
+   "ASPCA"
+  ]
+ ]
+}

@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5150</title>
+<title>AIVerify | FE_AIV_v5151</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -933,6 +933,8 @@ body.aivReviewOnly .betaReviewDashboard{margin-top:14px}
 .referenceChartV5148{box-sizing:border-box;min-width:0;max-width:100%;margin:12px 0;padding:10px;border:1px solid #c8d9e8;border-radius:9px;background:#eef5fb;text-align:left;overflow-wrap:anywhere}
 .referenceChartV5148 summary{cursor:pointer;font-weight:800;white-space:normal}
 .referenceChartV5148 h3{font-size:1em;margin:12px 0 6px}.referenceChartV5148 dl{margin:0}
+.plainFactsDisclaimerV5151{font-size:14px;line-height:1.5;margin:8px 0;color:#41566b}
+.referenceChartRowV5148 a{overflow-wrap:anywhere}
 .referenceChartRowV5148{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;padding:8px 0;border-top:1px solid #c8d9e8}
 .referenceChartV5148[data-kind="holidays"] .referenceChartRowV5148{grid-template-columns:minmax(0,1fr);gap:0;padding:5px 0;font-size:13px;line-height:1.35}
 .referenceChartV5148[data-kind="holidays"] dt{font-weight:400}
@@ -1126,7 +1128,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5150</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5151</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
     </div>
@@ -1237,7 +1239,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5150";
+  const FRONTEND_VERSION="FE_AIV_v5151";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -3285,7 +3287,9 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     found.forEach(function(n){for(let at;(at=n.data.indexOf(words))>-1;){
       const before=n.data.slice(0,at);let row='',end=-1;AIV_HELP_ROWS.forEach(function(x){const p=before.lastIndexOf(x[0]);if(p>-1&&p+x[0].length>end){end=p+x[0].length;row=x[1];}});
       const m=n.splitText(at),rest=m.splitText(words.length),b=document.createElement('button');b.type='button';b.className='aivHelpGo';b.textContent=words;
-      b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();aivOpenHelpContacts(row);});m.replaceWith(b);n=rest;}});
+      b.addEventListener('click',function(ev){ev.preventDefault();ev.stopPropagation();aivOpenHelpContacts(row);});m.replaceWith(b);n=rest;
+      // The badge carries its shape on itself. With a link inside, it is a sentence and must wrap like one.
+      const badge=b.closest('.aivAnalysisResultBadge');if(badge)[['display','inline-block'],['border-radius','16px'],['padding','8px 10px']].forEach(function(s){badge.style.setProperty(s[0],s[1],'important');});}});
   }
   new MutationObserver(aivLinkHelpContacts).observe(document.querySelector('.container'),{childList:true,subtree:true});
   function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">The request ended before a structured result was returned.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
@@ -6582,6 +6586,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           html+='<div class="aivActionLinkLine aivHowToVideoLinkV2348"><a class="aivActionLink" href="'+esc(howToVideoUrl)+'" target="_blank" rel="noopener noreferrer">How-To Videos</a></div>';
         }
       }
+      if(c.route==='reference/plain-facts/v5151'&&c.plainFactsDisclaimerV5151)html+='<p class="plainFactsDisclaimerV5151">'+esc(c.plainFactsDisclaimerV5151)+'</p>';
       html+=renderReferenceChartV5148(c);
       if(actionLinkUrl && /^https?:\/\//i.test(actionLinkUrl)) html+='<div class="aivActionLinkLine"><a class="aivActionLink" href="'+esc(actionLinkUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(actionLinkLabel||'Open Link')+'</a></div>';
       if(c.askAgainV5146===true&&contracts.length===1) html+='<p class="aivAskAgain">For additional information, try asking a slightly different question.</p>';
@@ -7087,14 +7092,17 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     });
   }
   function renderReferenceChartV5148(c){
+    const plainFactUrls=new Set(["https://www.petpoisonhelpline.com/pet-owners/emergency/","https://www.aspca.org/pet-care/animal-poison-control","https://www.nhlbi.nih.gov/health/bronchitis","https://www.nhlbi.nih.gov/health/pneumonia/causes","https://www.cdc.gov/shingles/about/index.html","https://www.cdc.gov/flu/spread/index.html","https://www.cdc.gov/common-cold/about/index.html","https://www.cdc.gov/covid/about/index.html","https://www.cdc.gov/group-a-strep/about/strep-throat.html","https://www.cdc.gov/conjunctivitis/about/index.html","https://www.cdc.gov/norovirus/about/index.html","https://www.cdc.gov/rsv/causes/index.html","https://www.cdc.gov/hand-foot-mouth/about/index.html","https://www.cdc.gov/pertussis/about/index.html","https://medlineplus.gov/infectiousmononucleosis.html","https://www.cdc.gov/ringworm/about/index.html","https://medlineplus.gov/eczema.html","https://www.akc.org/expert-advice/nutrition/fruits-vegetables-dogs-can-and-cant-eat/","https://www.akc.org/expert-advice/nutrition/human-foods-dogs-can-and-cant-eat/","https://www.petmd.com/cat/nutrition/can-cats-eat-tuna","https://www.petmd.com/cat/nutrition/what-human-foods-can-cats-eat","https://www.aspca.org/pet-care/animal-poison-control/people-foods-avoid-feeding-your-pets","https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/lily"]);
+    const attr=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const chart=c&&c.referenceChartV5148;
-    if(!chart||!['kitchen','distance','holidays','moons'].includes(chart.kind)||!Array.isArray(chart.rows))return '';
+    const linked=chart&&['contagious','petfoods'].includes(chart.kind);
+    if(!chart||!['kitchen','distance','holidays','moons','contagious','petfoods'].includes(chart.kind)||!Array.isArray(chart.rows))return '';
     if(chart.kind==='moons'&&(!chart.expiresAt||new Date()>new Date(chart.expiresAt)))return '';
     // A saved holiday result cannot keep showing an expired calendar.
     if(chart.kind==='holidays'&&new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())>chart.through)return '';
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const rows=chart.kind==='holidays'?chart.rows.filter(function(row){return !row[2]||row[2]>=today;}):chart.rows;
-    return '<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+esc(row[0])+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';
+    return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';
   }
   function renderAiSampleIdeas(){
     activeSampleCategoryIndex=-1;activeSampleSection='ai';
