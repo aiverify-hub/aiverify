@@ -55466,12 +55466,14 @@ function v5102ToxicYesPolarity(c,raw){
      c.answer='No';c.summary='No';c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ContradictedYes:'YES'});return c;}}
   if(!/^\s*(?:can|should|may|is\s+it\s+(?:ok|okay|safe)\s+(?:for|to))\b[^?]{0,60}\b(?:eat|eats|drink|drinks|have|swallow|feed)\b/i.test(String(raw||'')))return c;
   // v5151: "The main exceptions are people with an allergy, who should avoid them" is not a warning about the food
-  // itself ("Can I eat blueberries?" became "No"). A pit or stone is not the fruit unless the question asks about it.
-  const part=/\b(?:pits?|stones?)\b/i,exception=/\b(?:allerg\w*|exceptions?|unless|(?:medical|health) condition|doctor(?:'s)?|people (?:with|who|taking|on)|person (?:with|who|taking|on)|anyone (?:with|who|taking|on)|if (?:you|someone|they) (?:have|has|are|is)|babies|infants?|toddlers?|young children)\b/i;
-  const about=why.split(/(?<=[.!?])\s+/).filter(function(s){return part.test(String(raw||''))||!part.test(s);});
-  const toxic=about.some(function(s){return /\b(?:toxic|poison\w*|deadly|fatal|kidney failure|liver failure|can kill)\b/i.test(s);});
-  const warned=about.some(function(s){return !exception.test(s)&&/\b(?:should not|shouldn't|never (?:give|feed|eat)|do not (?:give|feed|eat)|avoid)\b/i.test(s);});
-  if(!toxic&&!warned)return c;
+  // itself ("Can I eat blueberries?" became "No"). Only when the explanation OPENS by calling it an ordinary safe food,
+  // and the question names no raw food, part, pet, child or condition, are the allergy, doctor and pit notes set aside.
+  const special=/\b(?:raw|rare|undercooked|uncooked|whole|pits?|stones?|seeds?|stems?|leaves|bones?|skin|shells?|wild|green|mold\w*|expired|old|spoiled|dogs?|cats?|pupp\w*|kittens?|pets?|birds?|horses?|rabbits?|bab(?:y|ies)|infants?|toddlers?|child\w*|kids?|sons?|daughters?|newborns?|pregnan\w*|breastfeed\w*|allerg\w*|diabet\w*|disease|medic\w*|if|with|while|after|before)\b/i;
+  const parts=why.split(/(?<=[.!?])\s+/),opens=/\b(?:common|ordinary|edible|nutritious|healthy|safe)\b/i.test(parts[0])&&!/\b(?:not|never|avoid|unsafe|only|unless|raw|toxic|poison\w*)\b|n['\u2019]t\b/i.test(parts[0]);
+  const plain=opens&&!special.test(String(raw||''));
+  const about=plain?parts.filter(function(s){return !/\b(?:pits?|stones?|allerg\w*|(?:main |only )?exceptions? (?:are|is)|told by (?:their|a|your) doctor|doctor['\u2019]s advice to)\b/i.test(s);}):parts;
+  const warned=about.some(function(s){return /\b(?:toxic|poison\w*|deadly|fatal|kidney failure|liver failure|can kill|should not|shouldn't|never (?:give|feed|eat)|do not (?:give|feed|eat)|avoid)\b/i.test(s);});
+  if(!warned)return c;
   if(/\b(?:not toxic|non-?toxic|isn't toxic|is not toxic|no need to avoid)\b/i.test(why))return c;
   c.answer='No';c.summary='No';
   c.technicalDiagnostics=Object.assign({},c.technicalDiagnostics||{},{v5102ToxicYesPolarity:'YES'});

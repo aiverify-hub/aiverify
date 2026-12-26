@@ -119,6 +119,12 @@ test('a warning for a few people does not turn an ordinary food into No; real da
     ['Can dogs eat grapes?','Grapes are toxic to dogs and can cause kidney failure.'],
     ['Can I eat plum pits?','Plum pits are toxic if crushed.'],
     ['Can I eat raw kidney beans?','Raw kidney beans are poisonous to people.'],
+    ['Can I eat raw chicken?','You should not eat chicken unless it has been thoroughly cooked.'],
+    ['Can my infant eat honey?','Infants should not eat honey because it can cause botulism.'],
+    ['Can I eat raw chicken?',"A doctor's advice is to avoid raw chicken because it can carry harmful germs."],
+    ['Can I eat peanuts if I have a peanut allergy?','Peanuts are a common food. Anyone with a peanut allergy should not eat peanuts.'],
+    ['Can dogs eat whole cherries?','Dogs should not eat whole cherries because their pits contain cyanide and are toxic.'],
+    ['Can my baby eat honey?','Honey is a common food. Do not give it to babies under one year.'],
     ['Can cats eat onions?','You should not feed onions to cats.'],
     ['Can I eat raw chicken?','Avoid raw chicken because it can carry harmful germs.']])a.equal(go(q,why),'No',q);
 });
