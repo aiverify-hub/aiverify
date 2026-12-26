@@ -147,3 +147,14 @@ test('an official site belongs to the organization that was asked for',()=>{
   for(const [who,url] of [['IRS','https://www.irs.gov/a1'],['DMV','https://dmv.virginia.gov/forms'],['AARP','https://www.aarp.org/forms'],['Home Depot','https://www.homedepot.com/c/a'],['Toyota','https://support.toyota.com/a1'],['BBC','https://www.bbc.co.uk/a1'],['Disney','https://disneyworld.disney.go.com/admission/tickets'],['Costco','https://www.costcotravel.com/packages'],['UPS','https://www.ups.com/track'],['CDC Foundation','https://www.cdcfoundation.org/help/page1'],['CDC','https://www.cdc.gov/a1'],['BMW','https://www.bmwusa.com/a1'],['Bosch','https://www.bosch-home.com/a1'],['USPS','https://www.usps.com/a1'],['Social Security','https://www.ssa.gov/forms']])a.equal(ok(who,url),true,url);
   for(const [who,url] of [['IRS','https://irs.example.com/a1'],['FEMA','https://fema-help.org/a1'],['Social Security','https://socialsecurity.example.com/a1'],['FTC','https://irs.gov.example.com/a1'],['IRS','https://i-r-s.com/a1'],['IRS','https://www.firstbank.com/a1']])a.equal(ok(who,url),false,url);
 });
+test('an answer that names two sources links one of them, and never a page about something else when a better one was found',()=>{
+  const S=(...u)=>u.map(url=>({url,title:''}));
+  const chicago=S('https://www.axios.com/2026/12/26/gun-sales-midterms-ai-2027','https://news.wttw.com/2026/11/05/city-council-budget','https://news.wttw.com/2026/12/03/chicago-sees-historically-low-homicide-total-november');
+  const q='What are the murder statistics for Chicago this year? 383 murders/homicides so far, a homicide total through the end of November.';
+  a.match(B.named({},chicago,'Chicago Police Department / WTTW',q).url,/homicide-total/);
+  a.match(B.named({},chicago,'',q).url,/homicide-total/);
+  const tv=S('https://www.techradar.com/pro/security/buying-last-minute-gift-cards','https://www.walmart.com/browse/electronics/65-inch-tvs/39','https://consumer.ftc.gov/articles/how-avoid-scam');
+  a.match(B.named({},tv,'FTC and Walmart','Is this ad a scam? A 65 inch TV for $48').url,/consumer\.ftc\.gov/);
+  a.match(B.named({},tv.slice(0,2),'FTC and Walmart','Is this ad a scam?').url,/walmart/);
+  a.equal(B.named({},[],'WTTW',q),null);
+});

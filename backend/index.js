@@ -30669,7 +30669,7 @@ async function v2864PlainQuestionAttempt(raw,useWeb,secondTry){
   const parts=v2864PlainTextParts(output);
   const sources=response&&response.ok?collectOpenAISourceObjects(response.json):[];
   const selected=useWeb?v5149LastEventSource(raw,response&&response.json,parts&&parts.answer,sources,parts&&parts.explanation):null;
-  const named=useWeb&&!selected?v5156NamedSource(response&&response.json,sources,parts&&parts.source):null;
+  const named=useWeb&&!selected?v5156NamedSource(response&&response.json,sources,parts&&parts.source,[raw,parts&&parts.answer,parts&&parts.explanation].join(' ')):null;
   const sourceUrl=selected?validHttpUrl(selected.url):(named?validHttpUrl(named.url):'');
   if(!parts){
     v2864DiagnosticLog(useWeb?'plain-live':'plain-stable',{model:model,http:response&&response.statusCode||response&&response.errorType||'failed',parse:output?'plain-output-rejected':'no-output',validation:'FAIL'},started);
@@ -48048,13 +48048,20 @@ function v5149Question(raw,useWeb){
 }
 // V5156: link the page the search cites, or the one the answer names as its source; the first page looked at is only the last choice.
 // (An answer credited to the White House had linked an old New Jersey order.)
-function v5156NamedSource(json,sources,claimed){
+function v5156NamedSource(json,sources,claimed,about){
   const cited=(json&&json.output||[]).flatMap(x=>(x.content||[]).flatMap(c=>c.annotations||[])).find(a=>a.type==='url_citation'&&validHttpUrl(a.url));
   if(cited)return {url:validHttpUrl(cited.url),title:clean(cited.title)};
   const flat=t=>clean(t).toLowerCase().replace(/^(?:the|u\.?s\.?)\s+/,'').replace(/[^a-z0-9]+/g,'');
-  for(const name of clean(claimed).split(/\s*[;|]\s*/)){const n=flat(name);if(n.length<4)continue;
-    const hit=sources.find(s=>flat(domainFromUrl(s.url)).includes(n)||flat(s.title).includes(n));if(hit)return hit;}
-  return sources[0]||null;
+  // Of several pages, the one whose address and title share the most words with the question and answer; a tie keeps the search's own order.
+  const words=[...new Set(clean(about).toLowerCase().match(/[a-z]{4,}/g)||[])].filter(w=>!/^(?:this|that|what|when|where|which|with|from|have|does|will|your|their|there|about|were|been|than|then|they|into|only|year|news|article|articles|https|html)$/.test(w));
+  const shared=s=>{const t=(clean(s.url)+' '+clean(s.title)).toLowerCase();return words.filter(w=>t.includes(w)).length;};
+  const best=list=>list.reduce((a,s)=>!a||shared(s)>shared(a)?s:a,null);
+  // "FTC and Walmart" or "Chicago Police Department / WTTW" names two sources: the whole name first, then each part.
+  const whole=clean(claimed).split(/\s*[;|]\s*/),parts=whole.concat(whole.flatMap(x=>x.split(/\s*[\/,&]\s*|\s+and\s+/i)));
+  for(const name of parts){const n=flat(name);if(n.length<3)continue;
+    const hits=sources.filter(s=>{const host=clean(domainFromUrl(s.url)).toLowerCase();return host.split('.').includes(n)||n.length>=4&&(flat(host).includes(n)||flat(s.title).includes(n));});
+    if(hits.length)return best(hits);}
+  return best(sources);
 }
 function v5149LastEventSource(raw,json,answer,sources,evidence){
   if(!v5149LastEvent(raw))return null;
@@ -51239,7 +51246,7 @@ async function v2869DirectQuestionAttempt(raw,useWeb){
   if(typeof v3476ExplanationContradictsAnswer==='function'&&v3476ExplanationContradictsAnswer(raw,answer,explanation))return '';
   const sources=collectOpenAISourceObjects(response.json);
   const selected=useWeb?v5149LastEventSource(raw,response&&response.json,answer,sources,explanation):null;
-  const named=useWeb&&!selected?v5156NamedSource(response.json,sources,parsed.sourceName):null;
+  const named=useWeb&&!selected?v5156NamedSource(response.json,sources,parsed.sourceName,[raw,answer,explanation].join(' ')):null;
   const sourceUrl=selected?validHttpUrl(selected.url):(named?validHttpUrl(named.url):'');
   const sourceName=selected?(clean(selected.title)||v2864SourceNameFromUrl(sourceUrl)):v2869SourceName({sources:sources,sourceUrl:sourceUrl},{source:parsed.sourceName},useWeb);
   const outputBasket=actionGuidance?OUTPUT_FORMAT_BASKETS.PRACTICAL_GUIDANCE:(entityRequired?OUTPUT_FORMAT_BASKETS.DIRECT_ANSWER:classifyOutputFormatBasket(raw));
