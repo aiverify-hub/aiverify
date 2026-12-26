@@ -234,22 +234,22 @@
    [
     "pneumonia"
    ],
-   "Some people with pneumonia feel better within a week. For others, it can take a month or more.",
+   "With treatment, some people with pneumonia feel better within a week. For others, it can take a month or more. Pneumonia can be serious, so see a doctor.",
    "https://medlineplus.gov/pneumonia.html",
    "MedlinePlus, National Library of Medicine",
    "Pneumonia",
-   "A week for some; a month or more for others"
+   "With treatment, a week for some; a month or more for others"
   ],
   [
    [
     "strep throat",
     "strep"
    ],
-   "Strep throat most often gets better in about a week. See a doctor, because strep can need an antibiotic.",
+   "Strep throat most often gets better in about a week, but do not wait it out. See a doctor for a test. If the test shows strep, it is treated with antibiotics.",
    "https://medlineplus.gov/ency/article/000639.htm",
    "MedlinePlus, National Library of Medicine",
    "Strep throat",
-   "About a week"
+   "About a week; see a doctor, it is treated with antibiotics"
   ],
   [
    [
@@ -323,11 +323,11 @@
     "whooping cough",
     "pertussis"
    ],
-   "With whooping cough, the coughing fits usually last 1 to 6 weeks, but they can last up to 10 weeks.",
+   "With whooping cough, the coughing fits usually last 1 to 6 weeks, but they can last up to 10 weeks. Do not wait it out. See a doctor right away, because early treatment matters, most of all for babies.",
    "https://www.cdc.gov/pertussis/signs-symptoms/index.html",
    "Centers for Disease Control and Prevention",
    "Whooping cough",
-   "Coughing fits last 1 to 6 weeks, up to 10"
+   "Coughing fits last 1 to 6 weeks, up to 10; see a doctor early"
   ]
  ],
  "whatis": [
@@ -1270,7 +1270,7 @@
     "Tracking says my package was delivered, but I never got it. What should I do?",
     "Tracking says my package was delivered but I never got it. What should I do?"
    ],
-   "Look on the tracking page for a delivery photo, then check around your door and ask your neighbors. If it is still missing, contact the seller first and ask for a refund or a new one. If the Postal Service had it, you can ask for a search at missingmail.usps.com, starting 7 days after it was mailed. If the seller will not help and you paid by credit card, you can dispute the charge with your card company.",
+   "Look for a delivery photo on the carrier's own website or app, not through a link in a message, then check around your door and ask your neighbors. If it is still missing, contact the seller first and ask for a refund or a new one. If the Postal Service had it, you can ask for a search at missingmail.usps.com, starting 7 days after it was mailed. If the seller does not fix it soon and you paid by credit card, dispute the charge with your card company in writing. Do not wait too long: the limit is usually 60 days from the first bill that shows the charge.",
    "https://www.usps.com/help/missing-mail.htm",
    "U.S. Postal Service"
   ]

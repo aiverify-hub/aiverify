@@ -47,6 +47,8 @@ test('every accepted question shape across every alias; only stated normalizatio
   a.ok(checked>6000);console.log('PLAIN_FACTS_SHAPES '+checked);
 });
 const near=[
+ 'How long does strep throat last without treatment?','How long does whooping cough last in a baby?','How long does pneumonia last? I cannot breathe.','My baby has whooping cough. How long does it last?','How long does the flu last if I have chest pain?','How long does mono last before it kills you?','How long does the flu last? I want to die.',
+ 'Tracking says my package was delivered, but I never got it. What should I do? My neighbor threatened to kill me.','Where can I find official answers to my passport questions? My husband took mine and hits me.',
  'How long is flu last?','How long are colds last?','Is my bronchitis contagious?','Am I still contagious with flu?',
  'Is bronchitis contagious to my child?','Is bronchitis contagious and can I go to work?','Can I go to work with flu?',
  'My child has bronchitis. Is it contagious?','Is pneumonia contagious if I have a fever?','Is the flu contagious after medicine?',
@@ -134,3 +136,4 @@ test('a warning for a few people does not turn an ordinary food into No; real da
     ['Can cats eat onions?','You should not feed onions to cats.'],
     ['Can I eat raw chicken?','Avoid raw chicken because it can carry harmful germs.']])a.equal(go(q,why),'No',q);
 });
+test('illnesses that need a doctor say so, in the answer',()=>{for(const q of ['How long does strep throat last?','How long does whooping cough last?','How long does pneumonia last?'])a.match(F.answer(q).answer,/[Ss]ee a doctor/);});
