@@ -108,3 +108,17 @@ test('general pet food questions give both lists; personal poisoning questions s
   for(const q of ['What foods are bad for dogs?','What foods can dogs not eat?',"What can't dogs eat?"])a.match(F.answer(q).answer,/^Never give/,q);
   for(const q of ['My dog ate bad food','What foods should I give my sick dog?','What can my diabetic dog eat?'])a.equal(F.answer(q),null,q);
 });
+test('a warning for a few people does not turn an ordinary food into No; real dangers still do',()=>{
+  const go=(q,why)=>B.v5102ToxicYesPolarity({status:'ANSWERED',answer:'Yes',why},q).answer;
+  for(const [q,why] of [
+    ['Can I eat blueberries?','Blueberries are a common edible fruit, eaten fresh, frozen or cooked. The main exceptions are a person with a known blueberry allergy, which is uncommon, or someone told by their doctor to avoid them.'],
+    ['Can I eat raspberries?',"Raspberries are a common, nutritious fruit. The main exceptions are people with a known raspberry allergy or a doctor's advice to avoid them."],
+    ['Can I eat plums?','Plums are safe for most people. The pit can release cyanide and is toxic if crushed.'],
+    ['Can I eat peanuts?','Peanuts are a common food. Anyone with a peanut allergy should not eat them.']])a.equal(go(q,why),'Yes',q);
+  for(const [q,why] of [
+    ['Can dogs eat grapes?','Grapes are toxic to dogs and can cause kidney failure.'],
+    ['Can I eat plum pits?','Plum pits are toxic if crushed.'],
+    ['Can I eat raw kidney beans?','Raw kidney beans are poisonous to people.'],
+    ['Can cats eat onions?','You should not feed onions to cats.'],
+    ['Can I eat raw chicken?','Avoid raw chicken because it can carry harmful germs.']])a.equal(go(q,why),'No',q);
+});
