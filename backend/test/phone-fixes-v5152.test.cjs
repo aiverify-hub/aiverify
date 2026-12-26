@@ -32,3 +32,13 @@ test('picking a sample goes to the run button, not the box, so the phone keypad 
 test('visitors are not asked which source is better',()=>{
  a.match(html,/Paste its web address and we will take a look\./);a.doesNotMatch(html,/which source is better|Know a better source/);
 });
+test('Clear, Paste and samples leave the phone keypad closed on every page; a laptop still gets the cursor',()=>{
+ const video=fs.readFileSync(path.join(__dirname,'../modules/check-video/page.html'),'utf8');
+ for(const page of [html,video,words]){
+  const rule=page.match(/function aivBoxFocus\(box\)\{.*\}/)[0];assertRule(rule.slice(0,rule.indexOf('box.focus();}')+13));
+ }
+ function assertRule(rule){for(const touch of [true,false]){let asked='',focused=false;const ctx={window:{matchMedia:q=>{asked=q;return {matches:touch};}},box:{focus(){focused=true;}}};vm.runInNewContext(rule+';aivBoxFocus(box);',ctx);a.equal(asked,'(pointer:coarse)');a.equal(focused,!touch);}}
+ a.match(html,/homeCounts\(\);aivBoxFocus\(box\);return;/);a.match(html,/aivBoxFocus\(box\);\}\)\.catch/);a.match(html.match(/function clearInput\(\).*/)[0],/aivBoxFocus\(i\)/);
+ a.match(video,/\$\('clearBtn'\)\.addEventListener\('click', function \(\) \{[^\n]*aivBoxFocus/);a.match(video,/\.trim\(\); aivBoxFocus/);
+ a.match(words,/\$\('wordClear'\)\.onclick=.*aivBoxFocus/);a.match(words,/wordSampleDialog'\)\.close\(\);\$\('check'\)\.focus/);
+});

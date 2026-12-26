@@ -237,6 +237,8 @@
       { id: 'KbB24Sdh3is', title: 'REVELATION 12 FINAL SIGNS HAPPENING THIS WEEK!!!' }] }
   ];
   function ytUrl(id) { return 'https://www.youtube.com/watch?v=' + id; }
+  // On a touch screen, putting the cursor in a box opens the phone keypad. Buttons use this, so it stays closed (Cary, Dec 26).
+  function aivBoxFocus(box){if(box&&!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches))box.focus();}
   var VIEW = { gen: 0 }; // bumped by every new check, so late replies for an older view are ignored
   var SAMPLE_STATE = { group: -1 };
   function sampleShell(title, intro, faith) {
@@ -589,9 +591,9 @@
   }
   $('go').addEventListener('click', runCheck);
   // Cary (Dec 5): Clear and Paste work like the main page's buttons.
-  $('clearBtn').addEventListener('click', function () { $('url').value = ''; $('result').innerHTML = ''; $('url').focus(); });
+  $('clearBtn').addEventListener('click', function () { $('url').value = ''; $('result').innerHTML = ''; aivBoxFocus($('url')); });
   $('pasteBtn').addEventListener('click', function () {
-    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { if(activeCheck)return; $('url').value = String(t || '').trim(); $('url').focus(); }).catch(function () { $('url').focus(); });
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { if(activeCheck)return; $('url').value = String(t || '').trim(); aivBoxFocus($('url')); }).catch(function () { $('url').focus(); });
     else $('url').focus();
   });
   $('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runCheck(); } });

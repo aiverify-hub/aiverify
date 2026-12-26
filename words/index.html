@@ -41,10 +41,11 @@ button,.ask{display:inline-block;font:700 23px/1.4 Georgia,"Times New Roman",ser
 'use strict';
 const $=id=>document.getElementById(id);
 const WORD_SAMPLES=["forgiveness","strength","God helps those who help themselves","This too shall pass","Money is the root of all evil","Pride goes before a fall"];
-$('wordClear').onclick=()=>{$('words').value='';$('words').dispatchEvent(new Event('input'));$('words').focus();};
+function aivBoxFocus(box){if(box&&!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches))box.focus();} // On a touch screen, putting the cursor in a box opens the phone keypad. Buttons use this, so it stays closed (Cary, Dec 26).
+$('wordClear').onclick=()=>{$('words').value='';$('words').dispatchEvent(new Event('input'));aivBoxFocus($('words'));};
 $('wordCopy').onclick=()=>navigator.clipboard.writeText($('words').value).catch(()=>{$('words').focus();$('words').select();document.execCommand('copy');});
-$('wordPaste').onclick=()=>navigator.clipboard.readText().then(t=>{$('words').value=t;$('words').dispatchEvent(new Event('input'));$('words').focus();}).catch(()=>$('words').focus());
-$('wordSamples').onclick=()=>{$('wordSampleList').replaceChildren();for(const text of WORD_SAMPLES){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>{$('words').value=text;$('words').dispatchEvent(new Event('input'));$('wordSampleDialog').close();$('words').focus();};$('wordSampleList').append(b);}$('wordSampleDialog').showModal();};$('wordSampleClose').onclick=()=>$('wordSampleDialog').close();
+$('wordPaste').onclick=()=>navigator.clipboard.readText().then(t=>{$('words').value=t;$('words').dispatchEvent(new Event('input'));aivBoxFocus($('words'));}).catch(()=>$('words').focus());
+$('wordSamples').onclick=()=>{$('wordSampleList').replaceChildren();for(const text of WORD_SAMPLES){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>{$('words').value=text;$('words').dispatchEvent(new Event('input'));$('wordSampleDialog').close();$('check').focus({preventScroll:true});};$('wordSampleList').append(b);}$('wordSampleDialog').showModal();};$('wordSampleClose').onclick=()=>$('wordSampleDialog').close();
 const API=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||location.protocol==='file:'?'http://127.0.0.1:3000':'https://aiverify-backend.onrender.com';
 const SESSION='aiv_beta_tester_session_v2',ADMIN='aiv_beta_admin_session_v1';
 let current=null,memoryToken='',turn=0,shareFile=null;
