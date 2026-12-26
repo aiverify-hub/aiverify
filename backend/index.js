@@ -48052,16 +48052,17 @@ function v5156NamedSource(json,sources,claimed,about){
   const cited=(json&&json.output||[]).flatMap(x=>(x.content||[]).flatMap(c=>c.annotations||[])).find(a=>a.type==='url_citation'&&validHttpUrl(a.url));
   if(cited)return {url:validHttpUrl(cited.url),title:clean(cited.title)};
   const flat=t=>clean(t).toLowerCase().replace(/^(?:the|u\.?s\.?)\s+/,'').replace(/[^a-z0-9]+/g,'');
-  // Of several pages, the one whose address and title share the most words with the question and answer; a tie keeps the search's own order.
+  // The search's own order is kept: ranking pages against each other chose an older article over the current figure.
   const words=[...new Set(clean(about).toLowerCase().match(/[a-z]{4,}/g)||[])].filter(w=>!/^(?:this|that|what|when|where|which|with|from|have|does|will|your|their|there|about|were|been|than|then|they|into|only|year|news|article|articles|https|html)$/.test(w));
-  const shared=s=>{const t=(clean(s.url)+' '+clean(s.title)).toLowerCase();return words.filter(w=>t.includes(w)).length;};
-  const best=list=>list.reduce((a,s)=>!a||shared(s)>shared(a)?s:a,null);
+  const related=s=>{const t=(clean(s.url)+' '+clean(s.title)).toLowerCase();return words.some(w=>t.includes(w));};
   // "FTC and Walmart" or "Chicago Police Department / WTTW" names two sources: the whole name first, then each part.
   const whole=clean(claimed).split(/\s*[;|]\s*/),parts=whole.concat(whole.flatMap(x=>x.split(/\s*[\/,&]\s*|\s+and\s+/i)));
   for(const name of parts){const n=flat(name);if(n.length<3)continue;
-    const hits=sources.filter(s=>{const host=clean(domainFromUrl(s.url)).toLowerCase();return host.split('.').includes(n)||n.length>=4&&(flat(host).includes(n)||flat(s.title).includes(n));});
-    if(hits.length)return best(hits);}
-  return best(sources);
+    const hit=sources.find(s=>{const host=clean(domainFromUrl(s.url)).toLowerCase(),labels=host.split('.'),government=v2989LikelyOfficialDomain(host);
+      if(V5156_AGENCY.test(clean(name))&&!government)return false;
+      return labels[labels.length-2]===n||government&&labels.includes(n)||n.length>=4&&(flat(host).includes(n)||flat(s.title).includes(n));});
+    if(hit)return hit;}
+  return sources.find(related)||sources[0]||null;
 }
 function v5149LastEventSource(raw,json,answer,sources,evidence){
   if(!v5149LastEvent(raw))return null;
