@@ -23,7 +23,6 @@
   .panel { margin:12px 0 0; background:rgba(244,247,250,.97); border:1px solid var(--line); border-radius:12px; box-shadow:0 5px 16px rgba(15,48,72,.12); overflow:hidden; color:var(--ink); }
   .panelBody { padding:14px 16px 16px; }
   /* The second line wraps within the width of the bold line above it (Cary). */
-  .introMain { font:14px/1.38 Georgia, "Times New Roman", serif; color:#36566b; text-align:center; margin:0 0 11px; }
   .ver.verUnder { text-align:left; margin:6px 0 0; }
   .intro { font-size:16px; margin:0 0 12px; color:var(--headInk); font-weight:700; }
   .intro2 { width:0; min-width:100%; font-size:13.5px; line-height:1.4; margin:0 0 8px; color:#36566b; }
@@ -134,26 +133,32 @@
   .legalFoot { text-align:center; padding:18px 10px 0; font-size:18px; color:#fff; } .legalFoot a { color:#fff; }
   button:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid #ffd54a; outline-offset:2px; }
   @media (max-width:640px) { .wrap { width:calc(100% - 28px); } }
+  /* v5157 (Cary): the page fits one screen, like the other tool pages. */
+  .topRow { display:flex; flex-direction:row-reverse; justify-content:space-between; align-items:baseline; } .topRow #viewTitle { margin:8px 0 12px; }
+  body { padding-bottom:14px; } .panel { margin-top:0; } #url { margin-top:0; } #go { margin-bottom:0; }
+  .btnRow { display:grid; grid-template-columns:1fr 1fr 1fr 1.5fr; gap:7px; } .btnRow #go { grid-column:1/-1; }
+  .btnRow .btn:not(.go) { min-width:0; min-height:46px; padding:8px 2px; font:700 15px/1.2 Arial,sans-serif; background:#e6f1f8; color:#164b78; border:2px solid #a4bfce; border-radius:11px; box-shadow:none; } .btnRow .btn.clear { background:#fff; color:#333; border-color:#8a949c; }
+  #aivHelpContacts.panel { margin-top:10px; padding:4px 10px; background:none; border:0; box-shadow:none; color:#fff; text-align:center; } #aivHelpContacts.panel .aivHelp911, #aivHelpContacts.panel details > summary { font:15px/1.45 Georgia,serif; color:#fff; padding:2px 0; margin:0; } #aivHelpContacts.panel .aivHelp911 a { color:#fff; }
+  #aivHelpContacts.panel details > ul, #aivHelpContacts.panel details > .aivHelpNote { background:#fff; color:#17232c; text-align:left; margin:0; padding:4px 16px; } #aivHelpContacts.panel details[open] > ul { border-radius:12px 12px 0 0; } #aivHelpContacts.panel details[open] > .aivHelpNote { border-radius:0 0 12px 12px; padding-bottom:12px; }
+  .legalFoot { padding:4px 10px 0; font-size:15px; } #verLine { color:#dbe9f4; margin:4px 0 0; }
+  @media(max-width:480px) { .brandRow { padding:10px 0 6px; } #viewBack { position:absolute; top:10px; right:14px; line-height:32px; padding:6px 0 6px 14px; } .topRow { flex-direction:row; } .topRow #viewTitle { font-size:28px; line-height:1.2; margin:4px 0 8px; } .panelBody { padding:12px; } .btnRow .btn:not(.go) { font-size:14px; } .legalFoot, #aivHelpContacts.panel .aivHelp911, #aivHelpContacts.panel details > summary { font-size:13px; line-height:1.35; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="brandRow"><div class="logoBox">AiV</div><div><div class="brandTitle">AIVerify</div><div class="brandSub">Searching for Truth &middot; Free beta</div></div></div>
-  <a id="viewBack" href="#">&#8249; Back</a>
-  <h1 id="viewTitle">Check a Video</h1>
+  <div class="topRow"><a id="viewBack" href="#">&#8249; Back</a>
+  <h1 id="viewTitle">Check a Video</h1></div>
 
   <div class="panel">
     <div id="modeTag">Local test, not public</div>
     <div class="panelBody">
-      <p class="introMain">Paste a YouTube link. AIVerify tells you if what the video shows is real. If it teaches about faith, AIVerify answers from Scriptures.</p>
       <nav id="tabs"><button id="tabCheck" aria-pressed="true">Check a video</button><button id="tabReview" aria-pressed="false">Review answers</button></nav>
       <section id="check">
-        <textarea id="url" aria-label="YouTube video link" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link.&#10;Need an idea? Tap Samples."></textarea>
-        <p class="ver verUnder" id="verLine"></p>
+        <textarea id="url" aria-label="YouTube video link" autocomplete="off" spellcheck="false" placeholder="Paste a YouTube link.&#10;We check if it is real, or what Scriptures say about it."></textarea>
         <details id="txBox"><summary>No transcript available? Paste one instead (optional)</summary>
           <label for="tx">Transcript text</label><textarea id="tx"></textarea></details>
         <div class="btnRow"><button class="btn go" id="go">Check Video</button><button class="btn clear" id="clearBtn" type="button">Clear</button><button class="btn paste" id="pasteBtn" type="button">Paste</button><button class="btn samples" id="samplesBtn" type="button">Samples</button><button class="btn samples" id="helpBtn" type="button">How this works</button></div>
-        <p class="fine">AIVerify says so plainly when nobody has settled whether a video is real.</p>
         <div class="status" id="status" role="status"></div>
       </section>
     </div>
@@ -187,6 +192,7 @@
  </ul><p class="aivHelpNote">These are United States numbers.</p></details>
 </section>
   <div class="legalFoot"><a id="legalLink" href="https://aiverify-tool.onrender.com/legal.html">Terms, Privacy and Disclaimers</a> &nbsp;·&nbsp; AIVerify is not for personal advice on medical, legal or financial matters.</div>
+  <p class="ver" id="verLine"></p>
 </div>
 <script src="/visit-count.js"></script>
 <script>
@@ -210,7 +216,7 @@
   // The main page: on this computer the local preview (port 8080), otherwise the public tool.
   var MAIN_PAGE = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8080/' : 'https://aiverify-tool.onrender.com/';
   $('viewBack').href = MAIN_PAGE + '#images-videos';
-  var CV_VERSION = 'CV_AIV_v5156', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
+  var CV_VERSION = 'CV_AIV_v5157', BACKEND_VERSION = document.documentElement.getAttribute('data-backend') || '';
   var VERSION_LINE = CV_VERSION + (BACKEND_VERSION ? ' | backend ' + BACKEND_VERSION.replace(/^BE_AIV_/, '') : '');
   $('verLine').textContent = VERSION_LINE;
   var ROLE_HELP = { 'primary/official': 'official or primary source', 'fact-check': 'fact-checker', 'news/reference': 'news or reference', 'originator of the claim': 'possible origin of the claim', 'scripture': 'Scriptures', 'other': 'other' };

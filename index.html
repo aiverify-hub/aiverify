@@ -1139,7 +1139,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
 
 Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5157</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
-      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
+      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn" hidden>Choose the picture</button><button type="button" class="shotHelpBtn">How do I take a screenshot?</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
     </div>
   </div>
 </div>
@@ -1148,9 +1148,11 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   <div id="aiMediaCheck" class="aiMediaCheck">
     <div class="aiMediaHeading">Check for AI Creation <span class="aiMediaBeta">Beta</span></div>
     <div class="aiMediaBody">
-      <p class="aiMediaIntro">Upload a picture or audio file to see if AI may have made or changed it.</p>
+      <p class="aiMediaIntro">See if AI may have made or changed a picture or sound file.</p>
       <p class="aiMediaIntro"><strong>AI image and audio checking are active in this beta.</strong></p>
-      <input id="aiMediaFile" class="aiMediaFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav">
+      <button type="button" id="aiPasteBox" class="aiPasteBox"><span id="aiPasteWords" aria-live="polite">Paste a screenshot here to see if AI may have made or changed it.</span><img id="aiPastePicture" alt="The picture you pasted" hidden></button>
+      <button type="button" class="shotHelpBtn">How do I take a screenshot?</button>
+      <input id="aiMediaFile" class="aiMediaFile" aria-label="Or choose a picture or sound file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav">
       <div class="aiMediaActions"><button type="button" id="aiMediaButton" class="aiMediaButton">Check for AI Creation</button><span class="aiMediaLimit">JPEG, PNG, GIF, WebP, MP3, or WAV — maximum 8 MB</span></div>
       <img id="aiSamplePicture" class="aiSamplePicture" alt="" hidden>
       <div id="aiMediaResult" class="aiMediaResult emptyAiResult" aria-live="polite"><strong>Results</strong></div><div id="aiMediaReviewPanel" class="responseReviewPanel" hidden></div>
@@ -7116,7 +7118,31 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     ['cabin','Cabin by a lake','We made this picture with AI.']
   ];
   let aivSampleTruth=null;
-  function aivClearSamplePicture(){aivSampleTruth=null;const img=el('aiSamplePicture');if(img){img.hidden=true;img.removeAttribute('src');}}
+  // V5157 (Cary): a pasted screenshot stands in for the file box, the same way a sample does.
+  let aivAdPictureRead=null;const AIV_PASTE_WORDS='Paste a screenshot here to see if AI may have made or changed it.';let aivPasted=null,aivPastedUrl='';
+  function aivPasteSay(words){const n=el('aiPasteWords');if(n){n.hidden=!words;n.textContent=words;}}
+  function aivSetPasted(file){
+    aivPasted=file||null;if(aivPastedUrl){URL.revokeObjectURL(aivPastedUrl);aivPastedUrl='';}
+    const img=el('aiPastePicture');if(!img)return;img.hidden=!file;img.removeAttribute('src');
+    if(file){aivPastedUrl=URL.createObjectURL(file);img.src=aivPastedUrl;}aivPasteSay(file?'':AIV_PASTE_WORDS);
+  }
+  function aivPictureIn(data){for(const f of Array.from(data&&data.files||[]))if(/^image\/(?:jpeg|png|gif|webp)$/.test(f.type))return f;return null;}
+  // One read, so a phone asks for permission only once. Older browsers can only read words.
+  async function aivReadClip(){
+    const c=navigator.clipboard;if(!c)throw new Error('no clipboard');
+    if(!c.read)return {file:null,text:await c.readText()};
+    let text='';for(const item of await c.read()){
+      const kind=item.types.find(t=>/^image\/(?:png|jpeg|webp|gif)$/.test(t));if(kind)return {file:await item.getType(kind),text:''};
+      if(!text&&item.types.includes('text/plain'))text=await(await item.getType('text/plain')).text();
+    }
+    return {file:null,text};
+  }
+  function aivTakePasted(file){
+    aivClearSamplePicture();aivInvalidateMediaRequest();const input=aivAiNode('aiMediaFile');if(input)input.value='';
+    aivSetPasted(file);aivSetAiMediaResult('Results','','emptyAiResult',[]);
+    const go=el('aiMediaButton');if(go)go.focus({preventScroll:true});
+  }
+  function aivClearSamplePicture(){aivSampleTruth=null;aivSetPasted(null);const img=el('aiSamplePicture');if(img){img.hidden=true;img.removeAttribute('src');}}
   function renderAiSampleIdeas(){
     activeSampleCategoryIndex=-1;activeSampleSection='ai';
     setText('sampleChooserTitle','Sample Pictures');
@@ -7268,6 +7294,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   // A tapped sample stands in for the file box; choosing a file, or a reset, lets go of the sample.
   function aivPickedMedia(){
     if(aivSampleTruth)return aivSampleTruth.file;
+    if(aivPasted)return aivPasted;
     const input=aivAiNode('aiMediaFile');return input&&input.files&&input.files[0]||null;
   }
   function aivMediaRequestCurrent(request){
@@ -7314,7 +7341,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     aivInvalidateMediaRequest();
     const inputNode=aivAiNode('aiMediaFile');
     const file=aivPickedMedia();
-    if(!file){aivSetAiMediaResult('Choose a file','Select an image or audio file first.','isError',[]);return;}
+    if(!file){aivSetAiMediaResult('Add a picture first','Paste a screenshot, or choose a picture or sound file.','isError',[]);return;}
     if(aivAiMediaIsVideo(file)){if(inputNode)inputNode.value='';aivSetAiMediaResult('Video files are not supported',AI_VIDEO_BLOCK_MESSAGE,'isError',[]);return;}
     if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','This beta stage accepts files up to 8 MB.','isError',[]);return;}
     const request={id:Date.now().toString(36)+'_'+(++aivMediaRequestSequence),file:file,session:activeTesterSession,controller:new AbortController()};
@@ -7327,7 +7354,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(!aivMediaRequestCurrent(request))return;
       const headers=aivSessionHeaders();headers['content-type']='application/json';
       if(homeVisits)homeVisits.use('image');
-      const res=await fetch(BACKEND_BASE_URL+'/ai-detection/analyze',{method:'POST',signal:request.controller.signal,cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({requestId:request.id,filename:file.name,mimeType:file.type,sizeBytes:file.size,base64:base64,ours:aivOursDevice()})});
+      const res=await fetch(BACKEND_BASE_URL+'/ai-detection/analyze',{method:'POST',signal:request.controller.signal,cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({requestId:request.id,filename:file.name||'screenshot.png',mimeType:file.type,sizeBytes:file.size,base64:base64,ours:aivOursDevice()})});
       const data=await res.json().catch(function(){return {};});
       if(!aivMediaRequestCurrent(request))return;
       if(data&&data.backendVersion)setTopRightBackendVersion(data.backendVersion,{preserveAiWorkspace:true});
@@ -7427,8 +7454,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',aivEndPictureRead);
       const typedNode=document.getElementById('input');if(typedNode)typedNode.addEventListener('input',aivEndPictureRead);
       adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
-      adPictureFile.addEventListener('change',async function(){
-        const file=adPictureFile.files&&adPictureFile.files[0];
+      const adPictureRead=async function(file){
         if(!file)return;
         if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
         if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
@@ -7457,8 +7483,23 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           setTimeout(function(){const n=aivAiNode('adPictureStatus');if(n&&n.textContent===shown)n.textContent='';},15000);
         }catch(_e){if(stillCurrent())adPictureSay('The picture could not be read just now. Please try again.');else adPictureSay('');}
         finally{adPictureBtn.disabled=false;}
-      });
+      };
+      adPictureFile.addEventListener('change',function(){return adPictureRead(adPictureFile.files&&adPictureFile.files[0]);});
+      aivAdPictureRead=adPictureRead;
     }
+    // Ctrl+V anywhere on Check an Image or Ad Scams takes a copied picture; words paste as always.
+    document.addEventListener('paste',function(event){
+      if(event.defaultPrevented||(homePage!=='image'&&homePage!=='ad-scams'))return;
+      const file=aivPictureIn(event.clipboardData);if(!file)return;
+      const words=event.clipboardData.getData?event.clipboardData.getData('text/plain'):'';if(words&&event.target&&/^(?:TEXTAREA|INPUT)$/.test(event.target.tagName))return;
+      event.preventDefault();if(homePage==='image')aivTakePasted(file);else if(aivAdPictureRead)aivAdPictureRead(file);
+    });
+    bind('aiPasteBox',async function(){
+      let clip;try{clip=await aivReadClip();}catch(_e){clip=null;}
+      if(homePage!=='image')return;
+      if(clip&&clip.file){aivTakePasted(clip.file);return;}
+      if(!aivPasted)aivPasteSay(clip?'No picture is copied yet. Copy your screenshot, then tap here.':'Press Ctrl+V to paste, or choose the file below.');
+    });
     const aiMediaFileNode=aivAiNode('aiMediaFile');
     if(aiMediaFileNode)aiMediaFileNode.addEventListener('change',function(){
       aivClearSamplePicture();
@@ -7627,7 +7668,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
-    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Paste the words of the ad, or ask about a scam.\nPicture? Crop out private details. We do not keep the picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
+    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Take a screenshot of the ad, then paste it here.\nWe do not keep your picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
     if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace('\n',' '));el('analyzeBtn').textContent=labels[homePage][1];}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
@@ -7668,23 +7709,36 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();const run=box===input()?el('analyzeBtn'):box.closest('form').querySelector('button[type="submit"]');run.focus({preventScroll:true});/* not the box: that would open the phone keypad */};list.append(b);}}
     el('sampleCloseBtn').focus();
   }
+  // V5157 (Cary): screenshot steps, only for people who ask. Button presses from Apple, Google, Samsung and Microsoft help pages (Dec 28, 2026).
+  const SHOT_STEPS=[
+    ['iPhone',['Open what you want to check.','Press the side button and Volume Up together, then let go. (Older iPhone with a Home button: press Home and the side button.)','Come back here and tap Choose the picture. It is with your photos.']],
+    ['Android phone (Samsung, Motorola, Google and others)',['Open what you want to check.','Press Power and Volume Down together, then let go.','Come back here and tap Choose the picture. It is with your photos.']],
+    ['Computer',['Open what you want to check.','Windows: press Windows + Shift + S, then drag across it. Mac: press Control + Shift + Command + 4, then drag across it.','Come back here and paste it: Ctrl + V, or Command + V on a Mac.']]];
+  function homeShotHelp(){
+    const page=homePage,ua=navigator.userAgent||'',mine=/iPhone|iPad|iPod/.test(ua)?0:/Android/.test(ua)?1:2;
+    setSampleChooserOpen(true);setText('sampleChooserTitle','How to take a screenshot');el('sampleChooserIntro').textContent=mine===2?'Three steps.':'Three steps. If your phone offers Copy, you can copy the picture and tap Paste instead.';el('sampleBackBtn').hidden=true;
+    const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList shotHelp';
+    SHOT_STEPS.forEach(([name,steps],i)=>{const d=document.createElement('details'),t=document.createElement('summary'),ol=document.createElement('ol');d.open=i===mine;t.textContent=name;for(const step of steps){const li=document.createElement('li');li.textContent=step;ol.append(li);}d.append(t,ol);list.append(d);});
+    const pick=document.createElement('button');pick.type='button';pick.className='shotPick';pick.textContent='Choose the picture';
+    pick.onclick=()=>{closeSampleChooser();const file=el(page==='image'?'aiMediaFile':'adPictureFile');if(page!=='image')file.value='';file.click();};
+    list.append(pick);el('sampleCloseBtn').focus();
+  }
   function homeBoxControls(){
     function act(kind,box,key){if(kind==='Samples'){homeSamples(box,key);return;}if(kind==='Clear'){if(box===input()){aivEndPictureRead();homeWordsTurn++;el('homeWordsResult').hidden=true;clearInput();setText('lastAction','');}else {box.value='';box.dispatchEvent(new Event('input',{bubbles:true}));if(box.id==='howToJob')el('howToResult').hidden=true;}homeCounts();aivBoxFocus(box);return;}
       if(kind==='Copy'){navigator.clipboard.writeText(box.value).catch(()=>{box.readOnly=true;/* no keypad */box.focus();box.select();document.execCommand('copy');box.blur();box.readOnly=false;});return;}
-      navigator.clipboard.readText().then(t=>{box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{box.focus();});
+      const adPage=key==='ad-scams'&&aivAdPictureRead;(adPage?aivReadClip():navigator.clipboard.readText().then(text=>({file:null,text}))).then(({file,text:t})=>{if(file){if(homePage===key)aivAdPictureRead(file);return;}box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{box.focus();});
     }
     for(const [id,kind]of [['clearBtn','Clear'],['copyBtn','Copy'],['pasteBtn','Paste'],['sampleBtn','Samples']]){const old=el(id),b=old.cloneNode(true);old.replaceWith(b);b.textContent=kind;b.onclick=()=>act(kind,input(),homePage);}
     const row=document.createElement('div');row.className='homeBoxTools';for(const id of ['clearBtn','copyBtn','pasteBtn','sampleBtn'])row.append(el(id));el('analyzeBtn').after(row);
     for(const [id,key]of [['howToJob','how-to-videos']]){const box=el(id),row=document.createElement('div');row.className='homeBoxTools';for(const kind of ['Clear','Copy','Paste','Samples']){const b=document.createElement('button');b.type='button';b.textContent=kind;b.onclick=()=>act(kind,box,key);row.append(b);}box.closest('form').append(row);}
-    const media=document.createElement('button');media.type='button';media.textContent='Samples';media.className='homeMediaSamples';media.onclick=()=>{setSampleChooserOpen(true);renderAiSampleIdeas();};el('aiMediaCheck').append(media);
+    const media=document.createElement('button');media.type='button';media.textContent='Samples';media.className='homeMediaSamples';media.onclick=()=>{setSampleChooserOpen(true);renderAiSampleIdeas();};const tools=document.createElement('div');tools.className='imageTools';tools.append(document.querySelector('#aiMediaCheck .shotHelpBtn'),media);el('aiMediaCheck').append(tools);
   }
   async function aivLoadVisits(){try{const r=await fetch(BACKEND_BASE_URL+'/analytics/visits',{cache:'no-store',headers:aivReviewAdminHeaders()}),root=el('visitSummary');if(!r.ok){root.textContent='Visits could not be read.';return;}const d=await r.json();root.replaceChildren();const add=(title,labels,cells)=>{const h=document.createElement('h2');h.textContent=title;const table=document.createElement('table'),line=(tag,values)=>{const tr=document.createElement('tr');for(const v of values){const c=document.createElement(tag);c.textContent=String(v);tr.append(c);}table.append(tr);};line('th',labels);for(const row of d.days)line('td',cells(row));root.append(h,table);};add('Visits',['Day (Eastern)','Opened','Tapped','Used','Left','Answer Pages opened','Went on to ask'],r=>[r.day,r.opened,r.tapped,r.used,r.left,r.answers,r.asked]);add('Home page buttons tapped',['Day (Eastern)','Questions','How-To Videos','Forms','Images & Videos','Ad Scams','Scriptures','Popular answers'],r=>[r.day,...['questions','how-to-videos','forms','images-videos','ad-scams','scriptures','answers'].map(k=>r.buttons[k])]);if(d.memoryMb){const m=document.createElement('p');m.textContent='Server memory now '+d.memoryMb.now+' MB, most since start '+d.memoryMb.peak+' MB (limit 512 MB).';root.append(m);}}catch(_){}}
   function aivHomeInit(){
     if(aivPrivateAdminPage())return;
     el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
-    el('sampleBtn').textContent='Samples';el('adPictureBtn').textContent='Upload a picture of the ad';
-    // The full privacy explanation precedes the chooser and remains after its status changes.
-    const ad=document.querySelector('.adPictureRow');el('informationModePanel').prepend(ad);
+    el('sampleBtn').textContent='Samples';
+    document.querySelectorAll('.shotHelpBtn').forEach(b=>{b.onclick=homeShotHelp;});
     el('homeCheckVideo').href=BACKEND_BASE_URL+'/check-video'+(aivOursDevice()?'?ours=1':'');
     homeBoxControls();
     
@@ -7782,10 +7836,8 @@ body:not(.aivReviewOnly) .homeBoxTools{margin:8px 0 14px}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit{padding:15px!important;margin-top:6px!important;margin-bottom:8px!important}
 #howToForm label{margin-bottom:6px!important}
 body:not(.aivReviewOnly) .informationInputBox .meta{min-height:0}body:not(.aivReviewOnly) #lastAction:empty{display:none}body[data-home-page="scriptures"] [data-home-view] .homeCard{margin:6px 0 16px;padding:12px!important}
-/* Ad Scams: the picture button, then the box */
-body[data-home-page="ad-scams"] #informationModePanel{display:flex!important;flex-direction:column}body[data-home-page="ad-scams"] .adPictureRow{display:contents}
-
-body[data-home-page="ad-scams"] .adPictureStatus{margin:0 0 8px!important}body[data-home-page="ad-scams"] #input{min-height:86px!important;max-height:calc(100vh - 418px)!important}body[data-home-page="scriptures"] #input{max-height:calc(100vh - 344px)!important}
+/* Ad Scams */
+body[data-home-page="ad-scams"] #input{min-height:86px!important;max-height:calc(100vh - 418px)!important}body[data-home-page="scriptures"] #input{max-height:calc(100vh - 344px)!important}
 body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools button{font-size:14px!important;padding:10px 0!important}
 /* Check an Image: the title already says it, so the second heading is left out */
 body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro+.aiMediaIntro{display:none}
@@ -7794,11 +7846,17 @@ body:not(.aivReviewOnly) #aiMediaButton{font-size:21px!important;padding:15px 6p
 /* v5144: every green button has the same width and place as the front page buttons */
 body:not(.aivReviewOnly){--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){body:not(.aivReviewOnly){--homeBtn:372px}}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit,body:not(.aivReviewOnly) #aiMediaButton{width:var(--homeBtn)!important;max-width:none!important;flex:0 0 auto!important;margin-left:calc(50% - var(--homeBtn)/2)!important;margin-right:0!important}
+body:not(.aivReviewOnly) .aiPasteBox{display:flex;align-items:center;justify-content:center;width:100%;height:110px;box-sizing:border-box;margin:0 0 10px;padding:8px 14px;background:#fff;border:2px dashed #6d8ca3;border-radius:14px;color:#4b6475;font:20px/1.35 Georgia,serif;text-align:center;cursor:pointer;box-shadow:none}
+.aiPasteBox img{max-width:100%;max-height:92px;object-fit:contain}.aiPasteBox [hidden]{display:none}.aiPasteBox:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
 /* v5157 (Cary): every tool page fits one screen. Back shares the title's line; Check an Image says its title once. */
 .srOnlyV5157{position:absolute!important;width:1px;height:1px;margin:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-body:not(.aivReviewOnly) .adPictureBtn{display:block;width:var(--homeBtn);margin:0 auto 10px;box-sizing:border-box;font:700 21px/1.2 Arial,sans-serif;padding:13px 6px;border-radius:15px}
-body:not(.aivReviewOnly) .adPictureRow{margin:0 0 2px}body:not(.aivReviewOnly) .adPictureStatus:empty{display:none}
-body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro+.aiMediaIntro{display:none}
+body:not(.aivReviewOnly) .adPictureBtn[hidden]{display:none!important}body:not(.aivReviewOnly) .adPictureRow{margin:0 0 4px;text-align:center}body:not(.aivReviewOnly) .adPictureStatus:empty{display:none}
+body:not(.aivReviewOnly) .shotHelpBtn{display:block;margin:0 auto 8px;padding:9px 14px;min-height:44px;background:none;border:0;box-shadow:none;color:#fff;font:18px/1.3 Georgia,serif;text-decoration:underline;cursor:pointer}body:not(.aivReviewOnly) .aiMediaBody .shotHelpBtn{color:#164b78}
+.shotHelp details{background:#fff;border:1px solid #c8d8e4;border-radius:10px;margin:0 0 9px;padding:4px 14px;color:#17354c}.shotHelp summary{cursor:pointer;padding:10px 0;font:700 19px/1.3 Arial,sans-serif}.shotHelp ol{margin:0 0 10px;padding-left:26px;font:19px/1.45 Georgia,serif}.shotHelp li{margin:6px 0}
+.shotHelp .shotPick{display:block;width:100%;padding:15px;border:0;border-radius:15px;background:#188744;color:#fff;font:700 21px/1.2 Arial,sans-serif;cursor:pointer}
+body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro{display:none}
+body[data-home-page="image"] .aiMediaLimit{font-size:15px!important}@media(max-width:480px){body[data-home-page="image"] .aiMediaLimit{display:none}body:not(.aivReviewOnly)[data-home-page="image"] #aivLegalFooter{font-size:13px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}}
+.imageTools{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 10px}body:not(.aivReviewOnly) .imageTools .shotHelpBtn{margin:0;padding:9px 0;color:#164b78;text-align:left}.imageTools .homeMediaSamples{margin:0!important}
 @media(min-width:481px){#viewHeading:not([hidden]){display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline}#viewTitle{margin:8px 0 12px!important}
 body[data-home-page="ad-scams"]:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input{height:130px!important;min-height:130px!important}}
 @media(max-width:480px){body:not(.aivReviewOnly)[data-home-page="ad-scams"] #aivLegalFooter,body:not(.aivReviewOnly)[data-home-page="scriptures"] #aivLegalFooter{font-size:13px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}}
