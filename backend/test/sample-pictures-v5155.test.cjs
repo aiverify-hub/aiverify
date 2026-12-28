@@ -30,6 +30,6 @@ test('"Know another source?" is left off Scriptures answers and kept on the rest
 });
 test('a sample is checked without File or DataTransfer, and lets go when a file is chosen',()=>{
   const code=cut('async function aivCheckSamplePicture(','  function aivMediaFacts(');a.doesNotMatch(code,/new File\(|DataTransfer/);
-  const run=(truth,files)=>vm.runInNewContext('let aivSampleTruth=T;'+cut('function aivPickedMedia(','  function aivMediaRequestCurrent(')+';aivPickedMedia()',{T:truth,aivAiNode:()=>({files})});
-  a.equal(run({file:'s'},['own']),'s');a.equal(run({file:null},['own']),null);a.equal(run(null,['own']),'own');a.equal(run(null,[]),null);
+  const run=(truth,files,pasted)=>vm.runInNewContext('let aivSampleTruth=T,aivPasted=G;'+cut('function aivPickedMedia(','  function aivMediaRequestCurrent(')+';aivPickedMedia()',{T:truth,G:pasted||null,aivAiNode:()=>({files})});
+  a.equal(run({file:'s'},['own']),'s');a.equal(run({file:null},['own']),null);a.equal(run(null,['own']),'own');a.equal(run(null,[]),null);a.equal(run(null,['own'],'pasted'),'pasted');a.equal(run({file:'s'},[],'pasted'),'s');
 });
