@@ -6892,7 +6892,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
 
   // Makes a picture read still under way out of date, and takes its waiting cartoon away at once.
   let aivStopPictureWait=null;
-  function aivEndPictureRead(){window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1;const stop=aivStopPictureWait;aivStopPictureWait=null;if(stop)stop();}
+  function aivEndPictureRead(){window.aivPasteTurn=(window.aivPasteTurn||0)+1;window.aivAdPictureTurn=(window.aivAdPictureTurn||0)+1;const stop=aivStopPictureWait;aivStopPictureWait=null;if(stop)stop();}
   async function newAnalyze(){
     aivEndPictureRead(); // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
@@ -7286,6 +7286,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   let aivActiveMediaRequest=null;
   let aivMediaRequestSequence=0;
   function aivInvalidateMediaRequest(){
+    window.aivPasteTurn=(window.aivPasteTurn||0)+1; // a paste still on its way is out of date
     const old=aivActiveMediaRequest;aivActiveMediaRequest=null;
     if(old){old.controller.abort();activeScanEventIds=[];}
     const review=aivAiNode('aiMediaReviewPanel');if(review){review.hidden=true;review.innerHTML='';}
@@ -7462,7 +7463,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
 
         aivEndPictureRead();const turn=window.aivAdPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'';
         let tokenBefore=null;
-        const stillCurrent=function(){return turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
+        const stillCurrent=function(){return homePage==='ad-scams'&&turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
         adPictureBtn.disabled=true;aivStopPictureWait=aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
         try{
           if(!activeTesterSession)await aivStartGuest();
@@ -7495,8 +7496,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       event.preventDefault();if(homePage==='image')aivTakePasted(file);else if(aivAdPictureRead)aivAdPictureRead(file);
     });
     bind('aiPasteBox',async function(){
-      let clip;try{clip=await aivReadClip();}catch(_e){clip=null;}
-      if(homePage!=='image')return;
+      const current=aivPasteTicket(null);let clip;try{clip=await aivReadClip();}catch(_e){clip=null;}
+      if(homePage!=='image'||!current())return;
       if(clip&&clip.file){aivTakePasted(clip.file);return;}
       if(!aivPasted)aivPasteSay(clip?'No picture is copied yet. Copy your screenshot, then tap here.':'Press Ctrl+V to paste, or choose the file below.');
     });
@@ -7663,6 +7664,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     el('homeNavigation').hidden=homePage!=='home';el('viewHeading').hidden=homePage==='home';el('viewTitle').textContent=titles[homePage];el('viewBack').href=homePage==='image'?'#images-videos':'#home';
     document.querySelectorAll('[data-home-view]').forEach(n=>n.hidden=n.dataset.homeView!==homePage);
     for(const [id,page]of [['aivHelpContacts','help'],['aboutScriptures','about'],['overallTesterFeedback','feedback']]){const n=el(id);n.hidden=page!==homePage;if(!n.hidden)n.querySelector('details').open=true;}
+    aivEndPictureRead(); // leaving the page stops a paste or a picture still being read
     homeWordsTurn++;if(el('lastAction').textContent==='Looking\u2026')setText('lastAction',''); // leaving the page stops a word search still under way
     if(document.querySelector('#homeWordsResult .aivWait'))el('homeWordsResult').hidden=true;
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
@@ -7723,10 +7725,15 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     pick.onclick=()=>{closeSampleChooser();const file=el(page==='image'?'aiMediaFile':'adPictureFile');if(page!=='image')file.value='';file.click();};
     list.append(pick);el('sampleCloseBtn').focus();
   }
+  // A phone may take a moment to hand over what was copied. If anything changed meanwhile, that paste is dropped.
+  function aivPasteTicket(box){
+    const who=()=>typeof activeTesterSession==='undefined'?null:activeTesterSession,turn=window.aivPasteTurn=(window.aivPasteTurn||0)+1,page=homePage,was=box?box.value:'',me=who();
+    return()=>turn===window.aivPasteTurn&&page===homePage&&(!box||box.value===was)&&(!me||me===who());
+  }
   function homeBoxControls(){
     function act(kind,box,key){if(kind==='Samples'){homeSamples(box,key);return;}if(kind==='Clear'){if(box===input()){aivEndPictureRead();homeWordsTurn++;el('homeWordsResult').hidden=true;clearInput();setText('lastAction','');}else {box.value='';box.dispatchEvent(new Event('input',{bubbles:true}));if(box.id==='howToJob')el('howToResult').hidden=true;}homeCounts();aivBoxFocus(box);return;}
       if(kind==='Copy'){navigator.clipboard.writeText(box.value).catch(()=>{box.readOnly=true;/* no keypad */box.focus();box.select();document.execCommand('copy');box.blur();box.readOnly=false;});return;}
-      const adPage=key==='ad-scams'&&aivAdPictureRead;(adPage?aivReadClip():navigator.clipboard.readText().then(text=>({file:null,text}))).then(({file,text:t})=>{if(file){if(homePage===key)aivAdPictureRead(file);return;}box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{box.focus();});
+      const current=aivPasteTicket(box),adPage=key==='ad-scams'&&aivAdPictureRead;(adPage?aivReadClip():navigator.clipboard.readText().then(text=>({file:null,text}))).then(({file,text:t})=>{if(!current())return;if(file){aivAdPictureRead(file);return;}box.value=t;box.dispatchEvent(new Event('input',{bubbles:true}));aivBoxFocus(box);}).catch(()=>{if(current())box.focus();});
     }
     for(const [id,kind]of [['clearBtn','Clear'],['copyBtn','Copy'],['pasteBtn','Paste'],['sampleBtn','Samples']]){const old=el(id),b=old.cloneNode(true);old.replaceWith(b);b.textContent=kind;b.onclick=()=>act(kind,input(),homePage);}
     const row=document.createElement('div');row.className='homeBoxTools';for(const id of ['clearBtn','copyBtn','pasteBtn','sampleBtn'])row.append(el(id));el('analyzeBtn').after(row);

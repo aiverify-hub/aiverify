@@ -35,3 +35,13 @@ test('screenshot steps show only when asked for, on both pages, and always offer
 test('Check a Video: no paragraph above the box, and the version is under the page',()=>{
  const v=fs.readFileSync(path.join(__dirname,'../modules/check-video/page.html'),'utf8');a.doesNotMatch(v,/introMain/);a.ok(v.indexOf('id="verLine"')>v.indexOf('class="legalFoot"'));
 });
+test('a paste that arrives late is dropped after typing, Clear, a new page, a new file or a new sign-in',()=>{
+ const vm=require('node:vm'),make=()=>{const ctx={window:{},homePage:'ad-scams',activeTesterSession:{id:1}};vm.createContext(ctx);vm.runInContext(cut('  function aivPasteTicket(','  function homeBoxControls(){')+';this.ticket=aivPasteTicket;',ctx);return ctx;};
+ let c=make(),box={value:''},ok=c.ticket(box);a.equal(ok(),true);box.value='typed';a.equal(ok(),false);
+ c=make();ok=c.ticket(null);c.homePage='questions';a.equal(ok(),false);
+ c=make();ok=c.ticket(null);c.activeTesterSession={id:2};a.equal(ok(),false);
+ c=make();c.activeTesterSession=null;ok=c.ticket(null);c.activeTesterSession={id:1};a.equal(ok(),true,'first guest sign-in is not a change');
+ c=make();ok=c.ticket(null);const second=c.ticket(null);a.equal(ok(),false);a.equal(second(),true);
+ for(const f of ['aivEndPictureRead','aivInvalidateMediaRequest'])a.match(html,new RegExp('function '+f+'\\(\\)\\{\\s*window\\.aivPasteTurn='));
+ a.match(cut('  function homeRoute(){','homeLoadScan(homePage)'),/aivEndPictureRead\(\);/);a.match(html,/stillCurrent=function\(\)\{return homePage==='ad-scams'&&/);
+});
