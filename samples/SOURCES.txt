@@ -1,0 +1,9 @@
+SAMPLE PICTURES for Check an Image. No recognizable people.
+
+REAL PHOTOS (public domain, U.S. government work), from Wikimedia Commons:
+bison.jpg: Bison in Yellowstone River (8371460424).jpg. By Yellowstone National Park from Yellowstone NP, USA, taken 2012-07-31. https://commons.wikimedia.org/wiki/File:Bison_in_Yellowstone_River_(8371460424).jpg
+eagle.jpg: Alaska - Lisa Hupp - bald eagle (24610551234).jpg. By Lisa Hupp, taken 2014-01-09. https://commons.wikimedia.org/wiki/File:Alaska_-_Lisa_Hupp_-_bald_eagle_(24610551234).jpg
+geyser.jpg: A raven flies by as Old Faithful erupts (35596283872).jpg. By Yellowstone National Park, taken 2017-06-24. https://commons.wikimedia.org/wiki/File:A_raven_flies_by_as_Old_Faithful_erupts_(35596283872).jpg
+
+MADE FOR AIVERIFY WITH AI (OpenAI image tool, Dec 26, 2026):
+cat.jpg, moose.jpg, cabin.jpg

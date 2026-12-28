@@ -5,9 +5,9 @@ const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),i=htm
 const ask=new Function('homePictureQuestion',html.slice(i,html.indexOf('function homeShownInput',i))+';return homeQuestion')('Is this ad a scam?');
 test('a passage typed on the Scriptures screen is sent as it is',()=>{
  for(const q of ['Psalm 23','John 3:16','1 John 4:8-10','Song of Solomon 2:1','Matt. 5:3-12','Genesis 1','psalm 91?'])a.equal(ask(q,'scriptures'),q);
- for(const q of ['Is 7 a holy number?','forgiveness','top 10','Chapter 7','Room 12'])a.match(ask(q,'scriptures'),/Answer using Scriptures\.$/,q);
+ for(const q of ['Is 7 a holy number?','top 10','Chapter 7','Room 12'])a.match(ask(q,'scriptures'),/Answer using Scriptures\.$/,q);
  for(const q of ['Ps. 23','ps 23','Exodus 20:1-17','2 Tim 1:7','Rev 21:4','1 Enoch 1:9','Philemon 1:6'])a.equal(ask(q,'scriptures'),q);
- a.equal(ask('How do I pray?','scriptures'),'How do I pray? Answer using Scriptures.');
+ a.equal(ask('forgiveness','scriptures'),'What do Scriptures say about forgiveness?'); a.equal(ask('How do I pray?','scriptures'),'How do I pray? Answer using Scriptures.');
 });
 const inside=code=>JSON.parse(execFileSync(process.execPath,['-e',`
  const fs=require('fs'),path=require('path'),M=require('module'),http=require('http');http.Server.prototype.listen=function(){return this;};console.log=()=>{};

@@ -620,6 +620,12 @@ function tidyAnswer(a) {
   return scripText(sents.slice(0, 2).join('').trim());
 }
 function answerForm(a) { return /^not\s+settled\b/i.test(a) ? 'differ' : /^scriptures\s+do\s+not\b/i.test(a) ? 'silent' : 'says'; }
+// The engine marks most clarification replies (r.clarification); this catches one that came without the mark. A question
+// followed by its answer ("Can anyone earn salvation? No, it is a gift.") is a real answer.
+function questionBack(a) {
+  const s = String(a || '').trim(); if (!/\?["'”’)]*$/.test(s)) return false;
+  return !/[.!](?:\s|$)/.test(s) || /\b(?:do you mean|more (?:detail|information|context)|please (?:tell|say|give|clarify|name))\b/i.test(s);
+}
 async function answerTeachings(ctx, teachings) {
   return mapLimit(teachings, 2, async t => {
     const question = scripText(t.question || ('Is it true that ' + String(t.teaching).replace(/[.]+$/, '') + '?'));
@@ -630,6 +636,8 @@ async function answerTeachings(ctx, teachings) {
     if (r && r.cache === 'HIT') { try { ctx.budget.settle(led, 0); } catch (_e) {} } // a saved answer costs nothing
     if (!r || !r.ok) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: r && r.error || '' });
     const answer = tidyAnswer(r.answer);
+    // A question back to the viewer ("Which part of Scriptures do you mean?") is not an answer: a video cannot reply (Dec 23, 20-video test).
+    if (r.clarification || questionBack(answer)) return Object.assign(base, { answer: NO_FAITH_ANSWER, form: 'none', scriptures: [], answerError: 'the engine asked a question back' });
     return Object.assign(base, { answer, form: answerForm(answer), scriptures: r.scriptures || [], moreScriptures: r.moreScriptures || [], answerRoute: r.route || '', answerCache: r.cache || '' });
   });
 }
@@ -1219,4 +1227,4 @@ function saveSourceSuggestion(dir, s) {
   try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(path.join(dir, 'source-suggestions.jsonl'), JSON.stringify({ at: new Date().toISOString(), url: u.toString(), publisher: publishers.describe(u.toString()).publisher, note, runId }) + '\n'); return true; } catch (_e) { return false; }
 }
 
-module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { callClaude, partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, scripText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };
+module.exports = { createCheckVideo, parseYouTubeUrl, judgePrompt, claimPrompt, DEFAULTS, VERDICT_LABEL, _internal: { questionBack, callClaude, partsConflict, budgetDay, createBudget, gatherEvidence, judgeClaim, extractClaims, FALLBACK_STATE, mapLimit, claimNumbersMissing, nameFixesResolved, verifyBacked, verifyFalse, repairClaim, buildClaim, detailPrompt, clipWords, userText, scripText, withheldText, ABSENCE_RE, PURE_ABSENCE_RE } };

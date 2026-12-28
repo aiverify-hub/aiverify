@@ -39,7 +39,7 @@ function result(job,deps){
  if(never)return {ok:true,job,url:'',safety:never,answer:never};
  let safety='';
  if(/\b(?:gas|propane)\b/i.test(job))safety='If you smell gas, leave and call the gas company or 911 from outside.';
- else if(/\b(?:electrical|electric|wiring|wire|outlet|breaker|light\s+switch|ceiling fan|dimmer|thermostat|water heater)\b/i.test(job))safety='Turn off the breaker first.';
+ else if(/\b(?:electrical|electric|wiring|wire|outlet|breaker|light\s+switch|ceiling fan|dimmer|thermostat|water heater)\b/i.test(job))safety='Turn off the breaker first, and make sure the power is off.';
  else if(/\b(?:jack|jacking|flat tire|under\s+(?:a|the|my)\s+car)\b/i.test(job))safety='Never get under a car supported only by a jack; use rated jack stands on level ground.';
  else if(/\b(?:ladder|roof|rooftop)\b/i.test(job))safety='Use a stable ladder on level ground; avoid roof work without proper fall protection.';
  else if(/\b(?:chemicals?|bleach|ammonia|solvent|acid|pesticide|drain cleaner|weeds?|termites|roach(?:es)?|mold|mildew|bed\s?bugs)\b/i.test(job))safety='Follow the product label, ventilate the area, and never mix chemicals.';
