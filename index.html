@@ -7627,7 +7627,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
-    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Paste the words of the ad, or ask about a scam.\nPicture? Crop out private details. We do not keep it.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
+    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Paste the words of the ad, or ask about a scam.\nPicture? Crop out private details. We do not keep the picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
     if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace('\n',' '));el('analyzeBtn').textContent=labels[homePage][1];}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});

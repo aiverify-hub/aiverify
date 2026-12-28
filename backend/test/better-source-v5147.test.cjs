@@ -24,6 +24,6 @@ test('Scan Review shows it as plain words and lists it with the flagged scans',(
 test('the line is under regular answers, apart from the ratings',()=>{
   a.match(html,/if\(containerId==='responseReviewPanel'&&!aivScriptureAnswer\(visibleNode\)\)node\.appendChild\(aivBetterSource\(ids\[0\]\)\);\r?\n\s*const rateDetails/);a.match(html,/title\.textContent='Know another source\?'/);
 });
-test('phones: Back is top right, and the picture note still names Anthropic before the upload button',()=>{
-  a.match(html,/@media\(max-width:480px\)\{[\s\S]{0,200}#viewBack\{position:absolute;top:10px;right:14px/);a.match(html,/short\.textContent='Pictures go to Anthropic, our AI provider, to be read\. The words are saved with your scan\. Crop out private details first\.';ad\.prepend\(short,notice\)/);
+test('phones: Back is top right (the picture note moved to the legal page: Cary, Dec 28, see one-screen-v5157)',()=>{
+  a.match(html,/@media\(max-width:480px\)\{[\s\S]{0,200}#viewBack\{position:absolute;top:10px;right:14px/);
 });
