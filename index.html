@@ -7488,6 +7488,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       adPictureFile.addEventListener('change',function(){return adPictureRead(adPictureFile.files&&adPictureFile.files[0]);});
       aivAdPictureRead=adPictureRead;
     }
+    // Any change in any box (typing, Clear, a sample) makes a paste still on its way out of date.
+    document.addEventListener('input',function(){window.aivPasteTurn=(window.aivPasteTurn||0)+1;},true);
     // Ctrl+V anywhere on Check an Image or Ad Scams takes a copied picture; words paste as always.
     document.addEventListener('paste',function(event){
       if(event.defaultPrevented||(homePage!=='image'&&homePage!=='ad-scams'))return;

@@ -43,5 +43,6 @@ test('a paste that arrives late is dropped after typing, Clear, a new page, a ne
  c=make();c.activeTesterSession=null;ok=c.ticket(null);c.activeTesterSession={id:1};a.equal(ok(),true,'first guest sign-in is not a change');
  c=make();ok=c.ticket(null);const second=c.ticket(null);a.equal(ok(),false);a.equal(second(),true);
  for(const f of ['aivEndPictureRead','aivInvalidateMediaRequest'])a.match(html,new RegExp('function '+f+'\\(\\)\\{\\s*window\\.aivPasteTurn='));
+ a.match(html,/document\.addEventListener\('input',function\(\)\{window\.aivPasteTurn=/);
  a.match(cut('  function homeRoute(){','homeLoadScan(homePage)'),/aivEndPictureRead\(\);/);a.match(html,/stillCurrent=function\(\)\{return homePage==='ad-scams'&&/);
 });
