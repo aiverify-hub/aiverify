@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5156</title>
+<title>AIVerify | FE_AIV_v5157</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -1113,7 +1113,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
  <a id="homeCheckVideo" href="#"><strong>Check a Video</strong><br>Check what a video says.</a>
 </section>
 <section data-home-view="how-to-videos" hidden>
- <form id="howToForm"><label for="howToJob">What do you want to learn to do?</label><textarea id="howToJob" maxlength="1000" required></textarea><button class="homeSubmit" type="submit">Find Videos</button></form>
+ <form id="howToForm"><label for="howToJob" class="srOnlyV5157">What do you want to learn to do?</label><textarea id="howToJob" maxlength="1000" placeholder="What do you want to learn to do?" required></textarea><button class="homeSubmit" type="submit">Find Videos</button></form>
  <div id="howToResult" class="homeCard" role="status" tabindex="-1" hidden></div>
 </section>
 <section data-home-view="scriptures" hidden>
@@ -1137,9 +1137,9 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5156</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5157</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
-      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite">Want to check an ad you saw on social media or anywhere else? Upload a screenshot. AIVerify sends the picture to Anthropic, our AI provider, to read its words, then checks them for scam signs. AIVerify does not save the picture; the words read from an ad are kept with your scan, like typed words. Crop out private details first.</div></div>
+      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn">Check a picture of an ad</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
     </div>
   </div>
 </div>
@@ -1148,7 +1148,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   <div id="aiMediaCheck" class="aiMediaCheck">
     <div class="aiMediaHeading">Check for AI Creation <span class="aiMediaBeta">Beta</span></div>
     <div class="aiMediaBody">
-      <p class="aiMediaIntro">Upload an image or audio file to check for evidence that it was generated or altered using AI.</p>
+      <p class="aiMediaIntro">Upload a picture or audio file to see if AI may have made or changed it.</p>
       <p class="aiMediaIntro"><strong>AI image and audio checking are active in this beta.</strong></p>
       <input id="aiMediaFile" class="aiMediaFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav">
       <div class="aiMediaActions"><button type="button" id="aiMediaButton" class="aiMediaButton">Check for AI Creation</button><span class="aiMediaLimit">JPEG, PNG, GIF, WebP, MP3, or WAV — maximum 8 MB</span></div>
@@ -1249,7 +1249,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5156";
+  const FRONTEND_VERSION="FE_AIV_v5157";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -7422,7 +7422,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     // A reply that comes back after the visitor typed, cleared, started another check or changed access is ignored.
     const adPictureBtn=aivAiNode('adPictureBtn'),adPictureFile=aivAiNode('adPictureFile');
     if(adPictureBtn&&adPictureFile){
-      let adPictureIntro=(aivAiNode('adPictureStatus')||{}).textContent||'';
+      
       const adPictureSay=function(t){const n=aivAiNode('adPictureStatus');if(n)n.textContent=t;};
       const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',aivEndPictureRead);
       const typedNode=document.getElementById('input');if(typedNode)typedNode.addEventListener('input',aivEndPictureRead);
@@ -7433,29 +7433,29 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
         if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
         // Taken before any wait: typing, Clear, any check (button or Enter) or a change of access makes this read out of date.
-        if(document.querySelector('.adPicturePrivacy'))adPictureIntro=''; // the full notice is already on the page
+
         aivEndPictureRead();const turn=window.aivAdPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'';
         let tokenBefore=null;
         const stillCurrent=function(){return turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
         adPictureBtn.disabled=true;aivStopPictureWait=aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
         try{
           if(!activeTesterSession)await aivStartGuest();
-          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
+          if(!stillCurrent()){adPictureSay('');return;}
           tokenBefore=aivSessionHeaders()['x-aiv-session']||'';
           const base64=await aivReadFileBase64(file);
-          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
+          if(!stillCurrent()){adPictureSay('');return;}
           const headers=aivSessionHeaders();headers['content-type']='application/json';
           if(homeVisits)homeVisits.use('ad-picture');
           const res=await fetch(BACKEND_BASE_URL+'/scan-ad-picture',{method:'POST',cache:'no-store',mode:'cors',headers:headers,body:JSON.stringify({mimeType:file.type,base64:base64,ours:aivOursDevice()})});
           const data=await res.json().catch(function(){return {};});
-          if(!stillCurrent()){adPictureSay(adPictureIntro);return;}
+          if(!stillCurrent()){adPictureSay('');return;}
           if(!res.ok||!data.ok){adPictureSay(data.error||'The picture could not be read just now. Please try again.');return;}
           homePictureQuestion=sanitizeInputForAnalyze(String(data.question).trim());box.value=data.question;box.dispatchEvent(new Event('input',{bubbles:true}));
           adPictureSay(data.cut?'The ad has more words than could be copied; the words read are in the box above and are being checked.':'The words from the picture are in the box above and are being checked.');
           const go=document.getElementById('analyzeBtn');if(go)go.click();
           const shown=(aivAiNode('adPictureStatus')||{}).textContent;
-          setTimeout(function(){const n=aivAiNode('adPictureStatus');if(n&&n.textContent===shown)n.textContent=adPictureIntro;},15000);
-        }catch(_e){if(stillCurrent())adPictureSay('The picture could not be read just now. Please try again.');else adPictureSay(adPictureIntro);}
+          setTimeout(function(){const n=aivAiNode('adPictureStatus');if(n&&n.textContent===shown)n.textContent='';},15000);
+        }catch(_e){if(stillCurrent())adPictureSay('The picture could not be read just now. Please try again.');else adPictureSay('');}
         finally{adPictureBtn.disabled=false;}
       });
     }
@@ -7627,7 +7627,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
-    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Or paste the words of the ad, or ask about a scam','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
+    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Paste the words of the ad, or ask about a scam.\nPicture? Crop out private details. We do not keep it.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
     if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace('\n',' '));el('analyzeBtn').textContent=labels[homePage][1];}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
@@ -7684,7 +7684,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
     el('sampleBtn').textContent='Samples';el('adPictureBtn').textContent='Upload a picture of the ad';
     // The full privacy explanation precedes the chooser and remains after its status changes.
-    const ad=document.querySelector('.adPictureRow'),notice=document.createElement('p');notice.className='adPicturePrivacy';notice.textContent=el('adPictureStatus').textContent;const short=document.createElement('p');short.className='adPictureShort';short.textContent='Pictures go to Anthropic, our AI provider, to be read. The words are saved with your scan. Crop out private details first.';ad.prepend(short,notice);el('adPictureStatus').textContent='';el('informationModePanel').prepend(ad);
+    const ad=document.querySelector('.adPictureRow');el('informationModePanel').prepend(ad);
     el('homeCheckVideo').href=BACKEND_BASE_URL+'/check-video'+(aivOursDevice()?'?ours=1':'');
     homeBoxControls();
     
@@ -7750,7 +7750,7 @@ body:not(.aivReviewOnly) .actionButtons{display:block!important;width:100%!impor
 body:not(.aivReviewOnly) .homeBoxTools{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;width:100%;margin:10px 0 18px}
 body:not(.aivReviewOnly) .homeBoxTools button{display:block!important;width:100%!important;min-width:0!important;min-height:46px!important;box-sizing:border-box!important;padding:10px 2px!important;margin:0!important;background:#e6f1f8!important;color:#164b78!important;border:2px solid #a4bfce!important;border-radius:11px!important;text-decoration:none!important;box-shadow:none!important;font:700 15px/1.2 Arial,sans-serif!important;white-space:nowrap!important}body:not(.aivReviewOnly) .homeBoxTools button:first-child{background:#fff!important;color:#333!important;border-color:#8a949c!important}#howToForm label{display:block;margin-bottom:10px}body:not(.aivReviewOnly) .bottomBorder,body:not(.aivReviewOnly) .subjectCountInline{display:none!important}#howToJob,#homeWords{padding:16px!important;border-radius:16px!important}
 #aivLegalFooter{flex:none;font:15px/1.45 Georgia,serif!important;margin:26px auto 0!important;padding:12px 18px 20px!important;width:100%!important;color:#fff!important}#aivLegalFooter p{margin:4px 0!important}
-body:not(.aivReviewOnly) .informationInputBox .meta{min-height:24px;padding:0!important;margin:4px 0 0!important}body:not(.aivReviewOnly) .informationInputBox .meta:not(.nearLimit)>div:first-child{display:none!important}body:not(.aivReviewOnly) #lastAction{font-size:18px!important;line-height:24px!important}.adPicturePrivacy{font:18px/1.45 Georgia,serif}
+body:not(.aivReviewOnly) .informationInputBox .meta{min-height:24px;padding:0!important;margin:4px 0 0!important}body:not(.aivReviewOnly) .informationInputBox .meta:not(.nearLimit)>div:first-child{display:none!important}body:not(.aivReviewOnly) #lastAction{font-size:18px!important;line-height:24px!important}
 body:not(.aivReviewOnly) .aiMediaIntro,body:not(.aivReviewOnly) .aiMediaLimit,body:not(.aivReviewOnly) .aiMediaFile{font-size:18px!important;line-height:1.4!important;max-width:100%;box-sizing:border-box}
 body:not(.aivReviewOnly) .aiMediaHeading{font-size:24px!important}.homeMediaSamples{font:700 18px Arial,sans-serif;padding:12px;margin:12px;border-radius:10px;color:#164b78;background:#e6f1f8}
 body:not(.aivReviewOnly) .emptyAiResult{display:none!important}.homeChoices>a{font-size:20px!important;padding:22px!important}.homeChoices strong{font-size:26px!important}
@@ -7772,7 +7772,7 @@ body[data-home-page="home"] #homeNavigation>a{padding:9px 20px!important;margin-
 body:not(.aivReviewOnly)[data-home-page="home"] #aivLegalFooter{font-size:12px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}
 body[data-home-page="home"] #aivLegalFooter p{margin:3px 0!important}}
 
-.adPictureShort{display:none}
+
 /* v5147: phones: Back is in the top right corner and the box is smaller, so every button shows without scrolling */
 @media(max-width:480px){body:not(.aivReviewOnly):not([data-home-page="home"]) .headerWrap{padding:10px 14px 6px!important}
 #viewBack{position:absolute;top:10px;right:14px;padding:6px 0 6px 14px!important;line-height:32px}
@@ -7782,9 +7782,9 @@ body:not(.aivReviewOnly) .homeBoxTools{margin:8px 0 14px}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit{padding:15px!important;margin-top:6px!important;margin-bottom:8px!important}
 #howToForm label{margin-bottom:6px!important}
 body:not(.aivReviewOnly) .informationInputBox .meta{min-height:0}body:not(.aivReviewOnly) #lastAction:empty{display:none}body[data-home-page="scriptures"] [data-home-view] .homeCard{margin:6px 0 16px;padding:12px!important}
-/* Ad Scams: the short note is above the picture button and the full one is under the box */
+/* Ad Scams: the picture button, then the box */
 body[data-home-page="ad-scams"] #informationModePanel{display:flex!important;flex-direction:column}body[data-home-page="ad-scams"] .adPictureRow{display:contents}
-body[data-home-page="ad-scams"] .adPictureShort{display:block;margin:0 0 6px;color:#fff;font:16px/1.3 Georgia,serif}body[data-home-page="ad-scams"] .adPicturePrivacy{order:3;color:#fff;margin:4px 0 0}
+
 body[data-home-page="ad-scams"] .adPictureStatus{margin:0 0 8px!important}body[data-home-page="ad-scams"] #input{min-height:86px!important;max-height:calc(100vh - 418px)!important}body[data-home-page="scriptures"] #input{max-height:calc(100vh - 344px)!important}
 body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body[data-home-page="ad-scams"]:not(.aivReviewOnly) .homeBoxTools button{font-size:14px!important;padding:10px 0!important}
 /* Check an Image: the title already says it, so the second heading is left out */
@@ -7794,6 +7794,14 @@ body:not(.aivReviewOnly) #aiMediaButton{font-size:21px!important;padding:15px 6p
 /* v5144: every green button has the same width and place as the front page buttons */
 body:not(.aivReviewOnly){--homeBtn:clamp(275px,calc((100vw - 36px)*.8),440px)}@media(min-width:800px){body:not(.aivReviewOnly){--homeBtn:372px}}
 body:not(.aivReviewOnly) #analyzeBtn,body:not(.aivReviewOnly) .homeSubmit,body:not(.aivReviewOnly) #aiMediaButton{width:var(--homeBtn)!important;max-width:none!important;flex:0 0 auto!important;margin-left:calc(50% - var(--homeBtn)/2)!important;margin-right:0!important}
+/* v5157 (Cary): every tool page fits one screen. Back shares the title's line; Check an Image says its title once. */
+.srOnlyV5157{position:absolute!important;width:1px;height:1px;margin:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body:not(.aivReviewOnly) .adPictureBtn{display:block;width:var(--homeBtn);margin:0 auto 10px;box-sizing:border-box;font:700 21px/1.2 Arial,sans-serif;padding:13px 6px;border-radius:15px}
+body:not(.aivReviewOnly) .adPictureRow{margin:0 0 2px}body:not(.aivReviewOnly) .adPictureStatus:empty{display:none}
+body[data-home-page="image"] .aiMediaHeading,body[data-home-page="image"] .aiMediaIntro+.aiMediaIntro{display:none}
+@media(min-width:481px){#viewHeading:not([hidden]){display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline}#viewTitle{margin:8px 0 12px!important}
+body[data-home-page="ad-scams"]:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input{height:130px!important;min-height:130px!important}}
+@media(max-width:480px){body:not(.aivReviewOnly)[data-home-page="ad-scams"] #aivLegalFooter,body:not(.aivReviewOnly)[data-home-page="scriptures"] #aivLegalFooter{font-size:13px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}}
 </style>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->
