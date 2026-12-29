@@ -48200,12 +48200,12 @@ const V5134_ASKS_VERDICT=[
   /^\W*(?:an?\s+)?(?:scam|fraud|legit|legitimate|phishing)(?:\s+or\s+(?:not|an?\s+)?\s*\w*)?\s*[?:]/i,
   /\b(?:real|genuine|true|safe|honest)\s+or\s+(?:an?\s+)?(?:scam|fraud|phishing)\b/i
 ];
-// V5158: narrower: is a given ad, offer, seller, website or message a scam? "Is this claim real?" and "Is the moon landing a fraud?" are not.
+// V5158: narrower: is a given ad, offer, seller, website, message or service a scam? "Is this claim real?" and "Is the moon landing a fraud?" are not.
 function v5158ScamCheck(raw){
   if(!v5134AsksScamVerdict(raw))return false;
   const ask=String(raw||'').replace(/"[^"]*"|\u201C[^\u201D]*\u201D/g,' ');
-  if(/\b(?:ads?|advert(?:isement)?s?|offers?|deals?|listings?|jobs?|company|business|stores?|shops?|sellers?|breeders?|websites?|sites?|charity|giveaway)\b/i.test(ask))return true;
-  return v5133ScamQuestion(ask)&&(/\b(?:e-?mails?|messages?|texts?|calls?|callers?|letters?|links?|invoices?|bills?|checks?|products?|apps?)\b/i.test(ask)||/\b(?:is|are)\s+(?:this|that|it|these|those)\s+(?:an?\s+)?(?:scams?|fraud|legit|legitimate|phishing)\b/i.test(ask));
+  if(/\b(?:ads?|advert(?:isement)?s?|offers?|deals?|listings?|jobs?|company|business|stores?|shops?|sellers?|breeders?|websites?|sites?|links?|charity|giveaway|services?|products?|apps?|e-?mails?|messages?|texts?|calls?|callers?|letters?|invoices?|bills?|checks?)\b/i.test(ask))return true;
+  return v5133ScamQuestion(ask)&&/\b(?:this|that|it|these|those|they|he|she|my|someone|somebody)\b/i.test(ask);
 }
 function v5134AsksScamVerdict(raw){
   // "Is this ad real?" and "Is this real? Post: "..."" ask the same thing without a scam word.

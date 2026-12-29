@@ -7602,7 +7602,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   const homeScanPages=new Set(['questions','forms','ad-scams','scriptures']);
   const homeScanStates=new Map();let homeVisits=null;let homePage='',homeScanPage='questions',homeWordsTurn=0;
   let homePictureLast=null; // the last picture question sent, so Try Again works after a slow or failed check without choosing the picture twice
-  function aivPictureAgainHtml(){return homePictureLast&&homePage==='ad-scams'&&lastAnalyzedInput===homePictureLast?'<button type="button" class="retryAnalysisButton" onclick="window.aivPictureAgain()">Try Again</button>':'';}
+  function aivPictureAgainHtml(){return homePictureLast&&lastAnalyzedInput===homePictureLast?'<button type="button" class="retryAnalysisButton" onclick="window.aivPictureAgain()">Try Again</button>':'';}
   window.aivPictureAgain=function(){const i=input();if(homePage!=='ad-scams'||!homePictureLast||!i)return;homePictureQuestion=homePictureLast;i.value=homePictureLast;newAnalyze();};
   let homePictureQuestion=null; // the exact words our own picture reader put in the box; anything else typed or pasted is wrapped below
   const HOME_LIMITS={forms:9900,scriptures:9900,'ad-scams':9700}; // room for the words the page adds

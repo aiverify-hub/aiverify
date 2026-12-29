@@ -27,10 +27,10 @@ test('a scam check keeps its real answer; a disputed claim still gets the stock 
 test('the scam-check rule covers ads, offers and messages, and leaves other claims alone',()=>{
  const i=server.indexOf('const V5134_THING='),j=server.indexOf('\n}',server.indexOf('function v5134AsksScamVerdict('))+2,k=server.indexOf('function v5133ScamQuestion(');
  const f=new Function(server.slice(k,server.indexOf('\n}',k)+2)+server.slice(i,j)+';return v5158ScamCheck;')();
- for(const q of ['Is this ad a scam? Words copied from the picture: "Puppies $900"','Is this ad real?','Is this a scam? Pay your toll today','Is this email a scam?','Is this website legit?'])a.equal(f(q),true,q);
- for(const q of ['Is this claim real? "Bigfoot exists."','Is this message real? "Bigfoot exists."','Is the moon landing a fraud?','Is Bigfoot a scam or real?','Was there fraud in the 2020 election?','Is this claim real? "This ad is a scam."'])a.equal(f(q),false,q);
+ for(const q of ['Is this ad a scam? Words copied from the picture: "Puppies $900"','Is this ad real?','Is this a scam? Pay your toll today','Is this email a scam?','Is this website legit?','Is this service a scam? "Pay $100 upfront to recover your stolen money."','Is this email real? "Your bank account is locked. Tap here."','Is this investment a scam?','Is this program legit?','Is he a scammer?','Is this message real? "You won. Send $50."'])a.equal(f(q),true,q);
+ for(const q of ['Is this claim real? "Bigfoot exists."','Is the moon landing a fraud?','Is Bigfoot a scam or real?','Was there fraud in the 2020 election?','Is this claim real? "This ad is a scam."'])a.equal(f(q),false,q);
 });
 test('an empty box changes nothing, and a stopped picture check offers Try Again',()=>{
  const s=html.slice(html.indexOf('async function newAnalyze(){'));a.ok(s.indexOf("if(!raw){if(i&&!AIV_PHONE)i.focus();return;}")<s.indexOf('homeAsked=raw===typedOnPage'));
- a.ok(!html.includes('Select Analyze/Enter again'));a.match(html,/Please try again\.<\/div>'\+aivPictureAgainHtml\(\)\+'/);
+ a.ok(!html.includes('Select Analyze/Enter again'));a.ok(!/function aivPictureAgainHtml\(\)\{[^}]*homePage/.test(html),'leaving and coming back keeps the button');a.match(html,/Please try again\.<\/div>'\+aivPictureAgainHtml\(\)\+'/);
 });
