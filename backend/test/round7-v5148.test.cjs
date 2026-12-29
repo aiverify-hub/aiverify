@@ -42,5 +42,8 @@ test('aged flags, safety, health and explicit authority retain required verifica
 test('HTTP caller supplies full request start and preserves normalization, integrity and publication path',()=>{
  a.ok(source.includes('await v3279VerifyFactualBody(input,body,requestState,v3208HttpRequestStart)'));
  // v5151 adds only test exports after this historical boundary; ignore those names and the release label.
- const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'")).replace('v5151PlainFact,v5102ToxicYesPolarity,v5151PlainResponse,v5151AssertPlain,','').trimEnd();a.ok(tail(source).replace(/\r/g,'').replaceAll('BE_AIV_v5158','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5158','BE_AIV_v5148'));
+ const tail=s=>s.slice(s.indexOf("v3208Perf('verified-source-fact-gate'")).replace('v5151PlainFact,v5102ToxicYesPolarity,v5151PlainResponse,v5151AssertPlain,','').trimEnd();
+ // v5158 changes two named spots after this boundary (a scam check keeps its real answer); set aside exactly those, and nothing else.
+ const v5158=s=>{const cut=(t,re)=>{a.equal((t.match(re)||[]).length,1);return t.replace(re,'');};s=s.replace(/\r/g,'');s=cut(s,/    v5134AsksScamVerdict\(raw\)\?'This is a scam check\.[^\n]*':\n/g);s=cut(s,/  \/\/ V5158: that sentence is for disputed claims[^\n]*\n/g);a.ok(s.includes("if((state==='credible_disputed'||state==='weak_disputed')&&!(answer&&v5134AsksScamVerdict(raw))){"));return s.replace("if((state==='credible_disputed'||state==='weak_disputed')&&!(answer&&v5134AsksScamVerdict(raw))){","if(state==='credible_disputed'||state==='weak_disputed'){");};
+ a.ok(v5158(tail(source)).replace(/\r/g,'').replaceAll('BE_AIV_v5158','BE_AIV_v5148')===tail(baseline).replace(/\r/g,'').replaceAll('BE_AIV_v5158','BE_AIV_v5148'));
 });

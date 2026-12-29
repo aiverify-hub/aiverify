@@ -1208,10 +1208,10 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
  </ul><p class="aivHelpNote">These are United States numbers.</p></details>
 </section>
 <section id="overallTesterFeedback" class="overallTesterFeedback" aria-labelledby="overallTesterFeedbackTitle">
-  <details class="aivFeedbackDetails"><summary id="overallTesterFeedbackTitle" class="overallTesterFeedbackTitle">Overall Feedback or Suggestions <span style="font-size:12px;font-weight:700;color:#5d7382">(Optional)</span></summary>
-  <div class="overallTesterFeedbackHelp">After completing your tests, share anything that was useful, confusing, missing, or worth improving. Saving again updates your feedback for this test round.</div>
-  <textarea id="overallTesterFeedbackText" class="overallTesterFeedbackText" maxlength="10000" placeholder="Optional overall feedback or suggestions"></textarea>
-  <div class="overallTesterFeedbackActions"><button type="button" id="overallTesterFeedbackSave" class="overallTesterFeedbackSave">Save / Update Overall Feedback</button><span id="overallTesterFeedbackStatus" class="overallTesterFeedbackStatus"></span></div>
+  <details class="aivFeedbackDetails"><summary id="overallTesterFeedbackTitle" class="overallTesterFeedbackTitle">Feedback</summary>
+  <div class="overallTesterFeedbackHelp"></div>
+  <textarea id="overallTesterFeedbackText" class="overallTesterFeedbackText" maxlength="10000" aria-label="Feedback" placeholder="What was useful, confusing or missing?"></textarea>
+  <div class="overallTesterFeedbackActions"><button type="button" id="overallTesterFeedbackSave" class="overallTesterFeedbackSave">Send Feedback</button><span id="overallTesterFeedbackStatus" class="overallTesterFeedbackStatus"></span></div>
   </details>
 </section>
 <section id="aboutScriptures" class="overallTesterFeedback" aria-label="About AIVerify">
@@ -3171,6 +3171,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     return /^(?:BE_AIV_v\d+C?|MASTER_v\d+(?:_\d+)*)$/i.test(version)?version:'';
   }
   function aivShowResultVersions(responses){
+    if(!aivOursDevice())return; // V5158 (Cary: less is better): version numbers show only on our own devices
     const result=el('result');if(!result)return;
     const rows=Array.isArray(responses)?responses:[responses];
     const versions=rows.map(function(response){return aivResponseBackendVersion(response&&response.backendVersion);});
@@ -7155,7 +7156,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     activeSampleCategoryIndex=-1;activeSampleSection='ai';
     setText('sampleChooserTitle','Sample Pictures');
     const intro=el('sampleChooserIntro');
-    if(intro){intro.style.display='block';intro.textContent='Some are real photos and some were made with AI. Can you tell? Tap one to check it.';}
+    if(intro){intro.style.display='block';intro.textContent='Real photo, or made by AI? Tap one.';}
     const back=el('sampleBackBtn');if(back)back.hidden=true;
     const list=sampleChooserListNode();if(!list)return;
     list.className='sampleChooserList samplePictureGrid';list.innerHTML='';
@@ -7352,11 +7353,11 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const file=aivPickedMedia();
     if(!file){aivSetAiMediaResult('Add a picture first',AIV_PHONE?'Tap Choose the picture.':'Paste a screenshot, or choose a picture or sound file.','isError',[]);return;}
     if(aivAiMediaIsVideo(file)){if(inputNode)inputNode.value='';aivSetAiMediaResult('Video files are not supported',AI_VIDEO_BLOCK_MESSAGE,'isError',[]);return;}
-    if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','This beta stage accepts files up to 8 MB.','isError',[]);return;}
+    if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','Please use one under 8 MB.','isError',[]);return;}
     const request={id:Date.now().toString(36)+'_'+(++aivMediaRequestSequence),file:file,session:activeTesterSession,controller:new AbortController()};
     aivActiveMediaRequest=request;
     const button=aivAiNode('aiMediaButton');if(button){button.disabled=true;button.textContent='Checking…';}
-    aivSetAiMediaResult('Checking media','The file is being checked in memory. It is not saved by this build.','',[]);
+    aivSetAiMediaResult('Checking media','We do not keep your file.','',[]);
     {const wait=document.createElement('div');aivAiNode('aiMediaResult').append(wait);aivWait(wait,'Checking your file…');}
     try{
       const base64=await aivReadFileBase64(file);
@@ -7673,7 +7674,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function homeRoute(){
     if(aivPrivateAdminPage())return;
-    const titles={home:'',questions:'Questions','how-to-videos':'How-To Videos',forms:'Forms','images-videos':'Images & Videos',image:'Check an Image','ad-scams':'Ad Scams',scriptures:'Scriptures',help:'Help contacts',about:'About AIVerify',feedback:'Overall Feedback'};
+    const titles={home:'',questions:'Questions','how-to-videos':'How-To Videos',forms:'Forms','images-videos':'Images & Videos',image:'Check an Image','ad-scams':'Ad Scams',scriptures:'Scriptures',help:'Help contacts',about:'About AIVerify',feedback:'Feedback'};
     const key=location.hash.slice(1);homePage=Object.hasOwn(titles,key)?key:'home';document.body.dataset.homePage=homePage;
     el('homeNavigation').hidden=homePage!=='home';el('viewHeading').hidden=homePage==='home';el('viewTitle').textContent=titles[homePage];el('viewBack').href=homePage==='image'?'#images-videos':'#home';
     document.querySelectorAll('[data-home-view]').forEach(n=>n.hidden=n.dataset.homeView!==homePage);
@@ -7720,7 +7721,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
   // The count shows only near the limit, so nothing moves while someone types.
   function homeCounts(){const meta=document.querySelector('.informationInputBox .meta');if(meta)meta.classList.toggle('nearLimit',input().value.length>homeLimit()*.9);}
   function homeSamples(box,key){
-    setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='Choose an example, then change it if you wish.';el('sampleBackBtn').hidden=true;
+    setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='';el('sampleBackBtn').hidden=true;
     const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList sampleExampleList';const samples=PUBLIC_SAMPLES[key]||[],groups=Array.isArray(samples)?{'':samples}:samples;
     for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();const run=box===input()?el('analyzeBtn'):box.closest('form').querySelector('button[type="submit"]');if(AIV_PHONE&&key==='ad-scams'){run.click();return;}/* phones have no box there */run.focus({preventScroll:true});/* not the box: that would open the phone keypad */};list.append(b);}}
     el('sampleCloseBtn').focus();
@@ -7732,7 +7733,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     ['Computer',['Open what you want to check.','Windows: press Windows + Shift + S, then drag across it. Mac: press Control + Shift + Command + 4, then drag across it.','Come back here and paste it: Ctrl + V, or Command + V on a Mac.']]];
   function homeShotHelp(){
     const page=homePage,ua=navigator.userAgent||'',mine=/iPhone|iPad|iPod/.test(ua)?0:/Android/.test(ua)?1:2;
-    setSampleChooserOpen(true);setText('sampleChooserTitle','How to take a screenshot');el('sampleChooserIntro').textContent='Three steps.';el('sampleBackBtn').hidden=true;
+    setSampleChooserOpen(true);setText('sampleChooserTitle','How to take a screenshot');el('sampleChooserIntro').textContent='';el('sampleBackBtn').hidden=true;
     const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList shotHelp';
     SHOT_STEPS.forEach(([name,steps],i)=>{const d=document.createElement('details'),t=document.createElement('summary'),ol=document.createElement('ol');d.open=i===mine;t.textContent=name;for(const step of steps){const li=document.createElement('li');li.textContent=step;ol.append(li);}d.append(t,ol);list.append(d);});
     const pick=document.createElement('button');pick.type='button';pick.className='shotPick';pick.textContent='Choose the picture';
@@ -7896,6 +7897,8 @@ body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools{di
 body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{margin-bottom:10px;padding:11px 15px;font-size:19px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .shotHelpBtn{margin-bottom:0}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .informationInputBox{padding-top:0!important;margin-top:0!important}
 .shotHelp .shotPick{box-sizing:border-box;margin:0 0 12px!important}
 @media(max-width:375px){body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{font-size:18px;line-height:1.3;padding:9px 13px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPictureBtn{padding:14px 6px;margin-bottom:4px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools{margin:0!important}}
+/* v5158: the page title already says it, so these three pages do not say it twice */
+.sampleChooserIntro:empty,.overallTesterFeedbackHelp:empty{display:none!important}body:not(.aivReviewOnly):is([data-home-page="help"],[data-home-page="about"],[data-home-page="feedback"]) .aivFeedbackDetails>summary{display:none}
 </style>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->

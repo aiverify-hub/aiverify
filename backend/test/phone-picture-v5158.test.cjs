@@ -16,3 +16,11 @@ test('no server message sends a phone visitor to a box that is not there',()=>{
  a.doesNotMatch(code,/box above|into the box/);a.match(code,/on the Questions page/);
 });
 test('the picture reader is told to copy only an ad the person marked',()=>{a.match(server,/a drawn circle, loop, box, underline, arrow, star or highlight that is not part of the printed design/);});
+test('a scam check keeps its real answer; a disputed claim still gets the stock sentence',()=>{
+ const vm=require('node:vm'),take=n=>{const i=server.indexOf('function '+n+'(');a.ok(i>=0,n);return server.slice(i,server.indexOf('\n}',i)+2);};
+ const ctx={clean:s=>String(s||'').trim(),v5134AsksScamVerdict:s=>/scam/.test(s),v2844Contract:(raw,c)=>c};vm.createContext(ctx);vm.runInContext(take('v2844DisputedContract')+';this.f=v2844DisputedContract;',ctx);
+ const r={parsed:{evidenceState:'weak_disputed',answer:'This ad alone cannot show it. See the puppies first.',explanation:'x'}};
+ a.equal(ctx.f('Is this ad a scam?',r).answer,'This ad alone cannot show it. See the puppies first.');
+ a.equal(ctx.f('Is Bigfoot real?',r).answer,'No conclusive proof currently exists.');
+ a.equal(ctx.f('Is this ad a scam?',{parsed:{evidenceState:'weak_disputed'}}).answer,'No conclusive proof currently exists.');
+});
