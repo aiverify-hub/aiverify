@@ -24,11 +24,12 @@ test('a scam check keeps its real answer; a disputed claim still gets the stock 
  a.equal(ctx.f('Is Bigfoot real?',r).answer,'No conclusive proof currently exists.');
  a.equal(ctx.f('Is this ad a scam?',{parsed:{evidenceState:'weak_disputed'}}).answer,'No conclusive proof currently exists.');
 });
-test('the scam-check rule covers ads, offers and messages, and leaves other claims alone',()=>{
- const i=server.indexOf('const V5134_THING='),j=server.indexOf('\n}',server.indexOf('function v5134AsksScamVerdict('))+2,k=server.indexOf('function v5133ScamQuestion(');
- const f=new Function(server.slice(k,server.indexOf('\n}',k)+2)+server.slice(i,j)+';return v5158ScamCheck;')();
- for(const q of ['Is this ad a scam? Words copied from the picture: "Puppies $900"','Is this ad real?','Is this a scam? Pay your toll today','Is this email a scam?','Is this website legit?','Is this service a scam? "Pay $100 upfront to recover your stolen money."','Is this email real? "Your bank account is locked. Tap here."','Is this investment a scam?','Is this Facebook ad real?','Is this puppy listing legit?','Is this claim in an email a scam?','Is this text message I got real? "Your account is locked"','Is it a scam to pay by gift card?','Is this photo ad a scam?','Got a call from the IRS. Is it a scam?','Is this program legit?','Is he a scammer?','Is this message real? "You won. Send $50."'])a.equal(f(q),true,q);
- for(const q of ['Is this claim real? "Bigfoot exists."','Is this claim from an email real? "Bigfoot exists."','Is this story in a text message real?','Is this quote on a website real?','Is this photo from an ad real?','Is the claim in this email legit?','Is this news story about a company real?','Is the moon landing a fraud?','Is Bigfoot a scam or real?','Was there fraud in the 2020 election?','Is this claim real? "This ad is a scam."'])a.equal(f(q),false,q);
+test('the scam-check rule is only for the Ad Scams page, by its own fixed sentence',()=>{
+ const k=server.indexOf('function v5158ScamCheck('),f=new Function(server.slice(k,server.indexOf('\n',k))+';return v5158ScamCheck;')();
+ const start='Is this ad a scam? Everything in quotation marks below was copied from';
+ a.ok(html.includes("return '"+start),'typed or pasted words');a.ok(server.includes(start),'the picture reader');
+ a.equal(f(start+' the ad. "Puppies $900"'),true);
+ for(const q of ['Is this company history real? "It was founded by Isaac Newton."','Is this news story from an email real? The article mentions phishing.','Is this claim from an email real? "Bigfoot exists."','Is this a scam?','Is the moon landing a fraud?'])a.equal(f(q),false,q);
 });
 test('an empty box changes nothing, and a stopped picture check offers Try Again',()=>{
  const s=html.slice(html.indexOf('async function newAnalyze(){'));a.ok(s.indexOf("if(!raw){if(i&&!AIV_PHONE)i.focus();return;}")<s.indexOf('homeAsked=raw===typedOnPage'));
