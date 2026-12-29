@@ -25,9 +25,11 @@ test('a scam check keeps its real answer; a disputed claim still gets the stock 
  a.equal(ctx.f('Is this ad a scam?',{parsed:{evidenceState:'weak_disputed'}}).answer,'No conclusive proof currently exists.');
 });
 test('the scam-check rule is only for the Ad Scams page, by its own fixed sentence',()=>{
- const k=server.indexOf('function v5158ScamCheck('),f=new Function(server.slice(k,server.indexOf('\n',k))+';return v5158ScamCheck;')();
+ const k=server.indexOf('const V5158_SAMPLES='),f=new Function(server.slice(k,server.indexOf('\n',server.indexOf('function v5158ScamCheck(')))+';return v5158ScamCheck;')();
  const start='Is this ad a scam? Everything in quotation marks below was copied from';
  a.ok(html.includes("return '"+start),'typed or pasted words');a.ok(server.includes(start),'the picture reader');
+ const at=html.indexOf('"Ask about a scam": ['),list=JSON.parse(html.slice(html.indexOf('[',at),html.indexOf(']',at)+1));a.equal(list.length,10);for(const q of list)a.equal(f(q),true,q);
+ const own=server.slice(k,server.indexOf(']);',k)).match(/^\s+'/gm);a.equal(own.length,10);
  a.equal(f(start+' the ad. "Puppies $900"'),true);
  for(const q of ['Is this company history real? "It was founded by Isaac Newton."','Is this news story from an email real? The article mentions phishing.','Is this claim from an email real? "Bigfoot exists."','Is this a scam?','Is the moon landing a fraud?'])a.equal(f(q),false,q);
 });

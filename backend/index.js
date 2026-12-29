@@ -48202,7 +48202,20 @@ const V5134_ASKS_VERDICT=[
 ];
 // V5158: only the Ad Scams page. Every check from it starts with the page's own fixed sentence (homeQuestion in index.html, and the picture
 // question in this file), so nothing is guessed from a visitor's words, and every other question is handled as before.
-function v5158ScamCheck(raw){return /^\s*Is this ad a scam\? Everything in quotation marks below was copied from/.test(String(raw||''));}
+// The page asks its own ten sample questions as they are, so those exact sentences count too (a test keeps the two lists the same).
+const V5158_SAMPLES=new Set([
+  'Is the website in this ad real?',
+  'Is a Geek Squad renewal email a scam?',
+  'Is a McAfee virus warning pop-up a scam?',
+  'Is this investment ad promising guaranteed returns a scam?',
+  'Why does an online job ask me to deposit money to unlock my earnings?',
+  'Should I pay a deposit to a Facebook Marketplace seller before seeing the item?',
+  'Is the Medicare flex card in ads real?',
+  'Should I pay a deposit to hold a puppy I have not seen?',
+  'Is the free solar panels ad a scam?',
+  'Tracking says my package was delivered, but I never got it. What should I do?'
+]);
+function v5158ScamCheck(raw){const q=String(raw||'').trim();return V5158_SAMPLES.has(q)||/^Is this ad a scam\? Everything in quotation marks below was copied from/.test(q);}
 function v5134AsksScamVerdict(raw){
   // "Is this ad real?" and "Is this real? Post: "..."" ask the same thing without a scam word.
   const real=String(raw||'').match(/\b(?:is|are)\s+(?:this|that|it|these|those)\b([^?!\n]{0,80}?)\b(?:real|genuine|fake|trustworthy|for real)\b([^?!\n]{0,20})\?([^"\u201C]{0,60}["\u201C])?/i);
@@ -62395,7 +62408,7 @@ async function v2844LiveEvaluation(raw,intent){
     'For historical construction questions, give the start date and completion or opening date when the work occurred over a span.',
     require('./modules/answer-faults.cjs').asksPrice(raw)?require('./modules/answer-faults.cjs').PRICE_FRESHNESS_RULE:'',
     'For a variable price question, provide a useful qualified price range and briefly distinguish major product levels or categories. Do not claim one exact universal price.',
-    v5158ScamCheck(raw)?'This is a scam check. The answer must be about this ad, offer, message or seller: what in it is or is not a scam sign, and one thing to do before paying. If nothing in it is a scam sign, begin by saying so, then say the words alone cannot prove who the seller is. Never write "No conclusive proof currently exists". A phone number, address or name in it is not the question. If the quoted words are only a general question about scams, answer that question plainly instead.':
+    v5158ScamCheck(raw)?'This is a scam check. The answer must be about this ad, offer, message or seller: what in it is or is not a scam sign, and one thing to do before paying. If nothing in it is a scam sign, begin by saying so, then say the words alone cannot prove who the seller is. Never write "No conclusive proof currently exists". A phone number, address or name in it is not the question. If it is only a general question about scams, sellers or what to do, answer that question plainly instead.':
     'For disputed evidence, distinguish evidence from conclusive proof. Credible witnesses, corroborating accounts, recordings, physical traces, laboratory findings, and documented artifacts may be meaningful evidence even when the total case is not conclusive. Do not use independently verified as a blanket requirement. If credible but disputed evidence exists, evidenceState must be credible_disputed and answer must be exactly: No conclusive proof currently exists. Put the meaningful evidence and limitations in explanation.',
     'For a request to show or find an existing image, map, diagram, schematic, wiring diagram, blueprint, chart, graph, or other real visual reference, do not invent the visual. Return a reliable existing visual, official manual, manufacturer document, authoritative archive, or directly relevant reference page in actionLinkUrl. Use Open Map for maps, Open Diagram for diagrams/schematics/blueprints, Open Chart for charts/graphs, and View Image for ordinary images. Do not return a search-results URL.',
     'If the requested image is imaginary, custom, altered, stylized, or newly composed, set actionLinkUrl empty and classification CUSTOM_IMAGE_GENERATION.',
