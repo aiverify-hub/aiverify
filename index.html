@@ -2984,7 +2984,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     hardClearRenderedResults();
     setText("lastAction","Timed out");
     setText("contentType","");
-    replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis stopped</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan took too long and was stopped.</span></div><div class="claimMeta evidenceLine">Select Analyze/Enter again to retry this scan. Long source-first fallback loops are stopped to avoid hanging the page.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> frontend controlled timeout</div><div class="detailRow"><b>TIMEOUT_SECONDS:</b> 25</div><div class="detailRow"><b>PROGRESS_NOTICE_SECONDS:</b> 10</div></div></div></details></div>');
+    replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis stopped</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan took too long and was stopped.</span></div><div class="claimMeta evidenceLine">Please try again.</div>'+aivPictureAgainHtml()+'</div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> frontend controlled timeout</div><div class="detailRow"><b>TIMEOUT_SECONDS:</b> 25</div><div class="detailRow"><b>PROGRESS_NOTICE_SECONDS:</b> 10</div></div></div></details></div>');
   }
   function loadingWaveHtml(label){return '<span class="loadingWave"><span class="loadingWaveText">'+esc(label||'Analyzing')+'</span><span class="loadingWaveDot">.</span><span class="loadingWaveDot">.</span><span class="loadingWaveDot">.</span></span>';}
   function retryDiagnosticsHtml(diag){
@@ -3295,7 +3295,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       const badge=b.closest('.aivAnalysisResultBadge');if(badge)[['display','inline-block'],['border-radius','16px'],['padding','8px 10px']].forEach(function(s){badge.style.setProperty(s[0],s[1],'important');});}});
   }
   new MutationObserver(aivLinkHelpContacts).observe(document.querySelector('.container'),{childList:true,subtree:true});
-  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">The request ended before a structured result was returned.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
+  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">Please try again.</div>'+aivPictureAgainHtml()+'</div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
 
 
   const AIV_DIAGNOSTIC_FIELD_RE=/^(?:CHILD_LINK_COUNT|CHILD_LINKS_SELECTED|CHILD_URL_RAW|CHILD_URL_NORMALIZED|CHILD_HTTP_STATUS|CHILD_CONTENT_LENGTH|CHILD_CONTENT_TYPE|CHILD_RETRIEVAL_STATUS|CHILD_REDIRECT_TARGET|CHILD_FETCH_ERROR|ACTIVE_CONTENT_SOURCE|CONTENT_SOURCE_TYPE|CLAIM_CANDIDATE_COUNT|TOP_CLAIM_CANDIDATES|CLAIM_SELECTION_REASON|CLAIM_SECTION_SOURCE|SECTION_SELECTION_REASON|URL_ROUTING_DECISION|URL_PATH_DEPTH|PORTAL_MATCH_REASON|LISTING_PAGE_OVERRIDE|CHILD_DIRECT_TARGET|CHILD_FETCH_ERROR|AI_ROUTING_DECISION|REQUEST_TYPE|REQUEST_SPECIFICITY|REQUEST_ACCEPTABILITY|REQUEST_GATE_STATE|CURL_ROUTE_VERIFY|CLASSIFICATION_|GIBBERISH_AUDIT|BROAD_SUBJECT_PROTECTION_AUDIT|MULTI_TARGET_CONTENT_DETECTED|MULTI_TARGET_REASON|SPECIFICITY_ENFORCEMENT_ACTION|TARGET_TYPE_NEEDED|TARGET_SELECTION_HINT|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE)\s*[:=]/i;
@@ -3358,7 +3358,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     return hits>=3 || (/\bAIV_VIDEO_AUTH_CONTRACT\b/i.test(s) && hits>=2);
   }
   function publicTechnicalFailureFallbackHtml(){
-    return '<div class="resultText">AIVerify could not complete this scan. Select Analyze again to retry.</div>';
+    return '<div class="resultText">AIVerify could not complete this scan. Please try again.'+aivPictureAgainHtml()+'</div>';
   }
   function sanitizeDisplayText(text){
     return String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !isBackendOnlyLine(x)).join("\n");
@@ -6899,13 +6899,14 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     aivEndPictureRead(); // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
     if(!activeTesterSession&&!aivPrivateAdminPage()){setText('lastAction','Starting...');await aivStartGuest();setText('lastAction','');}
-    if(!activeTesterSession){aivShowSignIn(AIV_NOT_REACHED);return;}
     const i=input();
+    if(!activeTesterSession){if(i&&homePictureQuestion&&sanitizeInputForAnalyze(i.value.trim())===homePictureQuestion){i.value='';updateCounts();}aivShowSignIn(AIV_NOT_REACHED);return;}
     let raw=sanitizeInputForAnalyze(i?i.value.trim():"");
     if(aivInputTooLong(raw)){aivBoxFocus(i);return;}
+    if(!raw){if(i&&!AIV_PHONE)i.focus();return;} // an empty box changes nothing, so an answer on its way keeps its own Input line
     const typedOnPage=raw;raw=homeQuestion(raw,homePage);homeAsked=raw===typedOnPage?null:{sent:raw,typed:typedOnPage};
     // V5158 (Cary): the words read from a picture, and our notes to the AI, are not shown to the visitor.
-    if(raw&&homePage==='ad-scams'&&raw===homePictureQuestion){homeAsked={sent:raw,typed:'The picture you chose'};homePictureQuestion=null;i.value='';updateCounts();homeCounts();}
+    if(raw&&homePage==='ad-scams'&&raw===homePictureQuestion){homeAsked={sent:raw,typed:'The picture you chose'};homePictureLast=raw;homePictureQuestion=null;i.value='';updateCounts();homeCounts();}
     if(!raw){if(i)i.focus(); return;}
     if(homePage==='scriptures'){
       const find=homeScriptureWords(typedOnPage);
@@ -7600,6 +7601,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   // V5139: one existing scan workspace, with retained DOM and review state per page.
   const homeScanPages=new Set(['questions','forms','ad-scams','scriptures']);
   const homeScanStates=new Map();let homeVisits=null;let homePage='',homeScanPage='questions',homeWordsTurn=0;
+  let homePictureLast=null; // the last picture question sent, so Try Again works after a slow or failed check without choosing the picture twice
+  function aivPictureAgainHtml(){return homePictureLast&&homePage==='ad-scams'&&lastAnalyzedInput===homePictureLast?'<button type="button" class="retryAnalysisButton" onclick="window.aivPictureAgain()">Try Again</button>':'';}
+  window.aivPictureAgain=function(){const i=input();if(homePage!=='ad-scams'||!homePictureLast||!i)return;homePictureQuestion=homePictureLast;i.value=homePictureLast;newAnalyze();};
   let homePictureQuestion=null; // the exact words our own picture reader put in the box; anything else typed or pasted is wrapped below
   const HOME_LIMITS={forms:9900,scriptures:9900,'ad-scams':9700}; // room for the words the page adds
   function homeLimit(){return HOME_LIMITS[homePage]||10000;}

@@ -48200,6 +48200,13 @@ const V5134_ASKS_VERDICT=[
   /^\W*(?:an?\s+)?(?:scam|fraud|legit|legitimate|phishing)(?:\s+or\s+(?:not|an?\s+)?\s*\w*)?\s*[?:]/i,
   /\b(?:real|genuine|true|safe|honest)\s+or\s+(?:an?\s+)?(?:scam|fraud|phishing)\b/i
 ];
+// V5158: narrower: is a given ad, offer, seller, website or message a scam? "Is this claim real?" and "Is the moon landing a fraud?" are not.
+function v5158ScamCheck(raw){
+  if(!v5134AsksScamVerdict(raw))return false;
+  const ask=String(raw||'').replace(/"[^"]*"|\u201C[^\u201D]*\u201D/g,' ');
+  if(/\b(?:ads?|advert(?:isement)?s?|offers?|deals?|listings?|jobs?|company|business|stores?|shops?|sellers?|breeders?|websites?|sites?|charity|giveaway)\b/i.test(ask))return true;
+  return v5133ScamQuestion(ask)&&(/\b(?:e-?mails?|messages?|texts?|calls?|callers?|letters?|links?|invoices?|bills?|checks?|products?|apps?)\b/i.test(ask)||/\b(?:is|are)\s+(?:this|that|it|these|those)\s+(?:an?\s+)?(?:scams?|fraud|legit|legitimate|phishing)\b/i.test(ask));
+}
 function v5134AsksScamVerdict(raw){
   // "Is this ad real?" and "Is this real? Post: "..."" ask the same thing without a scam word.
   const real=String(raw||'').match(/\b(?:is|are)\s+(?:this|that|it|these|those)\b([^?!\n]{0,80}?)\b(?:real|genuine|fake|trustworthy|for real)\b([^?!\n]{0,20})\?([^"\u201C]{0,60}["\u201C])?/i);
@@ -62392,7 +62399,7 @@ async function v2844LiveEvaluation(raw,intent){
     'For historical construction questions, give the start date and completion or opening date when the work occurred over a span.',
     require('./modules/answer-faults.cjs').asksPrice(raw)?require('./modules/answer-faults.cjs').PRICE_FRESHNESS_RULE:'',
     'For a variable price question, provide a useful qualified price range and briefly distinguish major product levels or categories. Do not claim one exact universal price.',
-    v5134AsksScamVerdict(raw)?'This is a scam check. The answer must be about this ad, offer, message or seller: what in it is or is not a scam sign, and one thing to do before paying. If nothing in it is a scam sign, begin by saying so, then say the words alone cannot prove who the seller is. Never write "No conclusive proof currently exists". A phone number, address or name in it is not the question.':
+    v5158ScamCheck(raw)?'This is a scam check. The answer must be about this ad, offer, message or seller: what in it is or is not a scam sign, and one thing to do before paying. If nothing in it is a scam sign, begin by saying so, then say the words alone cannot prove who the seller is. Never write "No conclusive proof currently exists". A phone number, address or name in it is not the question.':
     'For disputed evidence, distinguish evidence from conclusive proof. Credible witnesses, corroborating accounts, recordings, physical traces, laboratory findings, and documented artifacts may be meaningful evidence even when the total case is not conclusive. Do not use independently verified as a blanket requirement. If credible but disputed evidence exists, evidenceState must be credible_disputed and answer must be exactly: No conclusive proof currently exists. Put the meaningful evidence and limitations in explanation.',
     'For a request to show or find an existing image, map, diagram, schematic, wiring diagram, blueprint, chart, graph, or other real visual reference, do not invent the visual. Return a reliable existing visual, official manual, manufacturer document, authoritative archive, or directly relevant reference page in actionLinkUrl. Use Open Map for maps, Open Diagram for diagrams/schematics/blueprints, Open Chart for charts/graphs, and View Image for ordinary images. Do not return a search-results URL.',
     'If the requested image is imaginary, custom, altered, stylized, or newly composed, set actionLinkUrl empty and classification CUSTOM_IMAGE_GENERATION.',
@@ -62463,7 +62470,7 @@ function v2844DisputedContract(raw,result){
   let answer=clean(p.answer||'');
   let explanation=clean(p.explanation||'');
   // V5158: that sentence is for disputed claims; for "Is this ad a scam?" it threw away the real answer.
-  if((state==='credible_disputed'||state==='weak_disputed')&&!(answer&&v5134AsksScamVerdict(raw))){
+  if((state==='credible_disputed'||state==='weak_disputed')&&!(answer&&v5158ScamCheck(raw))){
     answer='No conclusive proof currently exists.';
     if(!explanation){
       explanation='However, there is '+(state==='credible_disputed'?'credible but disputed':'disputed')+' evidence'+(types.length?'—including '+types.join(', ')+'—':'')+' that some investigators consider meaningful. The total evidence has not established the claim with reasonable certainty.';
