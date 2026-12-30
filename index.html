@@ -6394,9 +6394,12 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   function renderFaithAnswerBadge(v){
     return '<span class="aivAnalysisResultBadge aivAnalysisResultBadgeFaith" data-aiv-analysis-result-badge="Faith" style="'+analysisResultBadgeStyle('Faith')+'">'+esc(v)+'</span>';
   }
+  // V5159: "No single check proves it" answers how, not yes or no, so it is ordinary words and never a red No.
+  function aivNoStartsASentence(v){return /^no\s+(?:single|one|two|exact|specific|set|fixed|standard|universal|perfect|sure|reliable|simple)\b/i.test(String(v||'').trim());}
   function renderAnswerOrVerdictBadge(value,c,preserveContractAnswer){
     const v=String(value==null?'':value).trim();
     if(!v) return '';
+    if(aivNoStartsASentence(v)) return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
     if(isFaithAnswerContract(c) && /^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderFaithAnswerBadge(v);
     if(/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderDirectAnswerBadge(v);
     if(isStandaloneVerdictValue(v)) return renderAnalysisResultBadge(v);
@@ -6637,7 +6640,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       }else{
         const resultLabel=isMeaning ? 'Meaning' : (answer ? 'Answer' : 'Analysis Result');
         const resultValue=answer || analysis;
-        const directPolarity=answer&&!isMeaning&&/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(resultValue);
+        const directPolarity=answer&&!isMeaning&&!aivNoStartsASentence(resultValue)&&/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(resultValue);
         const resultRendered=(answer && !isMeaning) ? renderAnswerOrVerdictBadge(resultValue,c,preserveContractAnswer) : (isMeaning ? esc(resultValue) : renderAnalysisResultBadge(resultValue));
         if(exactSubmittedInput) html+='<div class="verifiedResultLine repeatedInputLine"><strong>Input:</strong>&nbsp;&nbsp;'+esc(exactSubmittedInput)+'</div>';
         // Cary (Dec 5): an answer made of Scriptures uses the same purple verse cards as Supporting Scriptures, with space below the Input line.

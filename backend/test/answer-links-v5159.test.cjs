@@ -81,3 +81,8 @@ test('job, numbers, judges, acts, eve and lot as everyday words are not Scriptur
   YES=["Who was Job in the Bible?","Why did Job suffer?","why did job suffer","who was job","What does Job 3:3 say?","job 3","What did job lose?","Who was Job's wife?","what does numbers 6 say","Mark 5:3","Who wrote Acts?","What happens in Judges?","Who was Lot?","What happened to Lot's wife?","Did Eve eat the apple?","Who did Adam and Eve have as children?","Is it wrong to quit a job according to Scriptures?","How did Paul die?","Who was David's father?","How many wives did Solomon have?","Was Peter a fisherman?","Who baptized Jesus?","Mary Magdalene who was she?","2 Kings 5","What does Acts 2:38 mean?","How old was Joseph when he died?"];
  const got=all(NO.concat(YES));NO.concat(YES).forEach((q,n)=>a.equal(got[n],n>=NO.length,q));
 });
+test('"No single check proves it" is never painted as a red No; a real No still is',()=>{
+ const m=html.match(/function aivNoStartsASentence\(v\)\{.*\}/)[0],f=vm.runInNewContext('('+m+')');
+ for(const v of ['No single check proves it.','No one knows for sure.','No exact date is set.'])a.equal(f(v),true,v);
+ for(const v of ['No','No, dogs cannot.','No. It is a scam.','No, no one can.','No it is not.','Not usually','Yes'])a.equal(f(v),false,v);
+});
