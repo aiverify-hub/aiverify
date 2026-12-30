@@ -3,7 +3,7 @@
 const test=require('node:test'),a=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8'),legal=fs.readFileSync(path.join(__dirname,'../../legal.html'),'utf8');
 test('Ad Scams has no paragraph to read; the short hint is in the box',()=>{
- a.ok(html.includes("'ad-scams':['Take a screenshot of the ad, then paste it here.\\nWe do not keep your picture.','Check This Ad']"));
+ a.ok(html.includes("'ad-scams':['We look for the signs of a scam.\\nTake a screenshot of the ad, then paste it here.\\nWe do not keep your picture.','Check This Ad']"));
  a.match(html,/id="adPictureStatus" class="adPictureStatus" aria-live="polite"><\/div>/);
  for(const old of ['our AI provider','adPicturePrivacy','adPictureShort','adPictureIntro'])a.ok(!html.includes(old),old);
 });

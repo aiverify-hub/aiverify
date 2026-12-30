@@ -9,7 +9,7 @@ function harness(){
 }
 test('home has exactly six ordered destinations and approved wording; pages parse',()=>{
  const nav=html.match(/<nav id="homeNavigation"[\s\S]*?<\/nav>/)[0];a.deepEqual([...nav.matchAll(/href="#([^"]+)"/g)].map(x=>x[1]),['questions','how-to-videos','forms','images-videos','ad-scams','scriptures']);a.doesNotMatch(nav,/<textarea|versionBadge|resultBox/);a.match(nav,/check images, videos and ad scams/);a.doesNotMatch(nav,/answers\//);a.match(html.match(/<section id="aboutScriptures"[\s\S]*?<\/section>/)[0],/<a href="\/answers\/">/);
- for(const page of [html,words])for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new vm.Script(m[1]);a.match(html,/<title>AIVerify \| FE_AIV_v5157/);a.match(html,/&middot; <a href="#feedback">Feedback/);
+ for(const page of [html,words])for(const m of page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(m[1].trim())new vm.Script(m[1]);a.match(html,/<title>AIVerify \| FE_AIV_v5159/);a.match(html,/&middot; <a href="#feedback">Feedback/);
 });
 test('hash routes select views, focus titles, keep results out of home and use the proper question box label',()=>{
  const p=harness();for(const route of ['home','questions','forms','image','images-videos','ad-scams','scriptures','how-to-videos','help','about','feedback']){p.ctx.location.hash='#'+route;p.run('homeRoute()');a.equal(p.ctx.document.body.dataset.homePage,route);a.equal(p.get('homeNavigation').hidden,route!=='home');if(route!=='home')a.equal(p.get('viewTitle').focused,true);}
@@ -22,7 +22,7 @@ test('switching scan pages restores the original result DOM, input, retry and sc
  p.run("homeLoadScan('forms')");a.equal(p.get('informationResultPanel'),second);a.equal(p.get('input').value,'W-9');
 });
 test('each Samples list goes directly to examples; selecting fills its own box without running',()=>{
- const p=harness();for(const [key,count]of [['questions',17],['forms',15],['ad-scams',11],['scriptures',22],['how-to-videos',21]]){p.run(`homeSamples(el('ownBox'),${JSON.stringify(key)})`);const rows=p.get('sampleChooserList').children.filter(x=>typeof x.onclick==='function');a.equal(rows.length,count,key);rows[0].onclick();a.equal(p.get('ownBox').value,p.ctx.PUBLIC_SAMPLES[key][0]||Object.values(p.ctx.PUBLIC_SAMPLES[key])[0][0]);a.equal(p.get('sampleBackBtn').hidden,true);}
+ const p=harness();p.ctx.AIV_PHONE=false;for(const [key,count]of [['questions',17],['forms',15],['ad-scams',11],['scriptures',22],['how-to-videos',21]]){p.run(`homeSamples(el('ownBox'),${JSON.stringify(key)})`);const rows=p.get('sampleChooserList').children.filter(x=>typeof x.onclick==='function');a.equal(rows.length,count,key);rows[0].onclick();a.equal(p.get('ownBox').value,p.ctx.PUBLIC_SAMPLES[key][0]||Object.values(p.ctx.PUBLIC_SAMPLES[key])[0][0]);a.equal(p.get('sampleBackBtn').hidden,true);}
 });
 test('four box controls copy/paste/clear the active box; image Samples keeps media help',async()=>{
  const p=harness();p.run('homeBoxControls()');for(const id of ['clearBtn','copyBtn','pasteBtn','sampleBtn'])a.ok(p.get(id).onclick,id);p.get('input').value='own text';p.get('copyBtn').onclick();await Promise.resolve();a.equal(p.ctx.copied,'own text');p.ctx.paste='pasted text';p.get('pasteBtn').onclick();await new Promise(setImmediate);a.equal(p.get('input').value,'pasted text');p.get('clearBtn').onclick();a.equal(p.get('input').value,'');p.get('aiMediaCheck').children[0].children.find(x=>x.className==='homeMediaSamples').onclick();a.equal(p.ctx.mediaHelp,true);

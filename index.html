@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5157</title>
+<title>AIVerify | FE_AIV_v5159</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -1137,9 +1137,9 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5157</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5159</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
-      <div class="adPictureRow"><button type="button" id="adPictureBtn" class="adPictureBtn" hidden>Choose the picture</button><button type="button" class="shotHelpBtn">How do I take a screenshot?</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
+      <div class="adPictureRow"><p class="adPhoneWords"><strong>We look for the signs of a scam.</strong><br>Take a screenshot or photo of the ad, even if it is all words. Then tap Choose the picture.<br><strong>More than one ad? Zoom in on yours, or circle it.</strong><br>We do not keep your picture.</p><button type="button" id="adPictureBtn" class="adPictureBtn" hidden>Choose the picture</button><button type="button" class="shotHelpBtn">How do I take a screenshot?</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
     </div>
   </div>
 </div>
@@ -1150,7 +1150,8 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     <div class="aiMediaBody">
       <p class="aiMediaIntro">See if AI may have made or changed a picture or sound file.</p>
       <p class="aiMediaIntro"><strong>AI image and audio checking are active in this beta.</strong></p>
-      <button type="button" id="aiPasteBox" class="aiPasteBox"><span id="aiPasteWords" aria-live="polite">Paste a screenshot here to see if AI may have made or changed it.</span><img id="aiPastePicture" alt="The picture you pasted" hidden></button>
+      <button type="button" id="aiPasteBox" class="aiPasteBox"><span id="aiPasteWords" aria-live="polite">Paste a screenshot here to see if AI may have made or changed it.</span><img id="aiPastePicture" alt="The picture you chose" hidden></button>
+      <button type="button" id="aiPhonePick" class="aiPhonePick">Choose the picture</button>
       <button type="button" class="shotHelpBtn">How do I take a screenshot?</button>
       <input id="aiMediaFile" class="aiMediaFile" aria-label="Or choose a picture or sound file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,audio/mpeg,audio/wav">
       <div class="aiMediaActions"><button type="button" id="aiMediaButton" class="aiMediaButton">Check for AI Creation</button><span class="aiMediaLimit">JPEG, PNG, GIF, WebP, MP3, or WAV — maximum 8 MB</span></div>
@@ -1207,10 +1208,10 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
  </ul><p class="aivHelpNote">These are United States numbers.</p></details>
 </section>
 <section id="overallTesterFeedback" class="overallTesterFeedback" aria-labelledby="overallTesterFeedbackTitle">
-  <details class="aivFeedbackDetails"><summary id="overallTesterFeedbackTitle" class="overallTesterFeedbackTitle">Overall Feedback or Suggestions <span style="font-size:12px;font-weight:700;color:#5d7382">(Optional)</span></summary>
-  <div class="overallTesterFeedbackHelp">After completing your tests, share anything that was useful, confusing, missing, or worth improving. Saving again updates your feedback for this test round.</div>
-  <textarea id="overallTesterFeedbackText" class="overallTesterFeedbackText" maxlength="10000" placeholder="Optional overall feedback or suggestions"></textarea>
-  <div class="overallTesterFeedbackActions"><button type="button" id="overallTesterFeedbackSave" class="overallTesterFeedbackSave">Save / Update Overall Feedback</button><span id="overallTesterFeedbackStatus" class="overallTesterFeedbackStatus"></span></div>
+  <details class="aivFeedbackDetails"><summary id="overallTesterFeedbackTitle" class="overallTesterFeedbackTitle">Feedback</summary>
+  <div class="overallTesterFeedbackHelp"></div>
+  <textarea id="overallTesterFeedbackText" class="overallTesterFeedbackText" maxlength="10000" aria-label="Feedback" placeholder="What was useful, confusing or missing?"></textarea>
+  <div class="overallTesterFeedbackActions"><button type="button" id="overallTesterFeedbackSave" class="overallTesterFeedbackSave">Send Feedback</button><span id="overallTesterFeedbackStatus" class="overallTesterFeedbackStatus"></span></div>
   </details>
 </section>
 <section id="aboutScriptures" class="overallTesterFeedback" aria-label="About AIVerify">
@@ -1251,7 +1252,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5157";
+  const FRONTEND_VERSION="FE_AIV_v5159";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -1707,7 +1708,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   ],
   "ad-scams": {
     "Ask about a scam": [
-      "Is the website in this ad real?",
+      "How can I tell if a website is a scam?",
       "Is a Geek Squad renewal email a scam?",
       "Is a McAfee virus warning pop-up a scam?",
       "Is this investment ad promising guaranteed returns a scam?",
@@ -2983,7 +2984,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     hardClearRenderedResults();
     setText("lastAction","Timed out");
     setText("contentType","");
-    replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis stopped</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan took too long and was stopped.</span></div><div class="claimMeta evidenceLine">Select Analyze/Enter again to retry this scan. Long source-first fallback loops are stopped to avoid hanging the page.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> frontend controlled timeout</div><div class="detailRow"><b>TIMEOUT_SECONDS:</b> 25</div><div class="detailRow"><b>PROGRESS_NOTICE_SECONDS:</b> 10</div></div></div></details></div>');
+    replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis stopped</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan took too long and was stopped.</span></div><div class="claimMeta evidenceLine">Please try again.</div>'+aivPictureAgainHtml()+'</div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> frontend controlled timeout</div><div class="detailRow"><b>TIMEOUT_SECONDS:</b> 25</div><div class="detailRow"><b>PROGRESS_NOTICE_SECONDS:</b> 10</div></div></div></details></div>');
   }
   function loadingWaveHtml(label){return '<span class="loadingWave"><span class="loadingWaveText">'+esc(label||'Analyzing')+'</span><span class="loadingWaveDot">.</span><span class="loadingWaveDot">.</span><span class="loadingWaveDot">.</span></span>';}
   function retryDiagnosticsHtml(diag){
@@ -3170,6 +3171,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     return /^(?:BE_AIV_v\d+C?|MASTER_v\d+(?:_\d+)*)$/i.test(version)?version:'';
   }
   function aivShowResultVersions(responses){
+    if(!aivOursDevice())return; // V5158 (Cary: less is better): version numbers show only on our own devices
     const result=el('result');if(!result)return;
     const rows=Array.isArray(responses)?responses:[responses];
     const versions=rows.map(function(response){return aivResponseBackendVersion(response&&response.backendVersion);});
@@ -3293,7 +3295,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       const badge=b.closest('.aivAnalysisResultBadge');if(badge)[['display','inline-block'],['border-radius','16px'],['padding','8px 10px']].forEach(function(s){badge.style.setProperty(s[0],s[1],'important');});}});
   }
   new MutationObserver(aivLinkHelpContacts).observe(document.querySelector('.container'),{childList:true,subtree:true});
-  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">The request ended before a structured result was returned.</div></div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
+  function errorState(e,runId){if(runId && runId!==activeRenderRun)return; hardClearRenderedResults(); setText("lastAction","Done"); setText("contentType",""); replaceResultHtml('<div class="resultText"><div class="resultSectionTitle">Analysis unavailable</div><div class="claimBlock"><div class="verifiedResultPanel"><div class="verifiedResultGrid"><div class="verifiedResultLine answerListLine"><strong>Answer:</strong>&nbsp;&nbsp;<span class="status-notverified">This scan could not be completed.</span></div><div class="claimMeta evidenceLine">Please try again.</div>'+aivPictureAgainHtml()+'</div></div></div><details class="advancedDetails"><summary>Technical Diagnostics</summary><div class="advancedDetailsBody"><div class="advancedDetailsSection"><div class="advancedDetailsSectionTitle">Technical Diagnostics</div><div class="detailRow"><b>REQUEST_STATUS:</b> controlled frontend failure</div><div class="detailRow"><b>RAW_CONNECTION_DETAILS_VISIBLE:</b> false</div></div></div></details></div>');try{const r=el('result');if(e&&e.aivUserMessageV5123&&r){const sp=r.querySelector('.status-notverified');if(sp)sp.textContent=e.aivUserMessageV5123;}}catch(_e){} aivShowHelpBoxV5123(runId||activeRenderRun);}
 
 
   const AIV_DIAGNOSTIC_FIELD_RE=/^(?:CHILD_LINK_COUNT|CHILD_LINKS_SELECTED|CHILD_URL_RAW|CHILD_URL_NORMALIZED|CHILD_HTTP_STATUS|CHILD_CONTENT_LENGTH|CHILD_CONTENT_TYPE|CHILD_RETRIEVAL_STATUS|CHILD_REDIRECT_TARGET|CHILD_FETCH_ERROR|ACTIVE_CONTENT_SOURCE|CONTENT_SOURCE_TYPE|CLAIM_CANDIDATE_COUNT|TOP_CLAIM_CANDIDATES|CLAIM_SELECTION_REASON|CLAIM_SECTION_SOURCE|SECTION_SELECTION_REASON|URL_ROUTING_DECISION|URL_PATH_DEPTH|PORTAL_MATCH_REASON|LISTING_PAGE_OVERRIDE|CHILD_DIRECT_TARGET|CHILD_FETCH_ERROR|AI_ROUTING_DECISION|REQUEST_TYPE|REQUEST_SPECIFICITY|REQUEST_ACCEPTABILITY|REQUEST_GATE_STATE|CURL_ROUTE_VERIFY|CLASSIFICATION_|GIBBERISH_AUDIT|BROAD_SUBJECT_PROTECTION_AUDIT|MULTI_TARGET_CONTENT_DETECTED|MULTI_TARGET_REASON|SPECIFICITY_ENFORCEMENT_ACTION|TARGET_TYPE_NEEDED|TARGET_SELECTION_HINT|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE|EVIDENCE_GATE_REACHED|EVIDENCE_RENDER_INPUT_TYPE|EVIDENCE_RENDER_INPUT_COUNT|EVIDENCE_RENDER_OUTPUT_COUNT|EVIDENCE_REJECTION_REASON|FINAL_EVIDENCE_RENDER_SOURCE|FINAL_EVIDENCE_RENDER_PATH|FINAL_EVIDENCE_RENDER_VALUE_PRE_GATE|FINAL_EVIDENCE_RENDER_VALUE_POST_GATE)\s*[:=]/i;
@@ -3356,7 +3358,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
     return hits>=3 || (/\bAIV_VIDEO_AUTH_CONTRACT\b/i.test(s) && hits>=2);
   }
   function publicTechnicalFailureFallbackHtml(){
-    return '<div class="resultText">AIVerify could not complete this scan. Select Analyze again to retry.</div>';
+    return '<div class="resultText">AIVerify could not complete this scan. Please try again.'+aivPictureAgainHtml()+'</div>';
   }
   function sanitizeDisplayText(text){
     return String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x && !isBackendOnlyLine(x)).join("\n");
@@ -6392,13 +6394,86 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   function renderFaithAnswerBadge(v){
     return '<span class="aivAnalysisResultBadge aivAnalysisResultBadgeFaith" data-aiv-analysis-result-badge="Faith" style="'+analysisResultBadgeStyle('Faith')+'">'+esc(v)+'</span>';
   }
+  // V5159: "No single check proves it" answers how, not yes or no, so it is ordinary words and never a red No.
+  function aivNoStartsASentence(v){return /^no\s+(?:single|one|two|exact|specific|set|fixed|standard|universal|perfect|sure|reliable|simple)\b/i.test(String(v||'').trim());}
   function renderAnswerOrVerdictBadge(value,c,preserveContractAnswer){
     const v=String(value==null?'':value).trim();
     if(!v) return '';
+    if(aivNoStartsASentence(v)) return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
     if(isFaithAnswerContract(c) && /^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderFaithAnswerBadge(v);
     if(/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(v)) return renderDirectAnswerBadge(v);
     if(isStandaloneVerdictValue(v)) return renderAnalysisResultBadge(v);
     return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
+  }
+  // V5159 (Cary, Dec 30: say it once): the Evidence line repeats the Explanation, so it shows only when there is no explanation, when it warns
+  // about something, or when the evidence itself is what is disputed. The full record stays in Scan Review. A quote under Source is not shown.
+  function aivEvidenceOnlyRepeats(evidence,explanation,c){
+    const flat=function(x){return String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
+    if(flat(evidence)&&flat(explanation).includes(flat(evidence)))return true; // word for word
+    if(String(explanation||'').trim().length<60)return false;
+    if(/\b(?:do not|don['\u2019]t|never|danger\w*|unsafe|warning|emergency|911|988|poison\w*)\b/i.test(evidence))return false;
+    const nums=function(x){return (String(x||'').replace(/https?:[^\s)]*/g,' ').match(/\d[\d,.]*\d/g)||[]).map(function(n){return n.replace(/,/g,'');});};
+    const shown=nums(String((c&&c.answer)||'')+' '+explanation);if(nums(evidence).some(function(n){return !shown.includes(n);}))return false; // a new date or figure stays
+    // A name the visitor has not been shown yet (Apollo, Joseph Swan) is a new fact, so the line stays.
+    const known=flat(String((c&&c.answer)||'')+' '+explanation+' '+String((c&&(c.originalSubmittedInput||c.claim))||'')),names=String(evidence||'').replace(/\bGregorian\b/g,'').match(/(?:[a-z,;:)]\s+(?:the\s+)?|(?:^|[.!?]\s+)The\s+)[A-Z][A-Za-z.'\u2019-]+/g)||[];
+    if(names.some(function(x){const w=flat(x.replace(/^[a-z,;:)]\s+(?:the\s+)?|^(?:[.!?]\s+)?The\s+/,'').replace(/['\u2019]s$/,''));return w&&!known.includes(w);}))return false;
+    return !/disputed|evidence/i.test(String((c&&c.classification)||''));
+  }
+  // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.
+  // Only government addresses (.gov, .mil) and usps.com are ever linked, only for a "where do I / how do I / what website" question, never for
+  // a scam check. Each link is built from the very address shown, so what a visitor reads is always where the link goes.
+  function aivOfficialHost(host){return /(?:^|\.)[a-z0-9-]+\.(?:gov|mil)$/.test(host)||/(?:^|\.)usps\.com$/.test(host);}
+  // An answer that warns, or repeats what a message or person says, gets no link at all. A quoted name with no address in it ("Where's My
+  // Refund?") is fine.
+  function aivAnswerWarnsOrQuotes(answer){
+    const s=String(answer);
+    if(/\b(?:scam\w*|fraud\w*|phish\w*|impersonat\w*|counterfeit|fake\w*|suspicious|danger\w*|unsafe|warning|beware|caution|careful|avoid|911|988)\b/i.test(s))return true;
+    if(/\b(?:do not|don['\u2019]t|never|should not|shouldn['\u2019]t|must not)\b(?!\s+(?:need|have|qualify|know|owe|receive|get)\b)/i.test(s))return true;
+    if(/\b(?:message|text|email|e-mail|letter|caller|ad|sender|it|they|he|she)\s+(?:says?|said|claims?|claimed|reads?|tells?|told|asks?)\b/i.test(s))return true;
+    if(/(?:^|[\s(])['\u2018]\S/.test(s))return true;
+    return /["\u201c\u201d]/.test(s.replace(/(["\u201c])([^"\u201c\u201d]{1,60})["\u201d]/g,function(all,open,name){return /[a-z0-9]\.[a-z]/i.test(name)?all:' ';}));
+  }
+  function aivOfficialSource(c,url){
+    const q=String((c&&c.originalSubmittedInput)||lastAnalyzedInput||(c&&c.submittedInput)||(c&&c.claim)||'').replace(/[\u2018\u2019]/g,"'"),d=c&&c.actionDecisionV3700;
+    if(homePage==='ad-scams'||homePage==='scriptures'||(d&&/^(?:SAFETY_REFUSAL|MULTIPLE)$/.test(d.kind||''))||isFaithAnswerContract(c))return null;
+    if(q.length>200||/["\u201c\u201d]|https?:|\b(?:scams?|scammers?|fraud\w*|phishing|legit\w*|fake|real|suspicious)\b/i.test(q))return null;
+    if(!/\b(?:where|how)\s+(?:can|do|does|should|would|could|to)\b|\b(?:what|which)\s+(?:is\s+the\s+)?(?:official\s+)?(?:website|web\s*site|site|page|form|address)\b|\bwhere\s+(?:is|are)\b|\b(?:website|link)\s+(?:for|to)\b/i.test(q))return null;
+    if(aivAnswerWarnsOrQuotes((c&&c.answer)||''))return null;
+    const none={url:'',host:'',path:''};let u;try{u=new URL(String(url||''));}catch(_){return none;}
+    const host=u.hostname.toLowerCase().replace(/^www\./,'');
+    if(u.protocol!=='https:'||u.username||u.password||u.port||!aivOfficialHost(host))return none;
+    return {url:u.href,host:host,path:u.pathname.replace(/\/+$/,'').toLowerCase()};
+  }
+  // Plain letters, digits and simple marks only, and the address must END there: anything odd after it (another alphabet, %, ?, @, :) leaves it as text.
+  const AIV_ANSWER_ADDRESS=/(^|[\s(])((?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})((?:\/[a-z0-9_~-]+(?:\.[a-z0-9_~-]+)*)*\/?))(?=[.,;:!?)]*(?:\s|$))/gi;
+  function aivOutsideQuotes(text,change){return String(text).split(/((?:"|&quot;|\u201c)[\s\S]*?(?:"|&quot;|\u201d|$))/).map(function(part,k){return k%2?part:change(part);}).join('');}
+  function aivAddressUrl(official,host,path){
+    const h=host.toLowerCase(),bare=h.replace(/^www\./,'');if(!aivOfficialHost(bare))return '';
+    const p=String(path||''),same=bare===official.host;
+    // The very page that was checked, when only capitals differ (IRS.gov/Refunds); never one that carries more than is shown.
+    if(same&&p&&!/[?#]/.test(official.url)&&p.replace(/\/+$/,'').toLowerCase()===official.path)return official.url;
+    return (same?new URL(official.url).origin:'https://'+h)+(p||'/');
+  }
+  function aivLinkAnswerAddresses(html,official){
+    if(!official)return html;
+    return String(html).split(/(<[^>]*>)/).map(function(part){return part.charAt(0)==='<'?part:aivOutsideQuotes(part,function(text){return text.replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){
+      const url=aivAddressUrl(official,host,path);
+      return url?before+'<a class="aivAnswerLink" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+address+'</a>':all;
+    });});}).join('');
+  }
+  // The button goes to the checked page when the answer names that site (a county clerk's page behind a passport answer is a source, not the
+  // place to go); otherwise to the first official address in the answer.
+  function aivOfficialButton(answer,official){
+    if(!official)return null;
+    const found=[];aivOutsideQuotes(answer||'',function(text){text.replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){const url=aivAddressUrl(official,host,path);if(url)found.push({url:url,host:host.toLowerCase().replace(/^www\./,'')});return all;});return text;});
+    if(!found.length)return null;
+    // The checked page is used when the answer shows that page, or shows only its site; a page the answer spells out is opened as spelled out.
+    const plain=!/[?#]/.test(official.url),here=found.some(function(x){return x.url===official.url||plain&&x.host===official.host&&new URL(x.url).pathname==='/';});
+    if(!here)return {url:found[0].url,label:'Open '+found[0].host};
+    // The tool's own name goes on the button only when the answer itself puts that name at the checked page.
+    const m=String(answer||'').match(/["\u201c]([^"\u201c\u201d]{3,40}?)[,.]?["\u201d]\s+(?:online\s+)?(?:tool|page|service|portal|locator|form|tracker|search)\s+(?:at|on)\s+(?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s<>"'()]*)?/i);
+    const named=m&&official.path&&m[3]&&aivAddressUrl(official,m[2],m[3].replace(/[.,;:!?]+$/,''))===official.url;
+    return {url:official.url,label:named?'Open '+m[1].trim():'Open '+official.host};
   }
   function renderAnswerValue(answer,c){return esc(v2700ContractAnswer(answer));}
 
@@ -6526,7 +6601,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const sourceView=v2700SourceView(c);
       const source=sourceView.name,sourceUrl=sourceView.url;
       const approvedAction=v2700ApprovedAction(c);
-      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,actionLinkUrl=officialLink?officialLink.url:approvedAction.url,actionLinkLabel=officialLink?officialLink.label:approvedAction.label;
+      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,officialSource=aivOfficialSource(c,sourceUrl),namedButton=officialLink?null:aivOfficialButton(c&&c.answer,officialSource),officialButton=!approvedAction.url||/^https:\/\/www\.usa\.gov\/state-governments\/?$/.test(approvedAction.url)?namedButton:null,pageLink=officialLink||officialButton,actionLinkUrl=pageLink?pageLink.url:approvedAction.url,actionLinkLabel=pageLink?pageLink.label:approvedAction.label;
       const explicitMeaningBasket=/^(?:MEANING|WORD_MEANING|ENTITY_MEANING|IDENTIFICATION)$/i.test(contractBasket);
       const preIsMeaning=explicitMeaningBasket || (!c.fixedOutputBasket && /meaning|identification/i.test(analysis+' '+String(c.classification||'')+' '+String(c.route||'')));
       const displayWhy=explanationRepeatsVisibleAnswer(answer,why)?'':why,displayEvidence=[why,answer].some(function(text){return contractTextNormForCompare(evidence)===contractTextNormForCompare(text);})?'':evidence;
@@ -6536,7 +6611,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const detailItems=[];
       if(Array.isArray(c.answerList))c.answerList.forEach(function(item){const text=v2700ContractAnswer(item);if(text&&!String(answer).includes(text))detailItems.push(text);});
       const requiredExplanation=displayWhy;
-      if(displayEvidence)detailItems.push('Evidence: '+displayEvidence);
+      if(displayEvidence&&!aivEvidenceOnlyRepeats(displayEvidence,requiredExplanation,c))detailItems.push('Evidence: '+displayEvidence);
       const mainCardExplanation=(c&&c.renderExplanationOnMainCard===true)||(c&&c.highImpactMedical===true)||(c.biblicalSupportRelevanceV5016&&c.biblicalSupportRelevanceV5016.status==='unavailable')||policyScriptures.length>0||/Supporting Scriptures|Scripture you can share|Bible references/i.test(String(c.supportingInformation||'')) ? requiredExplanation : '';
       if(requiredExplanation && !mainCardExplanation) detailItems.push('Explanation: '+requiredExplanation);
       const faithContractForSource=/faith|scripture|biblical/i.test(String((c&&c.route)||'')+' '+String((c&&c.classification)||'')+' '+String((c&&c.supportingInformation)||''));
@@ -6568,7 +6643,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       }else{
         const resultLabel=isMeaning ? 'Meaning' : (answer ? 'Answer' : 'Analysis Result');
         const resultValue=answer || analysis;
-        const directPolarity=answer&&!isMeaning&&/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(resultValue);
+        const directPolarity=answer&&!isMeaning&&!aivNoStartsASentence(resultValue)&&/^(?:yes|no|generally[,]?\s*(?:yes|no)|depends)\b/i.test(resultValue);
         const resultRendered=(answer && !isMeaning) ? renderAnswerOrVerdictBadge(resultValue,c,preserveContractAnswer) : (isMeaning ? esc(resultValue) : renderAnalysisResultBadge(resultValue));
         if(exactSubmittedInput) html+='<div class="verifiedResultLine repeatedInputLine"><strong>Input:</strong>&nbsp;&nbsp;'+esc(exactSubmittedInput)+'</div>';
         // Cary (Dec 5): an answer made of Scriptures uses the same purple verse cards as Supporting Scriptures, with space below the Input line.
@@ -6578,7 +6653,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           while(v5110Paras.length&&!v5110VerseRe.test(v5110Paras[0]))html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel">'+esc(v5110Paras.shift())+'</div>';
           html+='<div class="faithScriptureDetails faithScriptureLed'+(/\bEnoch\b|\bJubilees\b/.test(String(resultValue))?' faithTier2':'')+'" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
         }else if(answer && !isMeaning){
-          html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+resultRendered+'</div>';
+          html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+aivLinkAnswerAddresses(resultRendered,officialSource)+'</div>';
         }else{
           html+='<div class="verifiedResultLine answerPrimaryLine" data-analysis-result-row="true"><strong>'+esc(resultLabel)+':</strong>&nbsp;&nbsp;'+resultRendered+'</div>';
         }
@@ -6614,7 +6689,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(sourceOnMainCard){
         const sourceRendered=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(source||sourceUrl)+'</a>':esc(source);
         html+='<div class="verifiedResultLine resultSourceLastLine"><strong>Source:</strong>&nbsp;&nbsp;'+sourceRendered+'</div>';
-        if(c.sourceNote)html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote)+'</div>';
+        if(c.sourceNote&&!/^\s*["\u201c]/.test(c.sourceNote))html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote==='Stored reference; not independently checked during this scan.'?'Saved answer. We did not recheck this page just now.':c.sourceNote)+'</div>';
       }
       const secondarySources=sourceView.secondarySources;
       const primarySourceKey=String(sourceUrl||'').trim().toLowerCase();
@@ -6897,11 +6972,14 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     aivEndPictureRead(); // AD_PICTURE_V5133: any check, however started, makes a picture read still under way out of date
     const aivAnalyzeStart=aivFeNow();
     if(!activeTesterSession&&!aivPrivateAdminPage()){setText('lastAction','Starting...');await aivStartGuest();setText('lastAction','');}
-    if(!activeTesterSession){aivShowSignIn(AIV_NOT_REACHED);return;}
     const i=input();
+    if(!activeTesterSession){if(i&&homePictureQuestion&&sanitizeInputForAnalyze(i.value.trim())===homePictureQuestion){i.value='';updateCounts();}aivShowSignIn(AIV_NOT_REACHED);return;}
     let raw=sanitizeInputForAnalyze(i?i.value.trim():"");
     if(aivInputTooLong(raw)){aivBoxFocus(i);return;}
+    if(!raw){if(i&&!AIV_PHONE)i.focus();return;} // an empty box changes nothing, so an answer on its way keeps its own Input line
     const typedOnPage=raw;raw=homeQuestion(raw,homePage);homeAsked=raw===typedOnPage?null:{sent:raw,typed:typedOnPage};
+    // V5158 (Cary): the words read from a picture, and our notes to the AI, are not shown to the visitor.
+    if(raw&&homePage==='ad-scams'&&raw===homePictureQuestion){homeAsked={sent:raw,typed:'The picture you chose'};homePictureLast=raw;homePictureQuestion=null;i.value='';updateCounts();homeCounts();}
     if(!raw){if(i)i.focus(); return;}
     if(homePage==='scriptures'){
       const find=homeScriptureWords(typedOnPage);
@@ -7106,7 +7184,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(chart.kind==='holidays'&&new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())>chart.through)return '';
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const rows=chart.kind==='holidays'?chart.rows.filter(function(row){return !row[2]||row[2]>=today;}):chart.rows;
-    return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';
+    return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl>'+(chart.note&&chart.note!==c.plainFactsDisclaimerV5151?'<p>'+esc(chart.note)+'</p>':'')+'</details>';
   }
   // V5155 (Cary, Dec 26): real pictures to tap. Where each one came from is in samples/SOURCES.txt.
   const AIV_SAMPLE_PICTURES=[
@@ -7119,12 +7197,17 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   ];
   let aivSampleTruth=null;
   // V5157 (Cary): a pasted screenshot stands in for the file box, the same way a sample does.
-  let aivAdPictureRead=null;const AIV_PASTE_WORDS='Paste a screenshot here to see if AI may have made or changed it.';let aivPasted=null,aivPastedUrl='';
+  let aivAdPictureRead=null;
+  // V5158 (Cary's own phone, Dec 28): phone keyboards gray out copied pictures, so phones get a button that opens the photos.
+  const AIV_PHONE=typeof navigator!=='undefined'&&/iPhone|iPad|iPod|Android/.test(navigator.userAgent||'');
+  const AIV_PASTE_WORDS=AIV_PHONE?'Take a screenshot, then tap Choose the picture. We do not keep your picture.':'Paste a screenshot here to see if AI may have made or changed it.';
+  function aivChoosePicture(page){const file=el(page==='image'?'aiMediaFile':'adPictureFile');if(!file)return;if(page!=='image'||AIV_PHONE)file.value='';file.click();}
+  let aivPasted=null,aivPastedUrl='';
   function aivPasteSay(words){const n=el('aiPasteWords');if(n){n.hidden=!words;n.textContent=words;}}
   function aivSetPasted(file){
     aivPasted=file||null;if(aivPastedUrl){URL.revokeObjectURL(aivPastedUrl);aivPastedUrl='';}
-    const img=el('aiPastePicture');if(!img)return;img.hidden=!file;img.removeAttribute('src');
-    if(file){aivPastedUrl=URL.createObjectURL(file);img.src=aivPastedUrl;}aivPasteSay(file?'':AIV_PASTE_WORDS);
+    const img=el('aiPastePicture');if(!img)return;const picture=!!file&&/^image\//.test(file.type||'');img.hidden=!picture;img.removeAttribute('src');
+    if(picture){aivPastedUrl=URL.createObjectURL(file);img.src=aivPastedUrl;}aivPasteSay(picture?'':file?String(file.name||'Your sound file'):AIV_PASTE_WORDS);
   }
   function aivPictureIn(data){for(const f of Array.from(data&&data.files||[]))if(/^image\/(?:jpeg|png|gif|webp)$/.test(f.type))return f;return null;}
   // One read, so a phone asks for permission only once. Older browsers can only read words.
@@ -7147,7 +7230,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     activeSampleCategoryIndex=-1;activeSampleSection='ai';
     setText('sampleChooserTitle','Sample Pictures');
     const intro=el('sampleChooserIntro');
-    if(intro){intro.style.display='block';intro.textContent='Some are real photos and some were made with AI. Can you tell? Tap one to check it.';}
+    if(intro){intro.style.display='block';intro.textContent='Real photo, or made by AI? Tap one.';}
     const back=el('sampleBackBtn');if(back)back.hidden=true;
     const list=sampleChooserListNode();if(!list)return;
     list.className='sampleChooserList samplePictureGrid';list.innerHTML='';
@@ -7342,13 +7425,13 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     aivInvalidateMediaRequest();
     const inputNode=aivAiNode('aiMediaFile');
     const file=aivPickedMedia();
-    if(!file){aivSetAiMediaResult('Add a picture first','Paste a screenshot, or choose a picture or sound file.','isError',[]);return;}
+    if(!file){aivSetAiMediaResult('Add a picture first',AIV_PHONE?'Tap Choose the picture.':'Paste a screenshot, or choose a picture or sound file.','isError',[]);return;}
     if(aivAiMediaIsVideo(file)){if(inputNode)inputNode.value='';aivSetAiMediaResult('Video files are not supported',AI_VIDEO_BLOCK_MESSAGE,'isError',[]);return;}
-    if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','This beta stage accepts files up to 8 MB.','isError',[]);return;}
+    if(file.size>AI_MEDIA_MAX_BYTES){aivSetAiMediaResult('File is too large','Please use one under 8 MB.','isError',[]);return;}
     const request={id:Date.now().toString(36)+'_'+(++aivMediaRequestSequence),file:file,session:activeTesterSession,controller:new AbortController()};
     aivActiveMediaRequest=request;
     const button=aivAiNode('aiMediaButton');if(button){button.disabled=true;button.textContent='Checking…';}
-    aivSetAiMediaResult('Checking media','The file is being checked in memory. It is not saved by this build.','',[]);
+    aivSetAiMediaResult('Checking media','We do not keep your file.','',[]);
     {const wait=document.createElement('div');aivAiNode('aiMediaResult').append(wait);aivWait(wait,'Checking your file…');}
     try{
       const base64=await aivReadFileBase64(file);
@@ -7454,14 +7537,15 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const adPictureSay=function(t){const n=aivAiNode('adPictureStatus');if(n)n.textContent=t;};
       const clearNode=document.getElementById('clearBtn');if(clearNode)clearNode.addEventListener('click',aivEndPictureRead);
       const typedNode=document.getElementById('input');if(typedNode)typedNode.addEventListener('input',aivEndPictureRead);
-      adPictureBtn.addEventListener('click',function(){adPictureFile.value='';adPictureFile.click();});
+      adPictureBtn.addEventListener('click',function(){aivChoosePicture('ad-scams');});
       const adPictureRead=async function(file){
         if(!file)return;
         if(!/^image\/(?:jpeg|png|gif|webp)$/.test(String(file.type||''))){adPictureSay('Please choose a picture (JPG, PNG, GIF or WEBP).');return;}
         if(file.size>AI_MEDIA_MAX_BYTES){adPictureSay('The picture is too large. Please use one under 8 MB.');return;}
         // Taken before any wait: typing, Clear, any check (button or Enter) or a change of access makes this read out of date.
 
-        aivEndPictureRead();const turn=window.aivAdPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'';
+        aivEndPictureRead();resetResult();homeResultVisibility(); // an older answer must not sit under a new picture
+        const turn=window.aivAdPictureTurn,box=document.getElementById('input'),boxBefore=box?box.value:'';
         let tokenBefore=null;
         const stillCurrent=function(){return homePage==='ad-scams'&&turn===window.aivAdPictureTurn&&box&&box.value===boxBefore&&(tokenBefore===null||(aivSessionHeaders()['x-aiv-session']||'')===tokenBefore);};
         adPictureBtn.disabled=true;aivStopPictureWait=aivWait(aivAiNode('adPictureStatus'),'Reading the words in the picture\u2026');
@@ -7478,7 +7562,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           if(!stillCurrent()){adPictureSay('');return;}
           if(!res.ok||!data.ok){adPictureSay(data.error||'The picture could not be read just now. Please try again.');return;}
           homePictureQuestion=sanitizeInputForAnalyze(String(data.question).trim());box.value=data.question;box.dispatchEvent(new Event('input',{bubbles:true}));
-          adPictureSay(data.cut?'The ad has more words than could be copied; the words read are in the box above and are being checked.':'The words from the picture are in the box above and are being checked.');
+          adPictureSay(data.cut?'The ad has more words than could be read. The words that were read are being checked.':'Your picture was read and is being checked.');
           const go=document.getElementById('analyzeBtn');if(go)go.click();
           const shown=(aivAiNode('adPictureStatus')||{}).textContent;
           setTimeout(function(){const n=aivAiNode('adPictureStatus');if(n&&n.textContent===shown)n.textContent='';},15000);
@@ -7497,7 +7581,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const words=event.clipboardData.getData?event.clipboardData.getData('text/plain'):'';if(words&&event.target&&/^(?:TEXTAREA|INPUT)$/.test(event.target.tagName))return;
       event.preventDefault();if(homePage==='image')aivTakePasted(file);else if(aivAdPictureRead)aivAdPictureRead(file);
     });
+    bind('aiPhonePick',function(){aivChoosePicture('image');});
     bind('aiPasteBox',async function(){
+      if(AIV_PHONE){aivChoosePicture('image');return;}
       const current=aivPasteTicket(null);let clip;try{clip=await aivReadClip();}catch(_e){clip=null;}
       if(homePage!=='image'||!current())return;
       if(clip&&clip.file){aivTakePasted(clip.file);return;}
@@ -7510,6 +7596,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const review=aivAiNode('aiMediaReviewPanel');if(review){review.hidden=true;review.innerHTML='';}
       const selected=aiMediaFileNode.files&&aiMediaFileNode.files[0];
       if(aivAiMediaIsVideo(selected)){aiMediaFileNode.value='';aivSetAiMediaResult('Video files are not supported',AI_VIDEO_BLOCK_MESSAGE,'isError',[]);return;}
+      if(AIV_PHONE&&selected)aivSetPasted(selected);
       aivSetAiMediaResult('Results',selected?String(selected.name||'Selected media file'):'',selected?'':'emptyAiResult',[]);
     });
     window.addEventListener('pageshow',function(event){
@@ -7587,6 +7674,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   // V5139: one existing scan workspace, with retained DOM and review state per page.
   const homeScanPages=new Set(['questions','forms','ad-scams','scriptures']);
   const homeScanStates=new Map();let homeVisits=null;let homePage='',homeScanPage='questions',homeWordsTurn=0;
+  let homePictureLast=null; // the last picture question sent, so Try Again works after a slow or failed check without choosing the picture twice
+  function aivPictureAgainHtml(){return homePictureLast&&lastAnalyzedInput===homePictureLast?'<button type="button" class="retryAnalysisButton" onclick="window.aivPictureAgain()">Try Again</button>':'';}
+  window.aivPictureAgain=function(){const i=input();if(homePage!=='ad-scams'||!homePictureLast||!i)return;homePictureQuestion=homePictureLast;i.value=homePictureLast;newAnalyze();};
   let homePictureQuestion=null; // the exact words our own picture reader put in the box; anything else typed or pasted is wrapped below
   const HOME_LIMITS={forms:9900,scriptures:9900,'ad-scams':9700}; // room for the words the page adds
   function homeLimit(){return HOME_LIMITS[homePage]||10000;}
@@ -7661,7 +7751,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
   }
   function homeRoute(){
     if(aivPrivateAdminPage())return;
-    const titles={home:'',questions:'Questions','how-to-videos':'How-To Videos',forms:'Forms','images-videos':'Images & Videos',image:'Check an Image','ad-scams':'Ad Scams',scriptures:'Scriptures',help:'Help contacts',about:'About AIVerify',feedback:'Overall Feedback'};
+    const titles={home:'',questions:'Questions','how-to-videos':'How-To Videos',forms:'Forms','images-videos':'Images & Videos',image:'Check an Image','ad-scams':'Ad Scams',scriptures:'Scriptures',help:'Help contacts',about:'About AIVerify',feedback:'Feedback'};
     const key=location.hash.slice(1);homePage=Object.hasOwn(titles,key)?key:'home';document.body.dataset.homePage=homePage;
     el('homeNavigation').hidden=homePage!=='home';el('viewHeading').hidden=homePage==='home';el('viewTitle').textContent=titles[homePage];el('viewBack').href=homePage==='image'?'#images-videos':'#home';
     document.querySelectorAll('[data-home-view]').forEach(n=>n.hidden=n.dataset.homeView!==homePage);
@@ -7672,8 +7762,8 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
-    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['Take a screenshot of the ad, then paste it here.\nWe do not keep your picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
-    if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace('\n',' '));el('analyzeBtn').textContent=labels[homePage][1];}
+    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['We look for the signs of a scam.\nTake a screenshot of the ad, then paste it here.\nWe do not keep your picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
+    if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace(/\n/g,' '));el('analyzeBtn').textContent=labels[homePage][1];}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
   }
@@ -7699,7 +7789,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
       const ask=document.createElement('button');ask.type='button';ask.id='homeAskAbout';ask.textContent='What do Scriptures say about this?';ask.onclick=()=>{input().value=homeAskAbout(d.words);updateCounts();homeCounts();newAnalyze();};root.append(ask);
       const passages=document.createElement('div');root.append(passages);
       if(d.mode==='word')AivConcordance.render(passages,d,homeFindWords);
-      else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
+      else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part&&!/part of a longer sentence/.test(d.answer||'')){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
       const scope=document.createElement('p');scope.textContent=d.scope;root.append(scope);
     }catch(e){if(turn!==homeWordsTurn){old();return true;}setText('lastAction','');root.hidden=false;root.textContent=aivPlainError(e,'The check could not finish. Please try again.');homeResultVisibility();}
     if(homePage==='scriptures'){root.focus();root.scrollIntoView({block:'start'});}
@@ -7708,9 +7798,9 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
   // The count shows only near the limit, so nothing moves while someone types.
   function homeCounts(){const meta=document.querySelector('.informationInputBox .meta');if(meta)meta.classList.toggle('nearLimit',input().value.length>homeLimit()*.9);}
   function homeSamples(box,key){
-    setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='Choose an example, then change it if you wish.';el('sampleBackBtn').hidden=true;
+    setSampleChooserOpen(true);setText('sampleChooserTitle','Samples');el('sampleChooserIntro').textContent='';el('sampleBackBtn').hidden=true;
     const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList sampleExampleList';const samples=PUBLIC_SAMPLES[key]||[],groups=Array.isArray(samples)?{'':samples}:samples;
-    for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();const run=box===input()?el('analyzeBtn'):box.closest('form').querySelector('button[type="submit"]');run.focus({preventScroll:true});/* not the box: that would open the phone keypad */};list.append(b);}}
+    for(const [name,rows]of Object.entries(groups)){if(name){const h=document.createElement('h3');h.textContent=name;list.append(h);}for(const text of rows){const b=document.createElement('button');b.type='button';b.className='sampleExampleBtn';b.textContent=text;b.onclick=()=>{box.value=text;box.dispatchEvent(new Event('input',{bubbles:true}));closeSampleChooser();const run=box===input()?el('analyzeBtn'):box.closest('form').querySelector('button[type="submit"]');if(AIV_PHONE&&key==='ad-scams'){run.click();return;}/* phones have no box there */run.focus({preventScroll:true});/* not the box: that would open the phone keypad */};list.append(b);}}
     el('sampleCloseBtn').focus();
   }
   // V5157 (Cary): screenshot steps, only for people who ask. Button presses from Apple, Google, Samsung and Microsoft help pages (Dec 28, 2026).
@@ -7720,12 +7810,13 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     ['Computer',['Open what you want to check.','Windows: press Windows + Shift + S, then drag across it. Mac: press Control + Shift + Command + 4, then drag across it.','Come back here and paste it: Ctrl + V, or Command + V on a Mac.']]];
   function homeShotHelp(){
     const page=homePage,ua=navigator.userAgent||'',mine=/iPhone|iPad|iPod/.test(ua)?0:/Android/.test(ua)?1:2;
-    setSampleChooserOpen(true);setText('sampleChooserTitle','How to take a screenshot');el('sampleChooserIntro').textContent=mine===2?'Three steps.':'Three steps. If your phone offers Copy, you can copy the picture and tap Paste instead.';el('sampleBackBtn').hidden=true;
+    setSampleChooserOpen(true);setText('sampleChooserTitle','How to take a screenshot');el('sampleChooserIntro').textContent='';el('sampleBackBtn').hidden=true;
     const list=sampleChooserListNode();list.replaceChildren();list.className='sampleChooserList shotHelp';
     SHOT_STEPS.forEach(([name,steps],i)=>{const d=document.createElement('details'),t=document.createElement('summary'),ol=document.createElement('ol');d.open=i===mine;t.textContent=name;for(const step of steps){const li=document.createElement('li');li.textContent=step;ol.append(li);}d.append(t,ol);list.append(d);});
     const pick=document.createElement('button');pick.type='button';pick.className='shotPick';pick.textContent='Choose the picture';
-    pick.onclick=()=>{closeSampleChooser();const file=el(page==='image'?'aiMediaFile':'adPictureFile');if(page!=='image')file.value='';file.click();};
-    list.append(pick);el('sampleCloseBtn').focus();
+    pick.onclick=()=>{closeSampleChooser();aivChoosePicture(page);};
+    if(mine===2)list.append(pick);else list.prepend(pick); // on a phone it must show without scrolling
+    el('sampleCloseBtn').focus();
   }
   // A phone may take a moment to hand over what was copied. If anything changed meanwhile, that paste is dropped.
   function aivPasteTicket(box){
@@ -7747,6 +7838,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
     if(aivPrivateAdminPage())return;
     el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
     el('sampleBtn').textContent='Samples';
+    if(AIV_PHONE){document.body.dataset.phone='1';el('adPictureBtn').hidden=false;aivPasteSay(AIV_PASTE_WORDS);}
     document.querySelectorAll('.shotHelpBtn').forEach(b=>{b.onclick=homeShotHelp;});
     el('homeCheckVideo').href=BACKEND_BASE_URL+'/check-video'+(aivOursDevice()?'?ours=1':'');
     homeBoxControls();
@@ -7869,6 +7961,26 @@ body[data-home-page="image"] .aiMediaLimit{font-size:15px!important}@media(max-w
 @media(min-width:481px){#viewHeading:not([hidden]){display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline}#viewTitle{margin:8px 0 12px!important}
 body[data-home-page="ad-scams"]:not(.aivReviewOnly) #input,#scriptureQuestionSlot #input{height:130px!important;min-height:130px!important}}
 @media(max-width:480px){body:not(.aivReviewOnly)[data-home-page="ad-scams"] #aivLegalFooter,body:not(.aivReviewOnly)[data-home-page="scriptures"] #aivLegalFooter{font-size:13px!important;line-height:1.35!important;margin-top:4px!important;padding:4px 10px 8px!important}}
+/* v5158 (Cary): on a phone, Ad Scams takes a picture only, and Check an Image has the same button */
+.adPhoneWords,.aiPhonePick{display:none}
+body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .informationBody{display:flex;flex-direction:column}
+body[data-phone][data-home-page="ad-scams"] .adPictureRow{order:-1}
+body[data-phone]:not(.aivReviewOnly) .adPhoneWords{display:block;margin:0 0 14px;padding:14px 16px;background:#fff;border-radius:16px;color:#17354c;font:20px/1.4 Georgia,serif;text-align:left}
+body[data-phone]:not(.aivReviewOnly) .adPictureBtn,body[data-phone]:not(.aivReviewOnly) .aiPhonePick{display:block;width:var(--homeBtn);max-width:100%;margin:0 auto 10px;padding:17px 6px;border:0;border-radius:15px;background:#188744;color:#fff;font:700 21px/1.2 Arial,sans-serif;cursor:pointer}
+body[data-phone]:not(.aivReviewOnly) .aiPhonePick{background:#fff;color:#164b78;border:2px solid #164b78;padding:13px 6px}
+body[data-phone]:not(.aivReviewOnly) .aiMediaFile{display:none!important}
+body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] #input,body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] #analyzeBtn,body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] #clearBtn,body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] #copyBtn,body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] #pasteBtn{display:none!important}
+body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools{display:flex!important;justify-content:center;margin:0 0 6px!important}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools #sampleBtn{flex:0 0 auto!important;width:auto!important;min-width:0!important;font-size:17px!important;padding:10px 26px!important}
+body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{margin-bottom:10px;padding:11px 15px;font-size:19px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .shotHelpBtn{margin-bottom:0}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .informationInputBox{padding-top:0!important;margin-top:0!important}
+.shotHelp .shotPick{box-sizing:border-box;margin:0 0 12px!important}
+@media(max-width:375px){body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{font-size:18px;line-height:1.3;padding:9px 13px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPictureBtn{padding:14px 6px;margin-bottom:4px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools{margin:0!important}}
+/* v5158: the page title already says it, so these three pages do not say it twice */
+.sampleChooserIntro:empty,.overallTesterFeedbackHelp:empty{display:none!important}body:not(.aivReviewOnly):is([data-home-page="help"],[data-home-page="about"],[data-home-page="feedback"]) .aivFeedbackDetails>summary{display:none}
+/* v5159: the official address inside an answer */
+.aivAnswerLink{color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+/* v5159 (Cary): the same small space between every part of an answer, on every page */
+#result .verifiedResultGrid>*{margin-top:8px!important;margin-bottom:0!important}#result .verifiedResultGrid>:first-child{margin-top:0!important}#result .verifiedResultGrid>.sourceProvenanceNote{margin-top:2px!important}#informationResultPanel #responseReviewPanel{margin-top:0;padding-top:0}#responseReviewPanel>.aivBetterSource{margin:0 0 8px}
+#homeWordsResult>p,#howToResult>p{margin:8px 0!important}#howToResult>:first-child{margin-top:0!important}#howToResult .homeSubmit{margin-top:12px!important}
 </style>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->
