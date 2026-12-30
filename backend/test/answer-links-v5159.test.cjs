@@ -15,7 +15,7 @@ test('without a tool name at the checked page the button names the site',()=>{
  const p=page(),s=p.S(Q('How do I replace my Social Security card?'),'https://www.ssa.gov/number-card/replace-card');
  a.equal(p.B('Use your online account at ssa.gov.',s).label,'Open ssa.gov');
  a.equal(p.L('Use your account at ssa.gov.',s),'Use your account at <a class="aivAnswerLink" href="https://www.ssa.gov/" target="_blank" rel="noopener noreferrer">ssa.gov</a>.');
- a.equal(p.B('Use the \u201cBenefit\u201d tool at ssa.gov/other.',s).label,'Open ssa.gov','a page nobody opened is not named');
+ a.deepEqual({...p.B('Use the \u201cBenefit\u201d tool at ssa.gov/other.',s)},{url:'https://www.ssa.gov/other',label:'Open ssa.gov'},'opened as spelled out, not named');
 });
 test('official addresses with no checked source are linked to exactly what is shown',()=>{
  const p=page(),s=p.S(Q('Where can I check for vehicle recalls?'),'');
@@ -43,9 +43,21 @@ test('an answer that arrives without the question uses what the visitor asked',(
  p.lastAnalyzedInput='Is this text a scam? How do I pay?';a.equal(p.S({claim:'How do I pay?'},''),null);
 });
 test('an answer that warns gets no link',()=>{
- for(const t of ['Do not pay. This is a scam. It claims irs.gov/refunds is the payment page.','Never click it; go to irs.gov.','Call 911 first, then see cdc.gov.','That is fraud. Report it at usps.com.'])a.equal(page().S(Q('How do I pay this invoice?',t),IRS),null,t);
+ for(const t of ['Do not pay. This is a scam. It claims irs.gov/refunds is the payment page.','Never click it; go to irs.gov.','Call 911 first, then see cdc.gov.','That is fraud. Report it at usps.com.',"The message says 'go to irs.gov/refunds now'.",'The message says "use the \u201cportal\u201d at irs.gov/refunds now".','This is dangerous. Do not use irs.gov/refunds for payment.','Avoid irs.gov/refunds.','They told you to use irs.gov.','Use \u201cirs.gov\u201d now, or irs.gov.',"Go to 'irs.gov' or irs.gov."])a.equal(page().S(Q('How do I pay this invoice?',t),IRS),null,t);
 });
 test('a checked page with more in its address than is shown is not swapped in',()=>{
- const p=page(),s=p.S(Q('Where can I check my refund?'),'https://www.irs.gov/refunds?year=2026');a.ok(p.L('See irs.gov/Refunds.',s).includes('href="https://www.irs.gov/Refunds"'));
+ const p=page(),s=p.S(Q('Where can I check my refund?'),'https://www.irs.gov/refunds?year=2026');a.ok(p.L('See irs.gov/Refunds.',s).includes('href="https://www.irs.gov/Refunds"'));a.equal(p.B('See irs.gov/Refunds.',s).url,'https://www.irs.gov/Refunds');
+ a.equal(p.B('See irs.gov.',s).url,'https://www.irs.gov/');a.equal(p.B('See irs.gov/Refunds.',p.S(Q('Where can I check my refund?'),'https://www.irs.gov/payments')).url,'https://www.irs.gov/Refunds');
+ a.equal(p.B('See irs.gov.',p.S(Q('Where can I check my refund?'),IRS)).url,IRS);a.ok(p.S(Q('Where do I apply?','You do not need an appointment. Use \u201cMy Account\u201d at ssa.gov.'),''));
 });
 test('markup in an answer is never changed',()=>{const p=page(),s=p.S(Q('Where can I check my refund?'),IRS);a.equal(p.L('<span title="irs.gov">x</span>',s),'<span title="irs.gov">x</span>');a.equal(p.L('x irs.gov',null),'x irs.gov');});
+test('Additional Information says a thing once, and only a link shows under Source',()=>{
+ const k=html.indexOf('  function aivEvidenceOnlyRepeats('),f=new Function(html.slice(k,html.indexOf('\n  }',k)+4)+';return aivEvidenceOnlyRepeats;')();
+ const why='A common year has 365 days, which is 52 weeks plus 1 extra day. A leap year has two.';
+ a.equal(f('365 days divided by 7 is about 52.14 weeks.',why,{classification:'STABLE FACTUAL'}),true);
+ a.equal(f('365 days divided by 7 is about 52.14 weeks.','',{}),false);a.equal(f('Never mix bleach and ammonia.',why,{}),false);
+ a.equal(f('Footprints and reports.',why,{classification:'CREDIBLE BUT DISPUTED EVIDENCE'}),false);
+ a.equal(f(why,why+' The claim is not established.',{classification:'CREDIBLE BUT DISPUTED EVIDENCE'}),true,'word for word');
+ a.match(html,/if\(displayEvidence&&!aivEvidenceOnlyRepeats\(displayEvidence,requiredExplanation,c\)\)/);
+ a.ok(html.includes('if(c.sourceNote&&!/^\\s*["\\u201c]/.test(c.sourceNote))html+='));
+});

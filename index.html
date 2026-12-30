@@ -6402,17 +6402,35 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(isStandaloneVerdictValue(v)) return renderAnalysisResultBadge(v);
     return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
   }
+  // V5159 (Cary, Dec 30: say it once): the Evidence line repeats the Explanation, so it shows only when there is no explanation, when it warns
+  // about something, or when the evidence itself is what is disputed. The full record stays in Scan Review. A quote under Source is not shown.
+  function aivEvidenceOnlyRepeats(evidence,explanation,c){
+    const flat=function(x){return String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
+    if(flat(evidence)&&flat(explanation).includes(flat(evidence)))return true; // word for word
+    if(String(explanation||'').trim().length<60)return false;
+    if(/\b(?:do not|don['\u2019]t|never|danger\w*|unsafe|warning|emergency|911|988|poison\w*|scam\w*)\b/i.test(evidence))return false;
+    return !/disputed|evidence/i.test(String((c&&c.classification)||''));
+  }
   // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.
   // Only government addresses (.gov, .mil) and usps.com are ever linked, only for a "where do I / how do I / what website" question, never for
   // a scam check. Each link is built from the very address shown, so what a visitor reads is always where the link goes.
   function aivOfficialHost(host){return /(?:^|\.)[a-z0-9-]+\.(?:gov|mil)$/.test(host)||/(?:^|\.)usps\.com$/.test(host);}
+  // An answer that warns, or repeats what a message or person says, gets no link at all. A quoted name with no address in it ("Where's My
+  // Refund?") is fine.
+  function aivAnswerWarnsOrQuotes(answer){
+    const s=String(answer);
+    if(/\b(?:scam\w*|fraud\w*|phish\w*|impersonat\w*|counterfeit|fake\w*|suspicious|danger\w*|unsafe|warning|beware|caution|careful|avoid|911|988)\b/i.test(s))return true;
+    if(/\b(?:do not|don['\u2019]t|never|should not|shouldn['\u2019]t|must not)\b(?!\s+(?:need|have|qualify|know|owe|receive|get)\b)/i.test(s))return true;
+    if(/\b(?:message|text|email|e-mail|letter|caller|ad|sender|it|they|he|she)\s+(?:says?|said|claims?|claimed|reads?|tells?|told|asks?)\b/i.test(s))return true;
+    if(/(?:^|[\s(])['\u2018]\S/.test(s))return true;
+    return /["\u201c\u201d]/.test(s.replace(/(["\u201c])([^"\u201c\u201d]{1,60})["\u201d]/g,function(all,open,name){return /[a-z0-9]\.[a-z]/i.test(name)?all:' ';}));
+  }
   function aivOfficialSource(c,url){
     const q=String((c&&c.originalSubmittedInput)||lastAnalyzedInput||(c&&c.submittedInput)||(c&&c.claim)||'').replace(/[\u2018\u2019]/g,"'"),d=c&&c.actionDecisionV3700;
     if(homePage==='ad-scams'||homePage==='scriptures'||(d&&/^(?:SAFETY_REFUSAL|MULTIPLE)$/.test(d.kind||''))||isFaithAnswerContract(c))return null;
     if(q.length>200||/["\u201c\u201d]|https?:|\b(?:scams?|scammers?|fraud\w*|phishing|legit\w*|fake|real|suspicious)\b/i.test(q))return null;
     if(!/\b(?:where|how)\s+(?:can|do|does|should|would|could|to)\b|\b(?:what|which)\s+(?:is\s+the\s+)?(?:official\s+)?(?:website|web\s*site|site|page|form|address)\b|\bwhere\s+(?:is|are)\b|\b(?:website|link)\s+(?:for|to)\b/i.test(q))return null;
-    // An answer that warns about something never gets a link either.
-    if(/\b(?:scam\w*|fraud\w*|phish\w*|impersonat\w*|counterfeit|suspicious|911|988)\b|\b(?:do not|don['\u2019]t|never)\s+(?:pay|click|reply|respond|call|send|share|open|visit|enter)\b/i.test(String((c&&c.answer)||'')))return null;
+    if(aivAnswerWarnsOrQuotes((c&&c.answer)||''))return null;
     const none={url:'',host:'',path:''};let u;try{u=new URL(String(url||''));}catch(_){return none;}
     const host=u.hostname.toLowerCase().replace(/^www\./,'');
     if(u.protocol!=='https:'||u.username||u.password||u.port||!aivOfficialHost(host))return none;
@@ -6441,7 +6459,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(!official)return null;
     const found=[];aivOutsideQuotes(answer||'',function(text){text.replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){const url=aivAddressUrl(official,host,path);if(url)found.push({url:url,host:host.toLowerCase().replace(/^www\./,'')});return all;});return text;});
     if(!found.length)return null;
-    if(!found.some(function(x){return x.host===official.host;}))return {url:found[0].url,label:'Open '+found[0].host};
+    // The checked page is used when the answer shows that page, or shows only its site; a page the answer spells out is opened as spelled out.
+    const plain=!/[?#]/.test(official.url),here=found.some(function(x){return x.url===official.url||plain&&x.host===official.host&&new URL(x.url).pathname==='/';});
+    if(!here)return {url:found[0].url,label:'Open '+found[0].host};
     // The tool's own name goes on the button only when the answer itself puts that name at the checked page.
     const m=String(answer||'').match(/["\u201c]([^"\u201c\u201d]{3,40}?)[,.]?["\u201d]\s+(?:online\s+)?(?:tool|page|service|portal|locator|form|tracker|search)\s+(?:at|on)\s+(?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s<>"'()]*)?/i);
     const named=m&&official.path&&m[3]&&aivAddressUrl(official,m[2],m[3].replace(/[.,;:!?]+$/,''))===official.url;
@@ -6583,7 +6603,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const detailItems=[];
       if(Array.isArray(c.answerList))c.answerList.forEach(function(item){const text=v2700ContractAnswer(item);if(text&&!String(answer).includes(text))detailItems.push(text);});
       const requiredExplanation=displayWhy;
-      if(displayEvidence)detailItems.push('Evidence: '+displayEvidence);
+      if(displayEvidence&&!aivEvidenceOnlyRepeats(displayEvidence,requiredExplanation,c))detailItems.push('Evidence: '+displayEvidence);
       const mainCardExplanation=(c&&c.renderExplanationOnMainCard===true)||(c&&c.highImpactMedical===true)||(c.biblicalSupportRelevanceV5016&&c.biblicalSupportRelevanceV5016.status==='unavailable')||policyScriptures.length>0||/Supporting Scriptures|Scripture you can share|Bible references/i.test(String(c.supportingInformation||'')) ? requiredExplanation : '';
       if(requiredExplanation && !mainCardExplanation) detailItems.push('Explanation: '+requiredExplanation);
       const faithContractForSource=/faith|scripture|biblical/i.test(String((c&&c.route)||'')+' '+String((c&&c.classification)||'')+' '+String((c&&c.supportingInformation)||''));
@@ -6661,7 +6681,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(sourceOnMainCard){
         const sourceRendered=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(source||sourceUrl)+'</a>':esc(source);
         html+='<div class="verifiedResultLine resultSourceLastLine"><strong>Source:</strong>&nbsp;&nbsp;'+sourceRendered+'</div>';
-        if(c.sourceNote)html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote)+'</div>';
+        if(c.sourceNote&&!/^\s*["\u201c]/.test(c.sourceNote))html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote)+'</div>';
       }
       const secondarySources=sourceView.secondarySources;
       const primarySourceKey=String(sourceUrl||'').trim().toLowerCase();
