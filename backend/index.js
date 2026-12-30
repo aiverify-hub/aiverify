@@ -58488,6 +58488,7 @@ function v5159EverydayWords(raw){
     if(w!=='eve'&&w!=='lot'&&/\bdoes\s+$/i.test(before)&&/^\s+(?:say|teach|tell|mean|talk|describe|record|cover)\b/i.test(after))return true;
     if(/\bwho\s+wrote\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after))return true;
     if(w!=='eve'&&w!=='lot'&&/\b(?:is|was)\s+$/i.test(before)&&/^\s+(?:all\s+)?about\b/i.test(after))return true;
+    if(w!=='eve'&&w!=='lot'&&/\b(?:(?:message|messages|themes?|summary|purpose|author|writer|point|outline|lessons?|story|teachings?|events)\s+(?:of|in|from)|what\s+happen(?:s|ed)\s+in)\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after))return true;
     if(/^(?:job|eve|lot)$/.test(w)&&/\b(?:happened\s+to|who\s+(?:is|was))\s+$/i.test(before)&&/^\s*(?:$|[?.!,])/.test(after))return true;
     if(/^(?:job|lot)$/.test(w)&&/^'s\s+(?:wife|daughters?|friends?|children|suffering|trials?|patience|story)\b/i.test(after))return true;
     if(w==='job'&&/\b(?:did|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!]|(?:suffer|lose|curse|have|die|live|say|do|complain|repent|ask|get|tested|righteous|blameless|patient|rich|real|from|a\s+real)\b)/i.test(after))return true;
@@ -63318,22 +63319,35 @@ function v5116VerseQuestion(raw){
   return /\b(?:mean|means|meaning|explain|understand|interpret\w*)\b/i.test(s)||/\?\s*$/.test(s)||/^(?:what|why|how|who|when|where|is|are|do|does|did|can|could|should|would|will|must|may)\b/i.test(s);
 }
 function v5116ReferenceList(answer){return (String(answer||'').match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}/g)||[]).length>=3&&!/ — /.test(String(answer||''))&&String(answer).split(/\s+/).length<60;}
+// "In John 10:10, Jesus says ..." becomes "Jesus says ..."; "John 10:10 contrasts ..." becomes "This passage contrasts ...".
+function v5159ThisPassage(text){
+  const REF='(?:[1-3]\\s+)?[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-–—]\\s*\\d{1,3}(?::\\d{1,3})?)?';
+  return String(text||'').replace(new RegExp('\\s*\\('+REF+'\\)','g'),'')
+    .replace(new RegExp('(^|[.!?]\\s+)(?:In|At)\\s+'+REF+',?\\s+(\\S)','g'),function(_m,lead,ch){return lead+ch.toUpperCase();})
+    .replace(new RegExp('(^|[.!?]\\s+)'+REF,'g'),'$1This passage').replace(new RegExp(REF,'g'),'this passage');
+}
 async function v5116VerseQuestionLead(raw,body){
   try{
     const comfort=v5115Publication().comfortRequest(raw),unsettled=/"answer":"Not settled:/.test(String(body||''));
     if(!envSecret('ANTHROPIC_API_KEY')||!(unsettled||comfort||(v5019ExplicitBibleRequest(raw)||/\d{1,3}:\d{1,3}/.test(String(raw)))&&v5116VerseQuestion(raw)))return null;
     const named=(String(raw).match(/\b(?:[1-3]\s+)?[A-Z][a-z]+(?:\s+of\s+[A-Z][a-z]+)?\s+\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?/g)||[]).map(x=>v5021ReviewLocalPassage(x)).filter(x=>x&&!x.error).map(x=>x.text);
     const hurt=v5116PersonHurtingPerson(raw);
+    // V5159: the explanation of "What does abundant life mean in John 10:10?" was thrown away most times, only because it named the verse. The
+    // address is taken out instead, and an explanation that still cannot be used is asked for once more.
+    const started=Date.now();for(let turn=0;turn<2&&(turn===0||Date.now()-started<7000);turn++){
     const j=await v5102ClaudeRequestJson('Return {"answer":string}. Write the short plain answer shown above the verses on AIVerify, for an older adult. One or two sentences, at most 45 words, answering exactly what was asked. '+
       'When Scriptures are plain, write "Scriptures say". When a passage is open to more than one reading, say what it could mean, with words such as "Scriptures indicate", "could mean" or "can be read as", or say it is vague. Never claim to know for certain what a passage means, never preach or tell the reader what to believe, and do not choose a side where believers are widely divided. '+
-      require('./modules/answer-faults.cjs').FAITH_RULES+' Do not quote verses and do not give verse references; they are shown below your answer. Say Scriptures, never the Scriptures, the Bible or KJV. If no passage speaks to it, say Scriptures do not name it. Do not tell the reader to look anything up. '+
+      require('./modules/answer-faults.cjs').FAITH_RULES+' Do not quote verses and do not give verse references, even when the question names one: write "this passage" instead. They are shown below your answer. Say Scriptures, never the Scriptures, the Bible or KJV. If no passage speaks to it, say Scriptures do not name it. Do not tell the reader to look anything up. '+
       (hurt?'SOMEONE IS BEING HURT: begin with the direct answer. Say plainly that nobody has to stay where they are being hurt, that the hurt is not their fault, and that getting safe comes first. Never mention submission, forgiveness, divorce rules or keeping quiet. ':'')+
       (comfort&&!hurt?'THE VISITOR IS HURTING: speak kindly and directly to what they said, and say in plain words what comfort Scriptures offer. Promise no outcome, and never hint that weak faith, sin or doubt is the cause. ':'')+
       (unsettled?'READERS DIFFER ON THIS: the page already says it is not settled. In one or two sentences say what Scriptures do say about it, and the main ways readers understand that. Do not repeat that it is not settled. ':'')+
       (named.length?'The passage asked about reads: '+named.join(' ').slice(0,1500)+' ':'')+'Question: '+clean(raw),600,8000);
-    const t=clean(String(j&&j.answer||''));
-    if(!t||t.split(/\s+/).length>65||/\b(?:KJV|King James)\b|\d{1,3}:\d{1,3}/.test(t)||visibleAnswerLooksIncomplete(t)||v5115Publication().homework(t)||v5115Publication().comfortFault(raw,t))return null;
-    return {answer:t,inputHash:v3700IntegrityHash(String(raw))};
+    let t=clean(String(j&&j.answer||''));if(/\d{1,3}:\d{1,3}/.test(t))t=clean(v5159ThisPassage(t));
+    const why=!t?'none':t.split(/\s+/).length>65?'long':/\b(?:KJV|King James)\b|\d{1,3}:\d{1,3}/.test(t)?'names a verse':visibleAnswerLooksIncomplete(t)?'incomplete':v5115Publication().homework(t)?'homework':v5115Publication().comfortFault(raw,t)?'comfort':'';
+    if(!why)return {answer:t,inputHash:v3700IntegrityHash(String(raw))};
+    console.log('AIV VERSE LEAD v5159 | turn='+(turn+1)+' | not used: '+why);
+    }
+    return null;
   }catch(_e){return null;}
 }
 // Someone being hurt is never shown passages about divorce, submission, silence or enduring it: they can read as "stay".
