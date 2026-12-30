@@ -53,11 +53,31 @@ test('a checked page with more in its address than is shown is not swapped in',(
 test('markup in an answer is never changed',()=>{const p=page(),s=p.S(Q('Where can I check my refund?'),IRS);a.equal(p.L('<span title="irs.gov">x</span>',s),'<span title="irs.gov">x</span>');a.equal(p.L('x irs.gov',null),'x irs.gov');});
 test('Additional Information says a thing once, and only a link shows under Source',()=>{
  const k=html.indexOf('  function aivEvidenceOnlyRepeats('),f=new Function(html.slice(k,html.indexOf('\n  }',k)+4)+';return aivEvidenceOnlyRepeats;')();
- const why='A common year has 365 days, which is 52 weeks plus 1 extra day. A leap year has two.';
+ const why='A common year has 365 days, which is 52 weeks plus 1 extra day. That is why it is about 52.14 weeks.';
  a.equal(f('365 days divided by 7 is about 52.14 weeks.',why,{classification:'STABLE FACTUAL'}),true);
  a.equal(f('365 days divided by 7 is about 52.14 weeks.','',{}),false);a.equal(f('Never mix bleach and ammonia.',why,{}),false);
  a.equal(f('Footprints and reports.',why,{classification:'CREDIBLE BUT DISPUTED EVIDENCE'}),false);
  a.equal(f(why,why+' The claim is not established.',{classification:'CREDIBLE BUT DISPUTED EVIDENCE'}),true,'word for word');
+ a.equal(f('Joseph Swan demonstrated a working lamp in the late 1870s.','Many inventors worked on electric light before him, and his 1879 bulb made home lighting practical.',{answer:'Thomas Edison'}),false,'a new date stays');
+ a.equal(f('The mean distance is about 384,400 km. ([x](https://a.gov/p20260101))','The orbit is an ellipse, so the distance changes over each orbit of the Moon.',{answer:'About 238,855 miles (384,400 kilometers).'}),true);
  a.match(html,/if\(displayEvidence&&!aivEvidenceOnlyRepeats\(displayEvidence,requiredExplanation,c\)\)/);
  a.ok(html.includes('if(c.sourceNote&&!/^\\s*["\\u201c]/.test(c.sourceNote))html+='));
+});
+test('a scam check from the Ad Scams page never goes to the Scriptures engine; everyday answers use everyday words',()=>{
+ const server=fs.readFileSync(path.join(__dirname,'../index.js'),'utf8').replace(/\r\n/g,'\n'),k=server.indexOf('function v3044MoralQuestionIntent(raw){');
+ const at=server.indexOf('if(v5158ScamCheck(raw))return false;',k);a.ok(at>k&&at<server.indexOf('v5063LexicalOriginRequest',k),'first thing it looks at');
+ a.equal(server.split(/^    V5159_PLAIN_WORDS,?$/m).length-1,6,'six answer writers');
+});
+test('notes and verses are not repeated on the page',()=>{
+ a.ok(html.includes("chart.note&&chart.note!==c.plainFactsDisclaimerV5151?"));a.ok(html.includes("if(p.part&&!/part of a longer sentence/.test(d.answer||''))"));
+ a.ok(html.includes("'Saved answer. We did not recheck this page just now.'"));
+});
+// Dec 30: "What should I wear to a job interview?" was answered "Scriptures do not state what to wear".
+test('job, numbers, judges, acts, eve and lot as everyday words are not Scripture questions; the books and people still are',()=>{
+ // A process of its own, because the loaded server keeps timers running.
+ const p=path.join(__dirname,'../index.js'),load="const M=require('node:module'),p=process.argv[1],m=new M(p);m.filename=p;m.paths=M._nodeModulePaths(require('path').dirname(p));m._compile(require('fs').readFileSync(p,'utf8').replace(/\\r?\\n(?=if\\s*\\(require\\.main===module\\))/,'\\n')+'\\n;module.exports.__faith=v2826BibleIntent;',p);console.log('@@'+JSON.stringify(JSON.parse(process.argv[2]).map(q=>m.exports.__faith(q))));process.exit(0);";
+ const all=q=>{const r=require('node:child_process').spawnSync(process.execPath,['-e',load,p,JSON.stringify(q)],{encoding:'utf8',timeout:60000,env:{...process.env,AIV_ANALYTICS_STORAGE_DIR:fs.mkdtempSync(path.join(require('node:os').tmpdir(),'aiv-words-'))}});return JSON.parse(String(r.stdout).split('@@')[1]);};
+ const NO=["Why does an online job ask me to deposit money to unlock my earnings?","How do I find a job?","What should I wear to a job interview?","Is this job offer a scam?","Can I lose my job for being sick?","What is a job reference?","Is a second job worth it?","What is the best way to quit a job?","How do numbers work in Excel?","What are the acts of Congress?","Where can I sell my mark watch?","How do judges get picked?","Are stores open on New Year's Eve?","What time do banks close on New Year’s Eve?","Is mail delivered on Christmas Eve?","How much does a parking lot cost to pave?","What is a lot in real estate?","Who is Paul McCartney?","How old is David Letterman?","Did job growth slow in 2026?","Was my job application sent?","How do I block phone numbers?","What do kings eat?","How do I mark 3 items in Word?","Are these numbers 5 or 6?","Is the Job Corps free?","Who won the Kings game?","What do the numbers 1, 2 and 3 mean on a gear shift?"],
+  YES=["Who was Job in the Bible?","Why did Job suffer?","why did job suffer","who was job","What does Job 3:3 say?","job 3","What did job lose?","Who was Job's wife?","what does numbers 6 say","Mark 5:3","Who wrote Acts?","What happens in Judges?","Who was Lot?","What happened to Lot's wife?","Did Eve eat the apple?","Who did Adam and Eve have as children?","Is it wrong to quit a job according to Scriptures?","How did Paul die?","Who was David's father?","How many wives did Solomon have?","Was Peter a fisherman?","Who baptized Jesus?","Mary Magdalene who was she?","2 Kings 5","What does Acts 2:38 mean?","How old was Joseph when he died?"];
+ const got=all(NO.concat(YES));NO.concat(YES).forEach((q,n)=>a.equal(got[n],n>=NO.length,q));
 });

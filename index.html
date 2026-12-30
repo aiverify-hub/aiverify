@@ -6408,7 +6408,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const flat=function(x){return String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();};
     if(flat(evidence)&&flat(explanation).includes(flat(evidence)))return true; // word for word
     if(String(explanation||'').trim().length<60)return false;
-    if(/\b(?:do not|don['\u2019]t|never|danger\w*|unsafe|warning|emergency|911|988|poison\w*|scam\w*)\b/i.test(evidence))return false;
+    if(/\b(?:do not|don['\u2019]t|never|danger\w*|unsafe|warning|emergency|911|988|poison\w*)\b/i.test(evidence))return false;
+    const nums=function(x){return (String(x||'').replace(/https?:[^\s)]*/g,' ').match(/\d[\d,.]*\d/g)||[]).map(function(n){return n.replace(/,/g,'');});};
+    const shown=nums(String((c&&c.answer)||'')+' '+explanation);if(nums(evidence).some(function(n){return !shown.includes(n);}))return false; // a new date or figure stays
     return !/disputed|evidence/i.test(String((c&&c.classification)||''));
   }
   // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.
@@ -6681,7 +6683,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       if(sourceOnMainCard){
         const sourceRendered=sourceUrl?'<a href="'+esc(sourceUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(source||sourceUrl)+'</a>':esc(source);
         html+='<div class="verifiedResultLine resultSourceLastLine"><strong>Source:</strong>&nbsp;&nbsp;'+sourceRendered+'</div>';
-        if(c.sourceNote&&!/^\s*["\u201c]/.test(c.sourceNote))html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote)+'</div>';
+        if(c.sourceNote&&!/^\s*["\u201c]/.test(c.sourceNote))html+='<div class="verifiedResultLine sourceProvenanceNote">'+esc(c.sourceNote==='Stored reference; not independently checked during this scan.'?'Saved answer. We did not recheck this page just now.':c.sourceNote)+'</div>';
       }
       const secondarySources=sourceView.secondarySources;
       const primarySourceKey=String(sourceUrl||'').trim().toLowerCase();
@@ -7176,7 +7178,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(chart.kind==='holidays'&&new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())>chart.through)return '';
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const rows=chart.kind==='holidays'?chart.rows.filter(function(row){return !row[2]||row[2]>=today;}):chart.rows;
-    return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl><p>'+esc(chart.note)+'</p></details>';
+    return (chart.kind==='petfoods'?[chart.avoid,chart.steps].map(function(x){return x?renderReferenceChartV5148({referenceChartV5148:{kind:'petfoods',title:x.title,heading:x.heading,rows:x.rows,note:x.note}}):'';}).join(''):'')+'<details class="referenceChartV5148"'+(chart.kind==='holidays'?' data-kind="holidays"':'')+'><summary>'+esc(chart.title)+'</summary><h3>'+esc(chart.heading)+'</h3><dl>'+rows.map(function(row){return '<div class="referenceChartRowV5148"><dt>'+(linked&&plainFactUrls.has(row[2])?'<a href="'+attr(row[2])+'" target="_blank" rel="noopener noreferrer">'+esc(row[0])+'</a>':esc(row[0]))+'</dt><dd>'+esc(row[1])+'</dd></div>';}).join('')+'</dl>'+(chart.note&&chart.note!==c.plainFactsDisclaimerV5151?'<p>'+esc(chart.note)+'</p>':'')+'</details>';
   }
   // V5155 (Cary, Dec 26): real pictures to tap. Where each one came from is in samples/SOURCES.txt.
   const AIV_SAMPLE_PICTURES=[
@@ -7781,7 +7783,7 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
       const ask=document.createElement('button');ask.type='button';ask.id='homeAskAbout';ask.textContent='What do Scriptures say about this?';ask.onclick=()=>{input().value=homeAskAbout(d.words);updateCounts();homeCounts();newAnalyze();};root.append(ask);
       const passages=document.createElement('div');root.append(passages);
       if(d.mode==='word')AivConcordance.render(passages,d,homeFindWords);
-      else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
+      else{for(const p of d.places.concat(d.related||[])){const card=document.createElement('article'),h=document.createElement('h3'),t=document.createElement('p');h.textContent=p.reference||p.ref;t.textContent=p.text;card.className='verse';card.append(h,t);if(p.part&&!/part of a longer sentence/.test(d.answer||'')){const note=document.createElement('p');note.textContent='These words are part of a longer sentence. Read the whole verse.';card.append(note);}for(const diff of p.differences||[]){const note=document.createElement('p');note.textContent='Your words: '+(diff.yours||'(none)')+'; Scriptures: '+(diff.scriptures||'(none)');card.append(note);}passages.append(card);}}
       const scope=document.createElement('p');scope.textContent=d.scope;root.append(scope);
     }catch(e){if(turn!==homeWordsTurn){old();return true;}setText('lastAction','');root.hidden=false;root.textContent=aivPlainError(e,'The check could not finish. Please try again.');homeResultVisibility();}
     if(homePage==='scriptures'){root.focus();root.scrollIntoView({block:'start'});}
@@ -7970,6 +7972,9 @@ body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{ma
 .sampleChooserIntro:empty,.overallTesterFeedbackHelp:empty{display:none!important}body:not(.aivReviewOnly):is([data-home-page="help"],[data-home-page="about"],[data-home-page="feedback"]) .aivFeedbackDetails>summary{display:none}
 /* v5159: the official address inside an answer */
 .aivAnswerLink{color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+/* v5159 (Cary): the same small space between every part of an answer, on every page */
+#result .verifiedResultGrid>*{margin-top:8px!important;margin-bottom:0!important}#result .verifiedResultGrid>:first-child{margin-top:0!important}#result .verifiedResultGrid>.sourceProvenanceNote{margin-top:2px!important}#informationResultPanel #responseReviewPanel{margin-top:0;padding-top:0}#responseReviewPanel>.aivBetterSource{margin:0 0 8px}
+#homeWordsResult>p,#howToResult>p{margin:8px 0!important}#howToResult>:first-child{margin-top:0!important}#howToResult .homeSubmit{margin-top:12px!important}
 </style>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->
