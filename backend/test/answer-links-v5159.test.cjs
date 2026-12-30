@@ -96,5 +96,7 @@ test('a Scripture explanation that names its verse is kept, with plain words in 
  a.equal(f('In John 10:10, Jesus says he came so people may have life.'),'Jesus says he came so people may have life.');
  a.equal(f('John 10:10 contrasts a thief with Jesus.'),'This passage contrasts a thief with Jesus.');
  a.equal(f('Abundant life in John 10:10 could mean a full life (1 John 5:11-12).'),'Abundant life in this passage could mean a full life.');
+ a.equal(f('John 10:10 means that Jesus promises a rich life.'),'This passage could mean that Jesus promises a rich life.');
+ a.equal(f('In John 10:10 and the surrounding verses, Jesus compares himself to a shepherd.'),'In this passage and the surrounding verses, Jesus compares himself to a shepherd.');
  a.equal(f('Scriptures indicate a full life.'),'Scriptures indicate a full life.');
 });

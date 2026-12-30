@@ -63323,8 +63323,9 @@ function v5116ReferenceList(answer){return (String(answer||'').match(/\b(?:[1-3]
 function v5159ThisPassage(text){
   const REF='(?:[1-3]\\s+)?[A-Z][a-z]+(?:\\s+of\\s+[A-Z][a-z]+)?\\s+\\d{1,3}:\\d{1,3}(?:\\s*[-–—]\\s*\\d{1,3}(?::\\d{1,3})?)?';
   return String(text||'').replace(new RegExp('\\s*\\('+REF+'\\)','g'),'')
-    .replace(new RegExp('(^|[.!?]\\s+)(?:In|At)\\s+'+REF+',?\\s+(\\S)','g'),function(_m,lead,ch){return lead+ch.toUpperCase();})
-    .replace(new RegExp('(^|[.!?]\\s+)'+REF,'g'),'$1This passage').replace(new RegExp(REF,'g'),'this passage');
+    .replace(new RegExp('(^|[.!?]\\s+)(?:In|At)\\s+'+REF+',\\s+(\\S)','g'),function(_m,lead,ch){return lead+ch.toUpperCase();})
+    .replace(new RegExp('(^|[.!?]\\s+)'+REF,'g'),'$1This passage').replace(new RegExp(REF,'g'),'this passage')
+    .replace(/\b((?:this|the) (?:passage|verse)) means\b/gi,'$1 could mean');
 }
 async function v5116VerseQuestionLead(raw,body){
   try{
