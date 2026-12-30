@@ -1708,7 +1708,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   ],
   "ad-scams": {
     "Ask about a scam": [
-      "Is the website in this ad real?",
+      "How can I tell if a website is a scam?",
       "Is a Geek Squad renewal email a scam?",
       "Is a McAfee virus warning pop-up a scam?",
       "Is this investment ad promising guaranteed returns a scam?",
@@ -6414,6 +6414,9 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(/\b(?:do not|don['\u2019]t|never|danger\w*|unsafe|warning|emergency|911|988|poison\w*)\b/i.test(evidence))return false;
     const nums=function(x){return (String(x||'').replace(/https?:[^\s)]*/g,' ').match(/\d[\d,.]*\d/g)||[]).map(function(n){return n.replace(/,/g,'');});};
     const shown=nums(String((c&&c.answer)||'')+' '+explanation);if(nums(evidence).some(function(n){return !shown.includes(n);}))return false; // a new date or figure stays
+    // A name the visitor has not been shown yet (Apollo, Joseph Swan) is a new fact, so the line stays.
+    const known=flat(String((c&&c.answer)||'')+' '+explanation+' '+String((c&&(c.originalSubmittedInput||c.claim))||'')),names=String(evidence||'').replace(/\bGregorian\b/g,'').match(/(?:[a-z,;:)]\s+(?:the\s+)?|(?:^|[.!?]\s+)The\s+)[A-Z][A-Za-z.'\u2019-]+/g)||[];
+    if(names.some(function(x){const w=flat(x.replace(/^[a-z,;:)]\s+(?:the\s+)?|^(?:[.!?]\s+)?The\s+/,'').replace(/['\u2019]s$/,''));return w&&!known.includes(w);}))return false;
     return !/disputed|evidence/i.test(String((c&&c.classification)||''));
   }
   // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.

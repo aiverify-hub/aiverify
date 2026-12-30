@@ -120,7 +120,7 @@
       "date": "2026-11-27",
       "name": "Day after Thanksgiving",
       "banks": "open",
-      "market": "closes at 1:00 PM EST (eligible options at 1:15 PM EST)",
+      "market": "closes at 1:00 PM EST",
       "post": "open",
       "offices": "open"
     },
@@ -128,7 +128,7 @@
       "date": "2026-12-24",
       "name": "Christmas Eve",
       "banks": "open",
-      "market": "closes at 1:00 PM EST (eligible options at 1:15 PM EST)",
+      "market": "closes at 1:00 PM EST",
       "post": "open",
       "offices": "open"
     },
@@ -248,7 +248,7 @@
       "date": "2027-11-26",
       "name": "Day after Thanksgiving",
       "banks": "open",
-      "market": "closes at 1:00 PM EST (eligible options at 1:15 PM EST)",
+      "market": "closes at 1:00 PM EST",
       "post": "open",
       "offices": "open"
     },

@@ -71,7 +71,7 @@ function holidayChart(today) {
       const status = closed.length === 4 ? 'All four closed' : closed.length === 3 && x.market === 'open' ? 'All except stock market closed' : closed.length ? 'Closed: ' + closed.map(k => names[k]).join(', ') : 'Stock market closes at 1:00 PM';
       return [shortDate(x.date) + ': ' + shortName(x.name), status, x.date];
     }),
-    note: 'Times are Eastern; eligible options close at 1:15 PM on early-close days. Weekend and local hours vary; check your bank or office.' };
+    note: 'Times are Eastern. Weekend and local hours vary; check your bank or office.' };
 }
 function closingAnswer(raw, today = clock().day) {
   const intent = closingIntent(raw), chart = holidayChart(today);
@@ -84,7 +84,7 @@ function closingAnswer(raw, today = clock().day) {
   const reason = row && status !== 'open' ? ', for ' + row.name.replace(/ \(Saturday\)| \(Sunday\)/g,'') : '';
   let words;
   if (intent.entity === 'banks') words = status === 'closed' || weekday === 0 ? 'Most banks are closed ' + label + reason + '. Hours can vary, so check with your bank.' : weekday === 6 ? 'Some banks are open ' + label + ' for limited Saturday hours; others are closed. Check with your bank.' : 'Most banks are open ' + label + '. Hours can vary, so check with your bank.';
-  if (intent.entity === 'market') words = status === 'closed' || weekend ? 'The stock market (NYSE) is closed ' + label + reason + '.' : status !== 'open' ? 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 1:00 PM Eastern time for ' + row.name + '. Eligible options close at 1:15 PM Eastern time.' : 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 4:00 PM Eastern time.';
+  if (intent.entity === 'market') words = status === 'closed' || weekend ? 'The stock market (NYSE) is closed ' + label + reason + '.' : status !== 'open' ? 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 1:00 PM Eastern time for ' + row.name + '.' : 'The stock market (NYSE) is open ' + label + ', from 9:30 AM to 4:00 PM Eastern time.';
   if (intent.entity === 'post') words = status === 'closed' || weekday === 0 ? 'Most post offices are closed ' + label + reason + '. Some deliveries may still operate.' : 'Post offices are normally open ' + label + '. Local' + (weekday === 6 ? ' Saturday' : '') + ' hours can vary.';
   if (intent.entity === 'offices') words = 'Most federal offices are ' + (status === 'closed' || weekend ? 'closed ' : 'open ') + label + reason + '. State and local government offices may follow different schedules.';
   return { answer: words, chart, entity: intent.entity, source: calendar.sources[intent.entity] };

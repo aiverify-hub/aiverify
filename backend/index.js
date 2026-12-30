@@ -33722,7 +33722,7 @@ function v3523ExplicitLegalInformationOnly(raw){
 // question in this file), so nothing is guessed from a visitor's words, and every other question is handled as before.
 // The page asks its own ten sample questions as they are, so those exact sentences count too (a test keeps the two lists the same).
 const V5158_SAMPLES=new Set([
-  'Is the website in this ad real?',
+  'How can I tell if a website is a scam?',
   'Is a Geek Squad renewal email a scam?',
   'Is a McAfee virus warning pop-up a scam?',
   'Is this investment ad promising guaranteed returns a scam?',
@@ -58484,15 +58484,18 @@ function v5159EverydayWords(raw){
     const w=word.toLowerCase(),before=q.slice(0,at),after=q.slice(at+word.length),capital=/^[A-Z][a-z]/.test(word)&&/\S/.test(before);
     if(/^\s+\d{1,3}\s*:\s*\d/.test(after)||/^\s+\d{1,3}(?:\s*-\s*\d{1,3})?\s*(?:$|[?.!,;]|(?:say|says|mean|means|teach|about)\b)/i.test(after)&&!/\b(?:the|a|an|my|your|of|these|those|phone|are|do)\s+$/i.test(before))return true;
     if(/^\s+(?:book|epistle)\b/i.test(after)&&capital)return true;
-    if(/^(?:numbers|judges|kings|acts)$/.test(w))return capital&&!/\b(?:the|a|an|my|your|of|these|those|LA|sacramento)\s+$/i.test(before)&&/^\s*(?:$|[?.!,;])/.test(after)||/^\s*wrote\s+$/i.test(before.replace(/^\s*who\b/i,''));
-    if(w==='eve')return /\b(?:who|did|was|were|and)\s+$/i.test(before)&&!/\b(?:year'?s|christmas|halloween|day)\s+(?:and\s+)?$/i.test(before);
-    if(w==='lot')return capital&&!/\b(?:the|a|an|parking|this|that)\s+$/i.test(before)||/^'s\s+(?:wife|daughters?)\b/i.test(after)||/\bwho\s+(?:is|was)\s+$/i.test(before);
-    if(w==='mark')return /\bwho\s+(?:is|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after);
-    // job: the person suffered, lost, cursed; or "Who was Job?"; "Job's wife". A job is found, quit, offered, interviewed for.
-    if(/^'s\s+(?:wife|friends?|children|suffering|trials?|patience|story)\b/i.test(after))return true;
-    if(/\bwho\s+(?:is|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after))return true;
-    if(/\b(?:did|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!]|(?:suffer|lose|curse|have|die|live|say|do|complain|repent|ask|get|tested|righteous|blameless|patient|rich|real|from|a\s+real)\b)/i.test(after))return true;
-    return capital&&!/\b(?:the|a|an|my|your|this|that|new|first|second|dream|good)\s+$/i.test(before)&&!/^\s+(?:[A-Z]|interview|offer|application|market|search|title|fair|description)/.test(after)&&/\b(?:story|patience|sufferings?|trials?|life)\s+of\s+$/i.test(before);
+    // Asked the way a book is asked about: "what does Mark teach", "who wrote Acts", "what is Numbers about".
+    if(w!=='eve'&&w!=='lot'&&/\bdoes\s+$/i.test(before)&&/^\s+(?:say|teach|tell|mean|talk|describe|record|cover)\b/i.test(after))return true;
+    if(/\bwho\s+wrote\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after))return true;
+    if(w!=='eve'&&w!=='lot'&&/\b(?:is|was)\s+$/i.test(before)&&/^\s+(?:all\s+)?about\b/i.test(after))return true;
+    if(/^(?:job|eve|lot)$/.test(w)&&/\b(?:happened\s+to|who\s+(?:is|was))\s+$/i.test(before)&&/^\s*(?:$|[?.!,])/.test(after))return true;
+    if(/^(?:job|lot)$/.test(w)&&/^'s\s+(?:wife|daughters?|friends?|children|suffering|trials?|patience|story)\b/i.test(after))return true;
+    if(w==='job'&&/\b(?:did|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!]|(?:suffer|lose|curse|have|die|live|say|do|complain|repent|ask|get|tested|righteous|blameless|patient|rich|real|from|a\s+real)\b)/i.test(after))return true;
+    if(w==='eve'&&/\b(?:did|was|were|and)\s+$/i.test(before)&&!/\b(?:year'?s|christmas|halloween|day)\s+(?:and\s+)?$/i.test(before))return true;
+    if(w==='mark'&&/\bwho\s+(?:is|was)\s+$/i.test(before)&&/^\s*(?:$|[?.!])/.test(after))return true;
+    // Written as a name (a capital in the middle of an ordinary sentence), unless what stands around it makes it an everyday word.
+    const words=q.split(/\s+/).slice(1).filter(function(x){return /^[A-Za-z]{4,}/.test(x);}),titleCase=words.length>2&&words.filter(function(x){return /^[A-Z]/.test(x);}).length>words.length/2;
+    return capital&&!titleCase&&!/\b(?:the|a|an|my|your|our|his|her|their|these|those|this|that|new|first|second|dream|good|best|LA|sacramento|parking|phone|year'?s?|christmas|halloween|day|call|text|email)\s+$/i.test(before)&&!/^(?:'s)?\s+(?:[A-Z]|interview|offer|application|market|search|title|fair|description|reference|hunting|growth|security|game|sheet)/.test(after);
   };
   let s=q.replace(/\b(?:numbers|judges|kings|acts|mark|eve|lot|job)\b/gi,function(word,at){return kept(word,at)?word:'item';});
   // A first name with a family name after it is somebody else (Paul McCartney, Peter Thiel).
