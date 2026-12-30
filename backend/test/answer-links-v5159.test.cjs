@@ -2,8 +2,8 @@
 // V5159: the official page behind an answer gets a button, and its address in the answer is a link; nothing else is ever linked.
 const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('node:vm');
 const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8').replace(/\r\n/g,'\n');
-const i=html.indexOf('  function aivOfficialSource(c,url){'),j=html.indexOf('  function renderAnswerValue(answer,c){',i);
-function page(home){const x={URL,homePage:home||'questions',isFaithAnswerContract:()=>false,esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};vm.createContext(x);
+const i=html.indexOf('  function aivOfficialHost(host){'),j=html.indexOf('  function renderAnswerValue(answer,c){',i);
+function page(home){const x={URL,lastAnalyzedInput:'',homePage:home||'questions',isFaithAnswerContract:()=>false,esc:s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};vm.createContext(x);
  vm.runInContext(html.slice(i,j)+';this.S=aivOfficialSource;this.L=aivLinkAnswerAddresses;this.B=aivOfficialButton;',x);return x;}
 const Q=(q,ans)=>({originalSubmittedInput:q,answer:ans||'See irs.gov, usps.com or ssa.gov.'}),IRS='https://www.irs.gov/refunds',REFUND='Check your status using the IRS \u201cWhere\u2019s My Refund?\u201d tool at IRS.gov/Refunds, or through the IRS2Go app.';
 test('the refund answer gets a named button and a link inside the answer',()=>{
@@ -17,19 +17,29 @@ test('without a tool name at the checked page the button names the site',()=>{
  a.equal(p.L('Use your account at ssa.gov.',s),'Use your account at <a class="aivAnswerLink" href="https://www.ssa.gov/" target="_blank" rel="noopener noreferrer">ssa.gov</a>.');
  a.equal(p.B('Use the \u201cBenefit\u201d tool at ssa.gov/other.',s).label,'Open ssa.gov','a page nobody opened is not named');
 });
-test('look-alikes, other sites and unopened pages stay plain text',()=>{
- const p=page(),s=p.S(Q('Where can I check my refund?'),IRS);
- for(const t of ['See irs.gov.refund-help.com now','See irs-gov.com now','See ssa.gov now','See irs.gov/made-up-page now','Write help@irs.gov now','See http://irs.gov.evil.com/x'])a.equal(p.L(t,s),t,t);
+test('official addresses with no checked source are linked to exactly what is shown',()=>{
+ const p=page(),s=p.S(Q('Where can I check for vehicle recalls?'),'');
+ for(const [t,url] of [['NHTSA.gov/recalls','https://nhtsa.gov/recalls'],['usps.com','https://usps.com/'],['travel.state.gov','https://travel.state.gov/'],['www.ssa.gov/medicare','https://www.ssa.gov/medicare']]){
+  a.ok(p.L('Go to '+t+', then enter it.',s).includes('href="'+url+'" target="_blank" rel="noopener noreferrer">'+t+'</a>,'),t);a.equal(p.B('Go to ('+t+') now',s).url,url,t);}
+ a.equal(p.B('Go to nhtsa.gov/recalls.',s).label,'Open nhtsa.gov');a.equal(p.B('Ask your doctor.',s),null);
 });
-test('scam checks, Scriptures, statements and unofficial sources get nothing',()=>{
+test('every link goes to the site that is shown',()=>{
+ const p=page();for(const src of ['',IRS,'https://evil.com/irs.gov','https://clerk.ulstercountyny.gov/lost'])for(const t of ['See irs.gov/refunds and usps.com, ssa.gov or www.va.gov/x.']){
+  const out=p.L(t,p.S(Q('Where can I check my refund?'),src)),all=[...out.matchAll(/href="([^"]+)"[^>]*>([^<]+)</g)];a.equal(all.length,4);
+  for(const m of all)a.equal(new URL(m[1]).hostname.replace(/^www\./,''),m[2].toLowerCase().replace(/^www\./,'').split('/')[0]);}
+});
+test('look-alikes, other sites and email addresses stay plain text',()=>{
+ const p=page();for(const src of ['',IRS]){const s=p.S(Q('Where can I check my refund?'),src);
+ for(const t of ['See irs.gov.refund-help.com now','See irs-gov.com now','See irs.gov.evil.net now','See irs.gov.evil.gov.co now','Write help@irs.gov now','See http://irs.gov.evil.com/x','See fake-usps.com now','See usps.com.track.io now','See https://irs.gov@evil.com/ now','See irs.gov:8443/x now','See feedingamerica.org now']){a.equal(p.L(t,s),t,t);a.equal(p.B(t,s),null,t);}}
+});
+test('scam checks and Scriptures get nothing, and an unofficial source is never the button',()=>{
  for(const q of ['Is this text from irs.gov real?','Where do I report a scam?','Is the earth round?','How do I know this is legit?','Where can I pay? "pay at irs.gov"'])a.equal(page().S(Q(q),IRS),null,q);
  for(const h of ['ad-scams','scriptures'])a.equal(page(h).S(Q('Where can I check my refund?'),IRS),null,h);
- for(const u of ['http://www.irs.gov/refunds','https://irs.gov.evil.com/','https://example.com/','https://user@irs.gov/','https://irs.gov:8443/','javascript:alert(1)',''])a.equal(page().S(Q('Where can I check my refund?'),u),null,u);
  a.equal(page().S(Object.assign(Q('How do I do it?'),{actionDecisionV3700:{kind:'SAFETY_REFUSAL'}}),IRS),null);
+ const p=page();for(const u of ['http://www.irs.gov/refunds','https://irs.gov.evil.com/','https://example.com/','https://user@irs.gov/','https://irs.gov:8443/','javascript:alert(1)','','https://clerk.ulstercountyny.gov/lost'])a.equal(p.B('Go to irs.gov.',p.S(Q('Where can I check my refund?'),u)).url,'https://irs.gov/',u);
 });
-test('a source the answer does not name gets no button',()=>{
- const u='https://clerk.ulstercountyny.gov/countyclerk/passports/lost-stolen';
- a.equal(page().S(Q('Where can I report a lost passport?','Report it at travel.state.gov.'),u),null);
- for(const t of ['See fake-irs.gov.','See irs.gov.evil.com.','Write to help@irs.gov.','See my.irs.gov.'])a.equal(page().S(Q('Where can I check my refund?',t),IRS),null,t);
+test('an answer that arrives without the question uses what the visitor asked',()=>{
+ const p=page();p.lastAnalyzedInput='How do I apply for Medicare?';a.equal(p.B('Apply at ssa.gov/medicare (or call).',p.S({claim:'x'},'')).url,'https://ssa.gov/medicare');
+ p.lastAnalyzedInput='Is this text a scam? How do I pay?';a.equal(p.S({claim:'How do I pay?'},''),null);
 });
 test('markup in an answer is never changed',()=>{const p=page(),s=p.S(Q('Where can I check my refund?'),IRS);a.equal(p.L('<span title="irs.gov">x</span>',s),'<span title="irs.gov">x</span>');a.equal(p.L('x irs.gov',null),'x irs.gov');});

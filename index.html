@@ -6403,40 +6403,43 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
   }
   // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.
-  // Only the checked source's own site is ever linked, only for a "where do I / how do I / what website" question, never for a scam check.
+  // Only government addresses (.gov, .mil) and usps.com are ever linked, only for a "where do I / how do I / what website" question, never for
+  // a scam check. Each link is built from the very address shown, so what a visitor reads is always where the link goes.
+  function aivOfficialHost(host){return /(?:^|\.)[a-z0-9-]+\.(?:gov|mil)$/.test(host)||/(?:^|\.)usps\.com$/.test(host);}
   function aivOfficialSource(c,url){
-    let u;try{u=new URL(String(url||''));}catch(_){return null;}
-    if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
-    const host=u.hostname.toLowerCase().replace(/^www\./,'');
-    if(!/(?:^|\.)[a-z0-9-]+\.(?:gov|mil)$/.test(host)&&!/(?:^|\.)usps\.com$/.test(host))return null;
-    const q=String((c&&c.originalSubmittedInput)||(c&&c.submittedInput)||'').replace(/[\u2018\u2019]/g,"'"),d=c&&c.actionDecisionV3700;
+    const q=String((c&&c.originalSubmittedInput)||lastAnalyzedInput||(c&&c.submittedInput)||(c&&c.claim)||'').replace(/[\u2018\u2019]/g,"'"),d=c&&c.actionDecisionV3700;
     if(homePage==='ad-scams'||homePage==='scriptures'||(d&&/^(?:SAFETY_REFUSAL|MULTIPLE)$/.test(d.kind||''))||isFaithAnswerContract(c))return null;
     if(q.length>200||/["\u201c\u201d]|https?:|\b(?:scams?|scammers?|fraud\w*|phishing|legit\w*|fake|real|suspicious)\b/i.test(q))return null;
     if(!/\b(?:where|how)\s+(?:can|do|does|should|would|could|to)\b|\b(?:what|which)\s+(?:is\s+the\s+)?(?:official\s+)?(?:website|web\s*site|site|page|form|address)\b|\bwhere\s+(?:is|are)\b|\b(?:website|link)\s+(?:for|to)\b/i.test(q))return null;
-    // The answer must name the site itself: a county clerk's page behind a passport answer is a source, not the place to go.
-    if(!new RegExp('(?:^|[^a-z0-9.@-])(?:www\\.)?'+host.replace(/\./g,'\\.')+'(?![a-z0-9-]|\\.[a-z0-9])','i').test(String((c&&c.answer)||'')))return null;
+    const none={url:'',host:'',path:''};let u;try{u=new URL(String(url||''));}catch(_){return none;}
+    const host=u.hostname.toLowerCase().replace(/^www\./,'');
+    if(u.protocol!=='https:'||u.username||u.password||u.port||!aivOfficialHost(host))return none;
     return {url:u.href,host:host,path:u.pathname.replace(/\/+$/,'').toLowerCase()};
   }
-  // The checked source's own addresses found in the answer. A deeper page than the one checked is not linked, since nobody has opened it.
-  const AIV_ANSWER_ADDRESS=/(^|[\s(\u201c"])((?:https:\/\/)?((?:[a-z0-9-]+\.)+(?:gov|mil|com))(\/[^\s<>"'()\u201c\u201d&;]*)?)/gi;
+  const AIV_ANSWER_ADDRESS=/(^|[\s(\u201c"])((?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?![a-z0-9-]|\.[a-z0-9]|[:@])(\/[^\s<>"'()\u201c\u201d&;]*)?)/gi;
   function aivAddressUrl(official,host,path){
-    if(host.toLowerCase().replace(/^www\./,'')!==official.host)return '';
-    const p=String(path||'').replace(/\/+$/,'').toLowerCase();
-    if(p&&p===official.path)return official.url;
-    return p?'':new URL(official.url).origin+'/';
+    const h=host.toLowerCase(),bare=h.replace(/^www\./,'');if(!aivOfficialHost(bare))return '';
+    const p=String(path||'').replace(/[.,;:!?]+$/,''),same=bare===official.host;
+    if(same&&p.replace(/\/+$/,'').toLowerCase()===official.path)return official.url; // the page that was checked
+    return (same?new URL(official.url).origin:'https://'+h)+(p||'/');
   }
   function aivLinkAnswerAddresses(html,official){
     if(!official)return html;
     return String(html).split(/(<[^>]*>)/).map(function(part){return part.charAt(0)==='<'?part:part.replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){
-      const end=(address.match(/[.,;:!?]+$/)||[''])[0],shown=end?address.slice(0,-end.length):address,url=aivAddressUrl(official,host,String(path||'').replace(/[.,;:!?]+$/,''));
+      const end=(address.match(/[.,;:!?]+$/)||[''])[0],shown=end?address.slice(0,-end.length):address,url=aivAddressUrl(official,host,path);
       return url?before+'<a class="aivAnswerLink" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+shown+'</a>'+end:all;
     });}).join('');
   }
+  // The button goes to the checked page when the answer names that site (a county clerk's page behind a passport answer is a source, not the
+  // place to go); otherwise to the first official address in the answer.
   function aivOfficialButton(answer,official){
     if(!official)return null;
+    const found=[];String(answer||'').replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){const url=aivAddressUrl(official,host,path);if(url)found.push({url:url,host:host.toLowerCase().replace(/^www\./,'')});return all;});
+    if(!found.length)return null;
+    if(!found.some(function(x){return x.host===official.host;}))return {url:found[0].url,label:'Open '+found[0].host};
     // The tool's own name goes on the button only when the answer itself puts that name at the checked page.
     const m=String(answer||'').match(/["\u201c]([^"\u201c\u201d]{3,40}?)[,.]?["\u201d]\s+(?:online\s+)?(?:tool|page|service|portal|locator|form|tracker|search)\s+(?:at|on)\s+(?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s<>"'()]*)?/i);
-    const named=m&&official.path&&aivAddressUrl(official,m[2],String(m[3]||'').replace(/[.,;:!?]+$/,''))===official.url;
+    const named=m&&official.path&&m[3]&&aivAddressUrl(official,m[2],m[3])===official.url;
     return {url:official.url,label:named?'Open '+m[1].trim():'Open '+official.host};
   }
   function renderAnswerValue(answer,c){return esc(v2700ContractAnswer(answer));}
@@ -6565,7 +6568,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const sourceView=v2700SourceView(c);
       const source=sourceView.name,sourceUrl=sourceView.url;
       const approvedAction=v2700ApprovedAction(c);
-      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,officialSource=aivOfficialSource(c,sourceUrl),officialButton=officialLink||approvedAction.url?null:aivOfficialButton(c&&c.answer,officialSource),pageLink=officialLink||officialButton,actionLinkUrl=pageLink?pageLink.url:approvedAction.url,actionLinkLabel=pageLink?pageLink.label:approvedAction.label;
+      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,officialSource=aivOfficialSource(c,sourceUrl),namedButton=officialLink?null:aivOfficialButton(c&&c.answer,officialSource),officialButton=!approvedAction.url||/^https:\/\/www\.usa\.gov\/state-governments\/?$/.test(approvedAction.url)?namedButton:null,pageLink=officialLink||officialButton,actionLinkUrl=pageLink?pageLink.url:approvedAction.url,actionLinkLabel=pageLink?pageLink.label:approvedAction.label;
       const explicitMeaningBasket=/^(?:MEANING|WORD_MEANING|ENTITY_MEANING|IDENTIFICATION)$/i.test(contractBasket);
       const preIsMeaning=explicitMeaningBasket || (!c.fixedOutputBasket && /meaning|identification/i.test(analysis+' '+String(c.classification||'')+' '+String(c.route||'')));
       const displayWhy=explanationRepeatsVisibleAnswer(answer,why)?'':why,displayEvidence=[why,answer].some(function(text){return contractTextNormForCompare(evidence)===contractTextNormForCompare(text);})?'':evidence;
