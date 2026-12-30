@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5158</title>
+<title>AIVerify | FE_AIV_v5159</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -1137,7 +1137,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5158</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5159</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><p class="adPhoneWords"><strong>We look for the signs of a scam.</strong><br>Take a screenshot or photo of the ad, even if it is all words. Then tap Choose the picture.<br><strong>More than one ad? Zoom in on yours, or circle it.</strong><br>We do not keep your picture.</p><button type="button" id="adPictureBtn" class="adPictureBtn" hidden>Choose the picture</button><button type="button" class="shotHelpBtn">How do I take a screenshot?</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
     </div>
@@ -1252,7 +1252,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5158";
+  const FRONTEND_VERSION="FE_AIV_v5159";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -6402,6 +6402,43 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(isStandaloneVerdictValue(v)) return renderAnalysisResultBadge(v);
     return preserveContractAnswer?esc(v):renderAnswerValue(v,c);
   }
+  // V5159 (Cary, Dec 30): "Where can I check my refund?" gets a big button to the official page, and the address inside the answer is a link.
+  // Only the checked source's own site is ever linked, only for a "where do I / how do I / what website" question, never for a scam check.
+  function aivOfficialSource(c,url){
+    let u;try{u=new URL(String(url||''));}catch(_){return null;}
+    if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+    const host=u.hostname.toLowerCase().replace(/^www\./,'');
+    if(!/(?:^|\.)[a-z0-9-]+\.(?:gov|mil)$/.test(host)&&!/(?:^|\.)usps\.com$/.test(host))return null;
+    const q=String((c&&c.originalSubmittedInput)||(c&&c.submittedInput)||'').replace(/[\u2018\u2019]/g,"'"),d=c&&c.actionDecisionV3700;
+    if(homePage==='ad-scams'||homePage==='scriptures'||(d&&/^(?:SAFETY_REFUSAL|MULTIPLE)$/.test(d.kind||''))||isFaithAnswerContract(c))return null;
+    if(q.length>200||/["\u201c\u201d]|https?:|\b(?:scams?|scammers?|fraud\w*|phishing|legit\w*|fake|real|suspicious)\b/i.test(q))return null;
+    if(!/\b(?:where|how)\s+(?:can|do|does|should|would|could|to)\b|\b(?:what|which)\s+(?:is\s+the\s+)?(?:official\s+)?(?:website|web\s*site|site|page|form|address)\b|\bwhere\s+(?:is|are)\b|\b(?:website|link)\s+(?:for|to)\b/i.test(q))return null;
+    // The answer must name the site itself: a county clerk's page behind a passport answer is a source, not the place to go.
+    if(!new RegExp('(?:^|[^a-z0-9.@-])(?:www\\.)?'+host.replace(/\./g,'\\.')+'(?![a-z0-9-]|\\.[a-z0-9])','i').test(String((c&&c.answer)||'')))return null;
+    return {url:u.href,host:host,path:u.pathname.replace(/\/+$/,'').toLowerCase()};
+  }
+  // The checked source's own addresses found in the answer. A deeper page than the one checked is not linked, since nobody has opened it.
+  const AIV_ANSWER_ADDRESS=/(^|[\s(\u201c"])((?:https:\/\/)?((?:[a-z0-9-]+\.)+(?:gov|mil|com))(\/[^\s<>"'()\u201c\u201d&;]*)?)/gi;
+  function aivAddressUrl(official,host,path){
+    if(host.toLowerCase().replace(/^www\./,'')!==official.host)return '';
+    const p=String(path||'').replace(/\/+$/,'').toLowerCase();
+    if(p&&p===official.path)return official.url;
+    return p?'':new URL(official.url).origin+'/';
+  }
+  function aivLinkAnswerAddresses(html,official){
+    if(!official)return html;
+    return String(html).split(/(<[^>]*>)/).map(function(part){return part.charAt(0)==='<'?part:part.replace(AIV_ANSWER_ADDRESS,function(all,before,address,host,path){
+      const end=(address.match(/[.,;:!?]+$/)||[''])[0],shown=end?address.slice(0,-end.length):address,url=aivAddressUrl(official,host,String(path||'').replace(/[.,;:!?]+$/,''));
+      return url?before+'<a class="aivAnswerLink" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+shown+'</a>'+end:all;
+    });}).join('');
+  }
+  function aivOfficialButton(answer,official){
+    if(!official)return null;
+    // The tool's own name goes on the button only when the answer itself puts that name at the checked page.
+    const m=String(answer||'').match(/["\u201c]([^"\u201c\u201d]{3,40}?)[,.]?["\u201d]\s+(?:online\s+)?(?:tool|page|service|portal|locator|form|tracker|search)\s+(?:at|on)\s+(?:https:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(\/[^\s<>"'()]*)?/i);
+    const named=m&&official.path&&aivAddressUrl(official,m[2],String(m[3]||'').replace(/[.,;:!?]+$/,''))===official.url;
+    return {url:official.url,label:named?'Open '+m[1].trim():'Open '+official.host};
+  }
   function renderAnswerValue(answer,c){return esc(v2700ContractAnswer(answer));}
 
   function normalizedDisplayedConfidence(value){
@@ -6528,7 +6565,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       const sourceView=v2700SourceView(c);
       const source=sourceView.name,sourceUrl=sourceView.url;
       const approvedAction=v2700ApprovedAction(c);
-      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,actionLinkUrl=officialLink?officialLink.url:approvedAction.url,actionLinkLabel=officialLink?officialLink.label:approvedAction.label;
+      const officialLink=homePage==='forms'&&!approvedAction.url?homeOfficialLink(c&&c.answer):null,officialSource=aivOfficialSource(c,sourceUrl),officialButton=officialLink||approvedAction.url?null:aivOfficialButton(c&&c.answer,officialSource),pageLink=officialLink||officialButton,actionLinkUrl=pageLink?pageLink.url:approvedAction.url,actionLinkLabel=pageLink?pageLink.label:approvedAction.label;
       const explicitMeaningBasket=/^(?:MEANING|WORD_MEANING|ENTITY_MEANING|IDENTIFICATION)$/i.test(contractBasket);
       const preIsMeaning=explicitMeaningBasket || (!c.fixedOutputBasket && /meaning|identification/i.test(analysis+' '+String(c.classification||'')+' '+String(c.route||'')));
       const displayWhy=explanationRepeatsVisibleAnswer(answer,why)?'':why,displayEvidence=[why,answer].some(function(text){return contractTextNormForCompare(evidence)===contractTextNormForCompare(text);})?'':evidence;
@@ -6580,7 +6617,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
           while(v5110Paras.length&&!v5110VerseRe.test(v5110Paras[0]))html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel">'+esc(v5110Paras.shift())+'</div>';
           html+='<div class="faithScriptureDetails faithScriptureLed'+(/\bEnoch\b|\bJubilees\b/.test(String(resultValue))?' faithTier2':'')+'" data-analysis-result-row="true"><div class="faithScriptureBody">'+v5110Paras.map(function(x){const m=x.match(v5110VerseRe);return m?'<div class="faithVerseText"><strong>'+esc(m[1])+'</strong><div>'+esc(m[2])+'</div></div>':'<div class="faithLedLine">'+esc(x)+'</div>';}).join('')+'</div></div>';
         }else if(answer && !isMeaning){
-          html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+resultRendered+'</div>';
+          html+='<div class="verifiedResultLine answerPrimaryLine answerWithoutLabel" data-analysis-result-row="true">'+aivLinkAnswerAddresses(resultRendered,officialSource)+'</div>';
         }else{
           html+='<div class="verifiedResultLine answerPrimaryLine" data-analysis-result-row="true"><strong>'+esc(resultLabel)+':</strong>&nbsp;&nbsp;'+resultRendered+'</div>';
         }
@@ -7903,6 +7940,8 @@ body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{ma
 @media(max-width:375px){body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPhoneWords{font-size:18px;line-height:1.3;padding:9px 13px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .adPictureBtn{padding:14px 6px;margin-bottom:4px}body[data-phone]:not(.aivReviewOnly)[data-home-page="ad-scams"] .homeBoxTools{margin:0!important}}
 /* v5158: the page title already says it, so these three pages do not say it twice */
 .sampleChooserIntro:empty,.overallTesterFeedbackHelp:empty{display:none!important}body:not(.aivReviewOnly):is([data-home-page="help"],[data-home-page="about"],[data-home-page="feedback"]) .aivFeedbackDetails>summary{display:none}
+/* v5159: the official address inside an answer */
+.aivAnswerLink{color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
 </style>
 </body>
 <!-- AIVerify_frontend_v1646: preserves compact target-video continuity UI. -->

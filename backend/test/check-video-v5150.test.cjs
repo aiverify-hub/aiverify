@@ -13,7 +13,7 @@ function harness({reduced=false,search='',saved=false}={}){
 test('v5150 header, versions, fixed URL and one pulse scene use real page code',()=>{
  a.doesNotMatch(html,/What would you like|modeRow|modeBtn|goInfo|goAi|scene-[2-5]|30 to 90|START_MS/);a.equal((html.match(/<h[12][^>]*>Check a Video<\/h[12]>/g)||[]).length,1);
  a.match(html,/Searching for Truth &middot; Free beta/);a.match(html,/CV_AIV_v5158/);a.match(html,/height:140px; min-height:140px; max-height:140px; overflow:auto/);a.match(html,/aspect-ratio:1672\/941/);a.match(html,/watchPulse 3s/);a.match(html,/opacity:\.55/);a.match(html,/prefers-reduced-motion:reduce.*animation:none/);
- const fe=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');a.match(fe,/FE_AIV_v5158/);a.doesNotMatch(fe,/resize:vertical/);a.match(fe,/textarea\{resize:none/);a.match(fs.readFileSync(path.join(__dirname,'../index.js'),'utf8'),/BE_AIV_v5158/);
+ const fe=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');a.match(fe,/FE_AIV_v5159/);a.doesNotMatch(fe,/resize:vertical/);a.match(fe,/textarea\{resize:none/);a.match(fs.readFileSync(path.join(__dirname,'../index.js'),'utf8'),/BE_AIV_v5158/);
  const h=harness();a.equal(h.ids.viewBack.href,'http://localhost:8080/#images-videos');
 });
 test('immediate progress, blur, timer, only one request image, successful result scroll',async()=>{
