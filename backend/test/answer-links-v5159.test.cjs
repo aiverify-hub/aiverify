@@ -30,7 +30,7 @@ test('every link goes to the site that is shown',()=>{
 });
 test('look-alikes, other sites and email addresses stay plain text',()=>{
  const p=page();for(const src of ['',IRS]){const s=p.S(Q('Where can I check my refund?'),src);
- for(const t of ['See irs.gov.refund-help.com now','See irs-gov.com now','See irs.gov.evil.net now','See irs.gov.evil.gov.co now','Write help@irs.gov now','See http://irs.gov.evil.com/x','See fake-usps.com now','See usps.com.track.io now','See https://irs.gov@evil.com/ now','See irs.gov:8443/x now','See feedingamerica.org now']){a.equal(p.L(t,s),t,t);a.equal(p.B(t,s),null,t);}}
+ for(const t of ['See irs.gov.refund-help.com now','See irs-gov.com now','See irs.gov.evil.net now','See irs.gov.evil.gov.co now','Write help@irs.gov now','See http://irs.gov.evil.com/x','See fake-usps.com now','See usps.com.track.io now','See https://irs.gov@evil.com/ now','See irs.gov:8443/x now','See feedingamerica.org now','See irs.gov\u3002evil.com now','See irs.gov\u00e9.com now','See irs.gov%2eevil.com now','See usps.com/tracking?x=1&y=2 now','See irs.gov/a%2f..now','See \u0456rs.gov now','See irs.gov\\@evil.com now','See irs.gov/a@evil.com now','It says "go to irs.gov now" there','It says \u201cgo to irs.gov now\u201d there','It says \u201cgo to irs.gov now']){a.equal(p.L(t,s),t,t);a.equal(p.B(t,s),null,t);}}
 });
 test('scam checks and Scriptures get nothing, and an unofficial source is never the button',()=>{
  for(const q of ['Is this text from irs.gov real?','Where do I report a scam?','Is the earth round?','How do I know this is legit?','Where can I pay? "pay at irs.gov"'])a.equal(page().S(Q(q),IRS),null,q);
@@ -41,5 +41,11 @@ test('scam checks and Scriptures get nothing, and an unofficial source is never 
 test('an answer that arrives without the question uses what the visitor asked',()=>{
  const p=page();p.lastAnalyzedInput='How do I apply for Medicare?';a.equal(p.B('Apply at ssa.gov/medicare (or call).',p.S({claim:'x'},'')).url,'https://ssa.gov/medicare');
  p.lastAnalyzedInput='Is this text a scam? How do I pay?';a.equal(p.S({claim:'How do I pay?'},''),null);
+});
+test('an answer that warns gets no link',()=>{
+ for(const t of ['Do not pay. This is a scam. It claims irs.gov/refunds is the payment page.','Never click it; go to irs.gov.','Call 911 first, then see cdc.gov.','That is fraud. Report it at usps.com.'])a.equal(page().S(Q('How do I pay this invoice?',t),IRS),null,t);
+});
+test('a checked page with more in its address than is shown is not swapped in',()=>{
+ const p=page(),s=p.S(Q('Where can I check my refund?'),'https://www.irs.gov/refunds?year=2026');a.ok(p.L('See irs.gov/Refunds.',s).includes('href="https://www.irs.gov/Refunds"'));
 });
 test('markup in an answer is never changed',()=>{const p=page(),s=p.S(Q('Where can I check my refund?'),IRS);a.equal(p.L('<span title="irs.gov">x</span>',s),'<span title="irs.gov">x</span>');a.equal(p.L('x irs.gov',null),'x irs.gov');});
