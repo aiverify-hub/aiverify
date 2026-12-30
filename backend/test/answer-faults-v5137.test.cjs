@@ -175,7 +175,7 @@ test('F: both practical generation and shared-provider instructions require real
 });
 test('faith library invalidates old wording without deleting the old saved file',()=>{
  const q='Is it a sin to smoke?',dir=path.join(process.env.AIV_ANALYTICS_STORAGE_DIR,'faith-library');fs.mkdirSync(dir,{recursive:true});const f=path.join(dir,B.v5107FaithLibraryKey(q)+'.json');
- fs.writeFileSync(f,JSON.stringify({policy:'faith-lib-9 2026-12-19',body:'old answer'}));a.equal(B.v5107FaithLibraryGet(q),'');a.equal(B.FAITH_LIBRARY_POLICY_V5107,'faith-lib-12 2026-12-21');a.ok(fs.existsSync(f));
+ fs.writeFileSync(f,JSON.stringify({policy:'faith-lib-9 2026-12-19',body:'old answer'}));a.equal(B.v5107FaithLibraryGet(q),'');a.equal(B.FAITH_LIBRARY_POLICY_V5107,'faith-lib-13 2026-12-30');a.ok(fs.existsSync(f));
 });
 test('saved December 21 answers replay through publication; pork and tithing keep their conflicting-interpretation answer',()=>{
  for(const saved of require('./fixtures/answer-faults-v5137.json')){

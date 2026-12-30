@@ -381,7 +381,7 @@ AIVerify_frontend_v1710_REAL_RETRIEVAL_PROFILE_DEPTH_PHASE2: clean full rebuild 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>AIVerify | FE_AIV_v5159</title>
+<title>AIVerify</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;font-family:"Times New Roman",Times,serif;font-size:17px;background:linear-gradient(180deg,#426f9b 0%,#6598c2 52%,#4f82b0 100%);color:#fff;text-align:center;min-height:100vh;padding:0 0 52px;overflow-x:hidden}
@@ -1077,6 +1077,15 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
 <script src="words/concordance.js"></script>
 <script src="visit-count.js"></script>
 <script src="waiting-cartoon.js"></script>
+<style>
+/* V5160: keep Back above the brand subtitle; result actions have their own flex space. */
+body:not(.aivReviewOnly) #viewBack{position:absolute;top:0;right:14px;min-width:44px;min-height:44px;line-height:32px;padding:6px 0 6px 14px!important}
+body:not(.aivReviewOnly) .headerWrap{padding-top:44px!important}
+.resultSectionTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.resultBack{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:44px;font-size:18px;line-height:1.2;color:#164b78;padding:6px 10px;border-radius:8px;margin-left:auto;flex-shrink:0}
+.sampleVersions{display:block;font-size:11px;color:#607080;text-align:center;margin-top:16px;font-weight:400}
+@media print{.resultBack,#viewBack{display:none!important}}
+</style>
 </head>
 <body>
 <div id="aivAuthOverlay" class="aivAuthOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="aivAuthTitle">
@@ -1137,7 +1146,7 @@ body[data-home-page="home"] #testerBar{display:none!important}body.aivReviewOnly
       <p class="informationIntro">Enter a question, claim, webpage, video address, or document text to check for accuracy or deception.</p>
       <div class="box informationInputBox"><textarea id="input" maxlength="10000" placeholder="Enter a claim, question, URL, or YouTube video address
 
-Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5159</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
+Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcount">0 words</span> | <span id="charcount">0 characters</span> <span id="versionBadge" class="metaVersion">FE_AIV_v5160</span></div><div id="lastAction"></div></div><div id="subjectCountInline" class="subjectCountInline"></div>
       <div class="actionButtons"><button type="button" id="analyzeBtn" class="analyze">Analyze<span style="font-size:20px;">/</span>Enter</button><button type="button" id="clearBtn" class="clear">Clear</button><button type="button" id="copyBtn" class="copy">Copy</button><button type="button" id="pasteBtn" class="paste">Paste</button><button type="button" id="sampleBtn" class="sample">Samples</button></div></div>
       <div class="adPictureRow"><p class="adPhoneWords"><strong>We look for the signs of a scam.</strong><br>Take a screenshot or photo of the ad, even if it is all words. Then tap Choose the picture.<br><strong>More than one ad? Zoom in on yours, or circle it.</strong><br>We do not keep your picture.</p><button type="button" id="adPictureBtn" class="adPictureBtn" hidden>Choose the picture</button><button type="button" class="shotHelpBtn">How do I take a screenshot?</button><input id="adPictureFile" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden><div id="adPictureStatus" class="adPictureStatus" aria-live="polite"></div></div>
     </div>
@@ -1252,7 +1261,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   const AIV_FRONTEND_IS_LOCAL=(window.location.protocol==='file:' || /^(?:localhost|127\.0\.0\.1|\[::1\]|::1)$/i.test(String(window.location.hostname||'')));
   const BACKEND_BASE_URL=AIV_FRONTEND_IS_LOCAL ? "http://127.0.0.1:3000" : "https://aiverify-backend.onrender.com";
   const API_URL=BACKEND_BASE_URL+"/scan?compact=1&input=";
-  const FRONTEND_VERSION="FE_AIV_v5159";
+  const FRONTEND_VERSION="FE_AIV_v5160";
   const R1_GOLDEN_BENCHMARK_LOCK="R1_GOLDEN_BENCHMARK_LOCK_V2901_V2258";
   // V5128: our own devices mark their scans, so visitors' scans can be found in Scan Review. A device is marked by opening Scan Review on it,
   // or with the link ?ours=1 (?ours=0 takes the mark off). It is a label only: the site answers everyone the same.
@@ -1291,13 +1300,7 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       const normalized=aivNormalizedBackendVersion(versionText);
       const previous=AIV_LAST_BACKEND_VERSION;
       if(normalized)AIV_LAST_BACKEND_VERSION=normalized;
-      if(/^MASTER_/i.test(normalized)){
-        badge.textContent=FRONTEND_VERSION+' | backend '+normalized;
-      }else if(/^BE_AIV_/i.test(normalized)){
-        badge.textContent=FRONTEND_VERSION+' | backend '+normalized.replace(/^BE_AIV_/i,'');
-      }else if(!/backend\s+(?:v\d+|MASTER_v\d+(?:_\d+)*)/i.test(badge.textContent||'')){
-        badge.textContent=FRONTEND_VERSION;
-      }
+      badge.textContent=FRONTEND_VERSION+' | '+(AIV_LAST_BACKEND_VERSION||'BE_AIV unavailable')+' | CV_AIV_v5158';
       const changed=!!(previous&&normalized&&previous!==normalized);
       if(changed&&!(options&&options.preserveAiWorkspace)){
         try{aivResetAiMediaCheck();}catch(_e){}
@@ -3155,6 +3158,34 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
       });
     }catch(_e){}
   }
+  // Shared result layout: measure actual wrapping after rendering and after a viewport change.
+  function aivFitResultBadge(badge){
+    badge.style.setProperty('border-radius','999px','important');
+    badge.style.setProperty('padding','2px 10px','important');
+    const style=getComputedStyle(badge),line=parseFloat(style.lineHeight);
+    const content=badge.getBoundingClientRect().height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-parseFloat(style.borderTopWidth)-parseFloat(style.borderBottomWidth);
+    if(line>0&&content>line*1.5){badge.style.setProperty('border-radius','12px','important');badge.style.setProperty('padding','8px 12px','important');}
+  }
+  function aivResultBack(heading){
+    if(heading.querySelector('.resultBack'))return;
+    const back=document.createElement('a');back.className='resultBack';back.textContent='\u2039 Back';back.href=el('viewBack').getAttribute('href');
+    back.onclick=function(event){event.preventDefault();el('viewBack').click();};heading.append(back);
+  }
+  function aivUpdateResultLayout(){
+    if(aivPrivateAdminPage())return;
+    for(const id of ['howToResult','homeWordsResult','aiMediaResult']){
+      const root=el(id);if(!root||root.hidden||!root.textContent.trim()||root.querySelector('.aivWait')||root.classList.contains('emptyAiResult')||root.querySelector('.resultSectionTitle'))continue;
+      const heading=document.createElement('div');heading.className='resultSectionTitle';heading.textContent='Scan Results';root.prepend(heading);
+    }
+    document.querySelectorAll('.resultSectionTitle').forEach(aivResultBack);
+    document.querySelectorAll('.aivAnalysisResultBadge').forEach(aivFitResultBadge);
+  }
+  function aivWatchResultLayout(){
+    let pending=false;const schedule=function(){if(pending)return;pending=true;requestAnimationFrame(function(){pending=false;aivUpdateResultLayout();});};
+    new MutationObserver(schedule).observe(document.querySelector('.container'),{childList:true,subtree:true,characterData:true});
+    window.addEventListener('resize',schedule);window.addEventListener('beforeprint',aivUpdateResultLayout);
+    if(document.fonts)document.fonts.ready.then(schedule);schedule();
+  }
   function replaceResultHtml(htmlValue){
     const result=el("result");
     if(!result)return;
@@ -3169,18 +3200,6 @@ Need an idea? Tap Samples."></textarea><div class="meta"><div><span id="wordcoun
   function aivResponseBackendVersion(value){
     const version=String(value||'').trim();
     return /^(?:BE_AIV_v\d+C?|MASTER_v\d+(?:_\d+)*)$/i.test(version)?version:'';
-  }
-  function aivShowResultVersions(responses){
-    if(!aivOursDevice())return; // V5158 (Cary: less is better): version numbers show only on our own devices
-    const result=el('result');if(!result)return;
-    const rows=Array.isArray(responses)?responses:[responses];
-    const versions=rows.map(function(response){return aivResponseBackendVersion(response&&response.backendVersion);});
-    const known=Array.from(new Set(versions.filter(Boolean)));
-    const backend=versions.length&&versions.every(Boolean)?known.join(', '):'unavailable';
-    const label=document.createElement('div');label.className='resultVersion';
-    label.textContent=FRONTEND_VERSION+' | response backend '+backend;
-    const heading=result.querySelector('.resultSectionTitle');
-    if(heading)heading.insertAdjacentElement('afterend',label);else result.prepend(label);
   }
   function aivScrollCompletedResultToTop(runId){
     aivStopCompletedResultScroll();
@@ -6013,7 +6032,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const backendLine=(String(text||'').split(/\r?\n/).find(function(x){return /^Backend:/i.test(String(x||''));})||'').replace(/^Backend:\s*/i,'');
     let html='';
     let limitationsHtml='';
-    if(backendLine) html+='<div class="versionLine">Backend: '+esc(backendLine)+'</div>';
     html+='<div class="resultSectionTitle">Scan Results</div>';
     contracts.forEach(function(c,i){
       html+=renderVideoFactualConfirmationBox(c);
@@ -6574,7 +6592,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     if(!contracts.length) return '';
     const backendLine=(String(text||'').split(/\r?\n/).find(function(x){return /^Backend:/i.test(String(x||''));})||'').replace(/^Backend:\s*/i,'');
     let html='';
-    if(backendLine) html+='<div class="versionLine">Backend: '+esc(backendLine)+'</div>';
     html+='<div class="resultSectionTitle">Scan Results</div>';
     contracts.forEach(function(c,i){
       const claim=String(c.submittedInput||c.originalSubmittedInput||c.claim||c.input||c.pageTitle||c.sourceUrl||lastAnalyzedInput||'').trim();
@@ -6748,7 +6765,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       html+=renderPlainRequestGuidanceDetails(text);
       return html;
     }
-    if(p.backend) html+='<div class="versionLine">Backend: '+esc(p.backend)+'</div>';
     if(!p.claims.length){const unavailableVideoHtml=renderUnavailableYouTubePublicResult(text,lastAnalyzedInput); if(unavailableVideoHtml) return unavailableVideoHtml; const tf=transcriptReadableFallback(text,lastAnalyzedInput); if(tf) return tf; if(looksLikeAivRawTechnicalDump(text)) return publicTechnicalFailureFallbackHtml(); return v5026RenderPlainScriptureFallback(sanitizeDisplayText(text))||'<div class="resultText">'+esc(sanitizeDisplayText(text))+'</div>';}
     if(p.evidenceGroups && p.evidenceGroups.length){
       html+='<div class="evidenceGroups">';
@@ -7029,7 +7045,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
         setText("contentType","");
         setTranscriptStatus(null,"");
         replaceResultHtml(renderSeparatedUrlResultsV1734(rows));
-        aivShowResultVersions(rows);
         aivShowHelpBoxV5123(runId);
         setText("subjectCountInline","Content subjects detected: "+rows.length);
         aivFinalizeResultReview(rows.map(function(row){return row.eventId;}),el('result'),'responseReviewPanel');
@@ -7061,7 +7076,6 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
       aivShowHelpBoxV5123(runId);
       v2347EnsurePracticalHowToVideoButton();
       const aivRenderDone=aivFeNow();
-      aivShowResultVersions([response]);
       try{
         let parsedForCount=parseBackendText(text);
         parsedForCount=isolateParsedForActiveInput(parsedForCount,lastAnalyzedInput);
@@ -7762,7 +7776,7 @@ function v2130CleanAnswer(value,c){return v2700ContractAnswer(value);}
     const scan=homeScanPages.has(homePage);if(scan)homeLoadScan(homePage);
     el('informationModePanel').hidden=!scan;el('aiCreationModePanel').hidden=homePage!=='image';aivWorkflowMode=homePage==='image'?'ai':'information';
     const slot=el(homePage==='scriptures'?'scriptureQuestionSlot':'normalQuestionSlot');slot.append(el('informationModePanel'));slot.append(el('informationResultPanel'));
-    const labels={questions:['Type your question, or paste something you want checked','Check It'],forms:['What form do you need?','Find the Form'],'ad-scams':['We look for the signs of a scam.\nTake a screenshot of the ad, then paste it here.\nWe do not keep your picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
+    const labels={questions:['Type your question, or paste something you want checked','Scan'],forms:['What form do you need?','Find the Form'],'ad-scams':['We look for the signs of a scam.\nTake a screenshot of the ad, then paste it here.\nWe do not keep your picture.','Check This Ad'],scriptures:['Ask a question, like: Is gossip wrong?\nOr type a word or saying to find it.','Ask or Find']};
     if(scan){input().maxLength=homeLimit();input().placeholder=labels[homePage][0];input().setAttribute('aria-label',labels[homePage][0].replace(/\n/g,' '));el('analyzeBtn').textContent=labels[homePage][1];}
     el('sampleBtn').hidden=false;document.querySelector('.adPictureRow').hidden=homePage!=='ad-scams';homeResultVisibility();
     homeCounts();closeSampleChooser();window.scrollTo(0,0);if(homePage!=='home')el('viewTitle').focus({preventScroll:true});
@@ -7836,7 +7850,9 @@ function aivWait(host,words){if(typeof AivWaiting==='function')return AivWaiting
   async function aivLoadVisits(){try{const r=await fetch(BACKEND_BASE_URL+'/analytics/visits',{cache:'no-store',headers:aivReviewAdminHeaders()}),root=el('visitSummary');if(!r.ok){root.textContent='Visits could not be read.';return;}const d=await r.json();root.replaceChildren();const add=(title,labels,cells)=>{const h=document.createElement('h2');h.textContent=title;const table=document.createElement('table'),line=(tag,values)=>{const tr=document.createElement('tr');for(const v of values){const c=document.createElement(tag);c.textContent=String(v);tr.append(c);}table.append(tr);};line('th',labels);for(const row of d.days)line('td',cells(row));root.append(h,table);};add('Visits',['Day (Eastern)','Opened','Tapped','Used','Left','Answer Pages opened','Went on to ask'],r=>[r.day,r.opened,r.tapped,r.used,r.left,r.answers,r.asked]);add('Home page buttons tapped',['Day (Eastern)','Questions','How-To Videos','Forms','Images & Videos','Ad Scams','Scriptures','Popular answers'],r=>[r.day,...['questions','how-to-videos','forms','images-videos','ad-scams','scriptures','answers'].map(k=>r.buttons[k])]);if(d.memoryMb){const m=document.createElement('p');m.textContent='Server memory now '+d.memoryMb.now+' MB, most since start '+d.memoryMb.peak+' MB (limit 512 MB).';root.append(m);}}catch(_){}}
   function aivHomeInit(){
     if(aivPrivateAdminPage())return;
-    el('versionBadge').classList.remove('metaVersion');el('aboutScriptures').querySelector('details').append(el('versionBadge'));
+    el('versionBadge').className='sampleVersions';document.querySelector('.sampleChooserPanel').append(el('versionBadge'));
+    setTopRightBackendVersion(AIV_LAST_BACKEND_VERSION);
+    aivWatchResultLayout();
     el('sampleBtn').textContent='Samples';
     if(AIV_PHONE){document.body.dataset.phone='1';el('adPictureBtn').hidden=false;aivPasteSay(AIV_PASTE_WORDS);}
     document.querySelectorAll('.shotHelpBtn').forEach(b=>{b.onclick=homeShotHelp;});
